@@ -270,6 +270,7 @@
   .gwWeather { display: none !important; }
   [data-gwtab] { padding: 9px 8px !important; white-space: nowrap; font-size: 12px !important; }
 }
+@media (max-width:640px){.planGrid{grid-template-columns:1fr!important}.planGrid #cityCanvas{height:420px!important}}
 @media (max-width: 400px) {
     .act { flex: 1 1 100%; }
     .cadreRow > span:nth-child(3) { display: none; }
@@ -2077,11 +2078,12 @@ FY.randomProvince = function (rnd) {
     /* 玩家政绩贡献（只作用于本省）：指标相对开局基线，职级越高权重越大并封顶 */
     const capW = [0.004, 0.008, 0.014, 0.026, 0.045, 0.075, 0.13, 0.20, 0.30][Math.min(8, lv)] || 0.004;
     const dev = (v, base) => ((v == null ? base : v) - base) / 100;
+    const buildBoost = Math.max(-0.02, Math.min(0.06, (g.buildScore || 0) * capW * 0.9)); /* 建设联动 */
     const contrib = {
-      gdp: dev(m.gdp, 35) * capW * 2,          /* GDP 增量比例 */
-      rev: dev(m.fiscal, 35) * capW * 2,       /* 财政增量比例 */
+      gdp: dev(m.gdp, 35) * capW * 2 + buildBoost,          /* GDP 增量比例（含建设） */
+      rev: dev(m.fiscal, 35) * capW * 2 + buildBoost * 0.7,  /* 财政增量比例（含建设） */
       income: dev(m.welfare, 49) * capW * 1.2, /* 收入增量比例 */
-      mood: dev(m.welfare, 49) * capW * 220 + dev(m.security, 35) * capW * 80, /* 满意度点数 */
+      mood: dev(m.welfare, 49) * capW * 220 + dev(m.security, 35) * capW * 80 + buildBoost * 120, /* 满意度点数 */
       biz: dev(m.biz, 42) * capW * 160,
     };
 
@@ -7126,7 +7128,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         </span>
       </div>
 
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px">
+      <div class="planGrid" style="display:grid;grid-template-columns:minmax(0,1fr) 260px">
         <!-- 地图 -->
         <div style="position:relative;background:#eef4ec;overflow:hidden">
           <canvas id="cityCanvas" style="width:100%;height:600px;display:block;cursor:${scope.canBuild?'crosshair':'default'}"></canvas>
@@ -7164,6 +7166,11 @@ window.__EXAM = FAVOR.QUESTIONS;
             <button class="btn sm" data-zoom="0" style="width:30px;height:27px;padding:0;font-size:9px">复位</button>
           </div>
 
+          <div style="position:absolute;left:8px;bottom:8px;background:rgba(255,253,250,.96);border:1px solid var(--line);border-radius:10px;padding:5px 7px;display:flex;gap:4px;align-items:center;flex-wrap:wrap;max-width:78%">
+            <span class="sm dim" style="font-size:10px">▦ 图层</span>
+            ${['建设','风险','民生','考核','三区三线'].map((t,i)=>'<button data-planlayer="'+i+'" style="border:1px solid var(--line);background:'+((window.__planLayer||0)===i?'#7b5a96':'#fff')+';color:'+((window.__planLayer||0)===i?'#fff':'#5b3b6f')+';border-radius:6px;padding:2px 7px;font-size:10.5px;cursor:pointer">'+t+'</button>').join('')}
+            <span class="sm dim" style="font-size:10px">${scope.areaText||''}</span>
+          </div>
           <div id="hoverInfo" style="position:absolute;right:8px;top:8px;background:rgba(255,253,250,.95);
             border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:11.5px;color:#5c5268">
             ${scope.canBuild ? '选工具 → 拖动批量建造' : '只读：升职后才有审批权'}
@@ -7348,6 +7355,7 @@ window.__EXAM = FAVOR.QUESTIONS;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const c = g.townGrid;
+    document.querySelectorAll('[data-planlayer]').forEach(b=>b.onclick=()=>{window.__planLayer=+b.dataset.planlayer;document.querySelectorAll('[data-planlayer]').forEach(x=>{const on=+x.dataset.planlayer===window.__planLayer;x.style.background=on?'#7b5a96':'#fff';x.style.color=on?'#fff':'#5b3b6f';});draw();});
 
     if (!view.init) {
       view.size = Math.max(8, Math.floor(Math.min(W / c.W, H / c.H)));
@@ -7479,6 +7487,26 @@ window.__EXAM = FAVOR.QUESTIONS;
         });
       }
 
+      /* 青云志式辖区图层：真实行政区划细分 + 层级缩放标注 */
+      (function(){
+        const layer = window.__planLayer||0;
+        const subs = (scope.cities&&scope.cities.length)?scope.cities.slice(0,24):[scope.county];
+        const cols=Math.ceil(Math.sqrt(subs.length*c.W/Math.max(1,c.H))), rows=Math.ceil(subs.length/cols);
+        const tints=['rgba(123,90,150,.05)','rgba(200,60,50,.10)','rgba(63,125,92,.10)','rgba(201,162,39,.12)','rgba(58,124,165,.10)'];
+        subs.forEach((nm,i)=>{
+          const gx=i%cols, gy=Math.floor(i/cols);
+          const x0=px(gx*c.W/cols), y0=py(gy*c.H/rows), x1=px((gx+1)*c.W/cols), y1=py((gy+1)*c.H/rows);
+          const mine = nm===scope.county||nm===scope.city;
+          ctx.fillStyle=mine?'rgba(123,90,150,.16)':tints[layer];
+          ctx.fillRect(x0,y0,x1-x0,y1-y0);
+          ctx.strokeStyle=mine?'#7b5a96':'rgba(91,59,111,.45)'; ctx.lineWidth=mine?2.2:1.2;
+          ctx.strokeRect(x0,y0,x1-x0,y1-y0);
+          if(x1-x0>34&&y1-y0>18){ctx.font=(mine?'700 ':'600 ')+'10.5px "Microsoft YaHei",sans-serif';ctx.fillStyle=mine?'#5b3b6f':'rgba(91,59,111,.75)';ctx.textAlign='center';ctx.fillText(nm,(x0+x1)/2,(y0+y1)/2+3);ctx.textAlign='start';}
+        });
+        ctx.font='600 11px "Microsoft YaHei",sans-serif';ctx.fillStyle='rgba(91,59,111,.85)';
+        ctx.fillText(scope.name+' · '+['建设图层','风险隐患图层','民生设施图层','考核指标图层','三区三线图层'][layer],10,16);
+      })();
+
       /* 拖动预览 */
       if (drag && drag.active) {
         ctx.save();
@@ -7593,6 +7621,20 @@ window.__EXAM = FAVOR.QUESTIONS;
     return pts;
   }
 
+  /* 建设联动：建设动作同步指标/政绩/省份排行（buildScore 累计，省份页折算） */
+  function linkBuild(g, kind, n) {
+    const p = g.player; if (!p.metrics) p.metrics = {};
+    const M = p.metrics, cl2 = (v,a,b)=>Math.max(a,Math.min(b,v));
+    const cat = {r1:'res',r2:'res',r3:'res',b1:'com',b2:'com',m1:'ind',m2:'ind',m3:'ind',w:'com',a1:'gov',a3:'edu',a5:'med',g1:'green',g2:'green',g3:'green',e2:'green',
+      road:'road',metro:'road',expwy:'road',rail:'road',hsr:'road',water:'util',power:'util',waste:'util',fire:'util',airport:'com',port:'com',station:'com',demolish:'demolish'}[kind] || 'gov';
+    const w = {ind:[.16,0,.06,0],com:[.13,.10,0,0],res:[.05,0,0,.12],edu:[.02,0,0,.14],med:[.02,0,0,.14],green:[0,0,.14,.08],gov:[.03,.04,0,.04],road:[.10,.08,0,.03],util:[.04,0,.06,.08],demolish:[-.06,0,0,-.10]}[cat];
+    M.gdp = cl2((M.gdp||50)+w[0]*n,0,100); M.biz = cl2((M.biz||50)+w[1]*n,0,100);
+    M.eco = cl2((M.eco||50)+w[2]*n,0,100); M.welfare = cl2((M.welfare||50)+w[3]*n,0,100);
+    M.fiscal = cl2((M.fiscal||50)+(w[0]*.5)*n,0,100);
+    g.buildScore = Math.max(-2, Math.min(8, (g.buildScore||0) + (cat==='demolish'?-0.012:0.012)*n));
+    p.perf = Math.round(((p.perf||0) + (cat==='demolish'?-0.02:0.03)*n)*10)/10;
+  }
+
   /* ---------------- 应用工具 ---------------- */
   function applyTool(g, scope, d, draw) {
     const T = m => window.__toast && window.__toast(m);
@@ -7640,7 +7682,7 @@ window.__EXAM = FAVOR.QUESTIONS;
       const cost = nZone * 0.002 + nForest * 0.002 + nFarm * 0.004 + nFarmP * 0.010 + nEco * 0.030;
       if ((g.finance || 0) < cost) { T('财政不够（需 ' + cost.toFixed(2) + ' 亿）'); return; }
       g.finance -= cost;
-      c.history.push({ t: 'demolish', n });
+      c.history.push({ t: 'demolish', n }); linkBuild(g, 'demolish', n);
       if (window.RISK) {
         const base = n * 0.02;
         const extra = nEco * 0.9 + nFarmP * 0.5;   /* 动红线风险极大 */
@@ -7703,12 +7745,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         if (window.RISK) RISK.add(g, 'house', '占用林地耕地', Math.min(2.5, occTotal / 40 + ecoCnt * 0.6));
       }
       c.history.push({ t: curTool, n });
-      if (p.metrics) {
-        if (curTool === 'm') p.metrics.gdp = cl((p.metrics.gdp||50) + n * 0.12, 0, 100);
-        if (curTool === 'b') p.metrics.biz = cl((p.metrics.biz||50) + n * 0.08, 0, 100);
-        if (curTool === 'g1' || curTool === 'g2') p.metrics.eco = cl((p.metrics.eco||50) + n * 0.1, 0, 100);
-        if (curTool === 'a3' || curTool === 'a5' || curTool === 'res') p.metrics.welfare = cl((p.metrics.welfare||50) + n * 0.1, 0, 100);
-      }
+      linkBuild(g, curTool, n);
       draw && draw(); T('规划 ' + z.n + ' ' + n + ' 格');
       if (window.__render) setTimeout(() => window.__render(), 16);
       if (window.__save) window.__save();
@@ -7727,7 +7764,7 @@ window.__EXAM = FAVOR.QUESTIONS;
       g.finance -= cost;
       if (curTool === 'road') c.roads.push(pts);
       else { c.lines = c.lines || []; c.lines.push({ kind: curTool, pts }); }
-      c.history.push({ t: curTool, n: pts.length });
+      c.history.push({ t: curTool, n: pts.length }); linkBuild(g, curTool, pts.length);
       draw && draw(); T('建成 ' + def.n + ' ' + pts.length + ' 格');
       if (window.__render) setTimeout(() => window.__render(), 16);
       if (window.__save) window.__save();
@@ -7745,7 +7782,7 @@ window.__EXAM = FAVOR.QUESTIONS;
       g.finance -= cost;
       c.points = c.points || [];
       c.points.push({ x: d.sx, y: d.sy, kind: curTool });
-      c.history.push({ t: curTool, n: 1 });
+      c.history.push({ t: curTool, n: 1 }); linkBuild(g, curTool, 6);
       draw && draw(); T('建成 ' + def.n);
       if (window.__render) setTimeout(() => window.__render(), 16);
       if (window.__save) window.__save();
