@@ -144,7 +144,8 @@
   .modal .hd h3{margin:0;font-size:16px;color:var(--plum)}
   .modal .bd{padding:14px 20px;overflow:auto;font-size:13px;line-height:1.8}
   .modal .ft{padding:12px 20px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line)}
-  .x{background:none;border:none;font-size:15px;color:var(--soft);padding:0 4px}
+  .x{background:none;border:none;font-size:17px;color:var(--soft);padding:6px 10px;min-width:40px;min-height:40px;cursor:pointer}
+  .nameLink{color:#5b3b6f;cursor:pointer;border-bottom:1px dashed #c9b8d4;font-weight:600}
 
   .opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:9px;
     padding:8px 12px;margin-bottom:6px;font-size:12.8px;color:#3d3546}
@@ -2515,9 +2516,10 @@ FY.randomProvince = function (rnd) {
       bar('形象', pr.look, pr.look >= 60 ? '较好' : '一般') +
       '</div>';
 
-    /* 直接领导 / 下属 */
-    const sup = o.superior, subs = o.subordinates;
-    if (sup || (subs && subs.length)) {
+    /* 档案关系：直接领导 / 同班子 / 分管下属 / 档案存放 */
+    const sup = o.superior || { none: true, title: '上级党委（组织关系在上级党委）' }, subs = o.subordinates;
+    {
+      h += '<div style="font-size:12px;font-weight:700;color:#5b3b6f;margin:8px 0 5px">档案关系</div>';
       h += '<div style="background:#faf8fc;border:1px solid #e6dcc8;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:11px">';
       if (sup) {
         if (sup.none) {
@@ -2541,6 +2543,18 @@ FY.randomProvince = function (rnd) {
           'style="cursor:pointer;background:#fff;border:1px solid #e8e0d0;border-radius:4px;padding:1px 6px;font-size:10px">' +
             '<b style="color:#5b3b6f">' + sb.name + '</b> <span style="color:#a89878">' + (sb.title || '') + '</span></span>').join('') + '</div>';
       }
+      const peers = o.peers || [];
+      if (peers.length) {
+        h += '<div style="color:#8a8a94;font-size:10px;margin:6px 0 3px">同班子 / 同级（' + peers.length + ' 人）</div>';
+        h += '<div style="display:flex;flex-wrap:wrap;gap:4px">' + peers.slice(0, 12).map(sb =>
+          '<span data-cardname="' + encodeURIComponent(sb.name) + '" data-cardtitle="' + encodeURIComponent(sb.title || '') + '" ' +
+          'style="cursor:pointer;background:#fff;border:1px solid #e8e0d0;border-radius:4px;padding:1px 6px;font-size:10px">' +
+            '<b style="color:#5b3b6f">' + sb.name + '</b> <span style="color:#a89878">' + (sb.title || '') + '</span></span>').join('') + '</div>';
+      }
+      h += '<div style="display:flex;gap:6px;margin-top:6px;font-size:10.5px;color:#7a6d55">' +
+        '<span style="color:#8a8a94;font-size:10px;flex:none">人事档案</span><span>' +
+        (o.archivePlace || ((o.area || o.city || o.province || '本级') + '党委组织部干部档案室')) +
+        ' · 组织关系：' + (o.orgRelation || ((o.area || o.city || '本级') + '党委')) + '</span></div>';
       h += '</div>';
     }
 
@@ -2705,7 +2719,8 @@ FY.randomProvince = function (rnd) {
   };
 
   /* 按姓名打开档案（统一入口） */
-  window.__openByName = function (name, title) {
+  window.__openByName = function (name, title, extra) {
+    const _extra = extra || {};
     const g = window.G;
     if (!g || !name) return;
     const PL = window.PL;
@@ -2810,6 +2825,15 @@ FY.randomProvince = function (rnd) {
         /* 区县副职 → 区委书记/县委书记 */
         const s = findSeat(/县委书记$|区委书记$/);
         superior = s ? { name: s.name, title: s.title } : null;
+      } else if (/人大常委会主任$|政协主席$|纪委书记$/.test(myTitle)) {
+        const s = findSeat(/省委书记$|市委书记$|县委书记$|区委书记$|旗委书记$/);
+        superior = (s && lvNum(s.title) >= myLv) ? { name: s.name, title: s.title } : { none: true, title: '同级党委（受同级党委领导）' };
+      } else if (/人大常委会副主任$/.test(myTitle)) {
+        const s = findSeat(/人大常委会主任$/);
+        superior = s ? { name: s.name, title: s.title } : { none: true, title: '本级人大常委会主任' };
+      } else if (/政协副主席$/.test(myTitle)) {
+        const s = findSeat(/政协主席$/);
+        superior = s ? { name: s.name, title: s.title } : { none: true, title: '本级政协主席' };
       } else if (!/省委书记/.test(myTitle)) {
         /* 兜底：找职级比我高一级的 */
         let best = null;
@@ -2837,9 +2861,16 @@ FY.randomProvince = function (rnd) {
 
     const actHtml = window.renderActionBar ? window.renderActionBar(g, person) : '';
     window.__cardCurName = name;
-    window.openPersonCard(person, {
-      area: area, province: prov, city: city,
-      superior: superior, subordinates: subs.slice(0, 12),
+    let peers = [];
+    if (x) { const all2 = []; x.cols.forEach(function (c) { c.seats.forEach(function (s2) { all2.push(s2); }); });
+      peers = all2.filter(function (s2) { return s2.name && s2.name !== name && lvNum(s2.title) === myLv; })
+        .map(function (s2) { return { name: s2.name, title: s2.title }; }); }
+    window.openPersonCard(Object.assign({}, person, _extra.person || {}), {
+      area: _extra.area || area, province: prov, city: city,
+      superior: _extra.superior !== undefined ? _extra.superior : superior,
+      subordinates: (_extra.subordinates || subs).slice(0, 12),
+      peers: (_extra.peers || peers).slice(0, 12),
+      archivePlace: _extra.archivePlace, orgRelation: _extra.orgRelation,
       moves: [], actions: actHtml,
       onAction: function (act, per) {
         window.__closeModal && window.__closeModal();
@@ -10463,19 +10494,39 @@ window.__EXAM = FAVOR.QUESTIONS;
     document.querySelectorAll('[data-gwleader]').forEach(e => e.onclick = () => {
       const d2 = GW.data(g, cur.scope);
       const l = d2.leaders.find(x => x.name === e.dataset.gwleader);
-      if (!l) return;
-      window.__modal && window.__modal('领导之窗 · ' + l.name,
-        '<div style="text-align:center;padding:6px 0 12px">' +
-          '<div style="margin:0 auto 8px;width:64px;height:64px">' + (window.AV ? AV.box(l.name, { size: 64, sex: l.sex, age: l.age }) : '') + '</div>' +
-          '<div style="font-size:18px;font-weight:700;color:#8b2020">' + l.name + '</div>' +
-          '<div style="font-size:12px;color:#7a6d55;margin-top:3px">' + l.post + '</div>' +
-        '</div>' +
-        '<div class="kv"><span>班子</span><span>' + l.group + '</span></div>' +
-        '<div class="kv"><span>性别</span><span>' + l.sex + '</span></div>' +
-        '<div class="kv"><span>年龄</span><span>' + l.age + ' 岁</span></div>' +
-        '<div class="kv"><span>学历</span><span>' + l.edu + '</span></div>' +
-        '<div class="kv"><span>工作分工</span><span>' + l.duty + '</span></div>',
-        [{ n: '关闭', c: 'primary' }]);
+      if (!l || !window.__openByName) return;
+      const L = d2.leaders;
+      const findPost = re => L.find(x => x.name !== l.name && re.test(x.post || ''));
+      const secretary = findPost(/^(省委|市委|县委|区委|旗委|自治区党委)书记$/) || L[0];
+      const govHead = findPost(/^(省长|市长|县长|区长|旗长)$/);
+      let superior;
+      if (secretary && l.name === secretary.name) {
+        superior = { none: true, title: cur.scope === 'province' ? '党中央（上级党委）' : cur.scope === 'city' ? '省委（上级党委）' : '市委（上级党委）' };
+      } else if (/人大常委会副主任$/.test(l.post)) {
+        const h = findPost(/人大常委会主任$/); superior = h ? { name: h.name, title: h.post } : { none: true, title: '本级人大常委会主任' };
+      } else if (/政协副主席$/.test(l.post)) {
+        const h = findPost(/政协主席$/); superior = h ? { name: h.name, title: h.post } : { none: true, title: '本级政协主席' };
+      } else if (/^(常务)?副(省长|市长|县长|区长|旗长)$/.test(l.post) && govHead) {
+        superior = { name: govHead.name, title: govHead.post };
+      } else if (secretary) {
+        superior = { name: secretary.name, title: secretary.post };
+      } else {
+        superior = { none: true, title: '上级党委' };
+      }
+      const isSecretary = secretary && l.name === secretary.name;
+      const peers = isSecretary ? [] : L.filter(x => x.group === l.group && x.name !== l.name &&
+          !(secretary && x.name === secretary.name))
+        .map(x => ({ name: x.name, title: x.post }));
+      const subs = L.filter(x => x.name !== l.name &&
+        (isSecretary ? x.group === l.group
+         : (govHead && l.name === govHead.name && /副(省长|市长|县长|区长)/.test(x.post))))
+        .map(x => ({ name: x.name, title: x.post }));
+      window.__openByName(l.name, l.post, {
+        area: d2.area, superior: superior, peers: peers, subordinates: subs,
+        person: { name: l.name, title: l.post, sex: l.sex, age: l.age, edu: l.edu, supervise: l.duty },
+        archivePlace: d2.area + '党委组织部干部档案室',
+        orgRelation: d2.area + '党委',
+      });
     });
     document.querySelectorAll('[data-gwsubmit]').forEach(e => e.onclick = () => {
       window.__toast && window.__toast('留言已提交，等待办理');
@@ -11791,10 +11842,12 @@ function seededRand(str) {
   function modal(title, body, buttons) {
     const host = $('#modalHost');
     host.innerHTML = '';
+    host.style.pointerEvents = 'auto';
     const w = document.createElement('div');
     w.className = 'modal';
-    w.innerHTML = `<div class="box"><div class="hd"><h3>${title}</h3><button class="x">✕</button></div>
+    w.innerHTML = `<div class="box"><div class="hd"><h3>${title}</h3><button class="x" aria-label="关闭">✕</button></div>
       <div class="bd">${body}</div><div class="ft"></div></div>`;
+    w.addEventListener('click', function (ev) { if (ev.target === w) host.innerHTML = ''; });
     const ft = w.querySelector('.ft');
     (buttons && buttons.length ? buttons : [{ n: '关闭' }]).forEach(b => {
       const el = document.createElement('button');
@@ -11805,7 +11858,59 @@ function seededRand(str) {
     });
     w.querySelector('.x').onclick = () => { host.innerHTML = ''; };
     host.appendChild(w);
+    setTimeout(function () { if (window.__linkNames) window.__linkNames(w.querySelector('.bd')); }, 30);
   }
+
+  /* 全站人名自动链接：已知干部姓名在正文里都可点开人物卡 */
+  window.__linkNames = function (root) {
+    const g = window.G; if (!g || !g.player) return;
+    const titles = {};
+    const add = (n, t) => { if (n && n.length >= 2 && n.length <= 5 && !titles[n]) titles[n] = t || ''; };
+    try { const x = window.ORGX2 && ORGX2.build(g);
+      if (x) x.cols.forEach(c => c.seats.forEach(s2 => { if (s2) add(s2.name, s2.title); })); } catch (e) {}
+    try { if (window.PL) PL.roster(g).list.forEach(u => add(u.name, u.title)); } catch (e) {}
+    try { Object.values(g.__gwCache || {}).forEach(d => (d.leaders || []).forEach(l => add(l.name, l.post))); } catch (e) {}
+    add(g.player.name, (g.player.position || {}).title || g.player.rank || '');
+    if (root && root.closest && root.closest('#modalHost') && window.__cardCurName) delete titles[window.__cardCurName];
+    (g.candidates || []).forEach(c => add(c.name, c.role || ''));
+    if (g.spouse) add(g.spouse.name, '配偶');
+    const names = Object.keys(titles).sort((a, b) => b.length - a.length);
+    if (!names.length) return;
+    const re = new RegExp(names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+    const scope = root || document.getElementById('game');
+    if (!scope) return;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        if (!node.nodeValue || node.nodeValue.trim().length < 2) return NodeFilter.FILTER_REJECT;
+        const el = node.parentElement; if (!el) return NodeFilter.FILTER_REJECT;
+        if (el.closest('button,a,input,select,textarea,script,style,.navs,.brand,.hd,' +
+          '[data-cardname],[data-gwleader],[data-personid],[data-appname],[data-orgperson],[data-orgsecperson]'))
+          return NodeFilter.FILTER_REJECT;
+        re.lastIndex = 0;
+        return re.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      const text = node.nodeValue; re.lastIndex = 0;
+      if (!re.test(text)) return; re.lastIndex = 0;
+      const frag = document.createDocumentFragment(); let last = 0, m;
+      while ((m = re.exec(text))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const sp = document.createElement('span');
+        sp.className = 'nameLink';
+        sp.setAttribute('data-cardname', encodeURIComponent(m[0]));
+        sp.setAttribute('data-cardtitle', encodeURIComponent(titles[m[0]] || ''));
+        sp.textContent = m[0];
+        frag.appendChild(sp);
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    });
+    if (window.__bindCardNames) window.__bindCardNames(g);
+  };
+
   /* 统一职级名 */
   window.LVNAMES = {
     0: '科员', 1: '副科级', 2: '正科级', 3: '副处级', 4: '正处级',
@@ -12648,6 +12753,7 @@ function seededRand(str) {
     };
     $('#btnTutor').onclick = () => { PAGE = 'tutor'; renderGame(); };
     bindActions();
+    if (window.__linkNames) window.__linkNames();
     if (window.PROJ && PAGE === 'project') PROJ.bind(G);
     if (window.ARCH && PAGE === 'archive') ARCH.bind(G);
     if (window.__boot) window.__boot.done();
