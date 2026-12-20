@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>治理者之路 · q群112486331</title>
+<title>治理者之路 · q群1124586331</title>
 <style>
   :root{
     --ink:#2b2733; --soft:#7a7186; --line:#e2dbe9; --paper:#fffdfb;
@@ -464,7 +464,7 @@
 <div id="game" class="hidden">
   <div class="top">
     <div class="topRow">
-      <div class="brand"><b>治理者之路</b><span>q群112486331</span></div>
+      <div class="brand"><b>治理者之路</b><span>q群1124586331</span></div>
       <nav class="navs" id="navs"></nav>
       <div class="topRight">
         <span class="ap" id="apLabel">行动点 6/6</span>
@@ -490,7 +490,7 @@
 <div id="setup" class="hidden">
   <div class="top">
     <div class="topRow">
-      <div class="brand"><b>治理者之路</b><span>q群112486331</span></div>
+      <div class="brand"><b>治理者之路</b><span>q群1124586331</span></div>
       <div class="navs">
         <a href="#" class="on"><i>仕</i>入仕登记</a>
         <a href="#"><i>岗</i>选择开局岗位</a>
@@ -3876,7 +3876,7 @@ FY.randomProvince = function (rnd) {
       '本作纯属虚构，不涉及任何真实人物、机构或事件。' +
       '组织架构中的姓名、履历、派系均为程序随机生成；' +
       '行政区划、GDP、财政、人口等为公开统计数据。<br>' +
-      'q群 112486331' +
+      'q群 1124586331' +
       '</div>';
 
     return h + '</div>';
@@ -4059,6 +4059,26 @@ FY.randomProvince = function (rnd) {
   /* 格式：FY-XXXX-XXXX-XXXX，用一次就失效 */
   /* 激活码：{ code, days } —— days 为可用天数（3 个月 = 90 天） */
   const CODE_LIST = [
+    ['FY-27-FMUQ-2JS4', 365],
+    ['FY-27-EWYM-2PTU', 365],
+    ['FY-27-7C9N-AGVU', 365],
+    ['FY-27-GC7Y-5KHS', 365],
+    ['FY-27-DEWR-HCEQ', 365],
+    ['FY-27-2VQA-AS9U', 365],
+    ['FY-27-997N-T3EN', 365],
+    ['FY-27-3N27-J3R8', 365],
+    ['FY-27-XE7S-768E', 365],
+    ['FY-27-BNHG-V6X7', 365],
+    ['FY-27-JLVE-ZYJ8', 36500],
+    ['FY-27-VUNK-QH7X', 36500],
+    ['FY-27-KJXS-T4GW', 36500],
+    ['FY-27-577X-VUJY', 36500],
+    ['FY-27-HM8P-DCUF', 36500],
+    ['FY-27-YDF3-UHCZ', 36500],
+    ['FY-27-PN8U-WLC7', 36500],
+    ['FY-27-PXYX-TQ22', 36500],
+    ['FY-27-NPME-TFC2', 36500],
+    ['FY-27-J2HV-TX5B', 36500],
     ['FY-27-ZF5K-RMLB', 90],
     ['FY-27-H5Q3-SKM3', 90],
     ['FY-27-2BJ3-GACP', 90],
@@ -4254,7 +4274,7 @@ FY.randomProvince = function (rnd) {
     if (acc.pw !== hash(p, acc.salt)) return { ok: false, msg: '密码不对' };
     /* 检查有效期 */
     if (acc.expireAt && Date.now() > acc.expireAt) {
-      return { ok: false, msg: '账号已到期（' + fmtDate(acc.expireAt) + '），请联系 q群 112486331 续期' };
+      return { ok: false, msg: '账号已到期（' + fmtDate(acc.expireAt) + '），请联系 q群 1124586331 续期' };
     }
     wr(LS_SESSION, { u: u, at: Date.now() });
     return { ok: true, msg: '欢迎回来，' + acc.nick };
@@ -4348,7 +4368,7 @@ FY.randomProvince = function (rnd) {
         ${isExpired ? `<div style="background:#fbe6e4;border:1px solid #e0b8b2;border-radius:9px;padding:10px 12px;margin:14px 0;text-align:center">
           <div style="color:#a5463e;font-weight:700;font-size:13px">账号已到期</div>
           <div class="sm" style="color:#a5463e;margin-top:3px">到期时间 ${fmtFull(acc.expireAt)}</div>
-          <div class="sm dim" style="margin-top:5px">联系 q群 112486331 续期</div>
+          <div class="sm dim" style="margin-top:5px">联系 q群 1124586331 续期</div>
         </div>` : `<div style="background:${isWarn ? '#fff8e8' : '#eef7f0'};border:1px solid ${isWarn ? '#e8d8b0' : '#b8d9c4'};border-radius:9px;padding:10px 12px;margin:14px 0">
           <div style="display:flex;justify-content:space-between;align-items:baseline">
             <span style="font-size:12px;color:${isWarn ? '#8a6a33' : '#3f7d5c'};font-weight:600">时长有效</span>
@@ -4415,7 +4435,7 @@ FY.randomProvince = function (rnd) {
       <img src="${LOGO}" alt="治理者之路" class="authLogo">
       <h1>治理者之路</h1>
       <p class="authSub">ROAD OF GOVERNANCE</p>
-      <p class="authQQ">q群 112486331</p>
+      <p class="authQQ">q群 1124586331</p>
     </div>
 
     <div class="authTabs">
@@ -4444,13 +4464,13 @@ FY.randomProvince = function (rnd) {
       <div class="authErr" id="auErr"></div>
       <button class="authBtn" id="auGo">${isLogin ? '登 录' : '注 册 并 开 始'}</button>
       ${isLogin ? '<p class="authHint">没有账号？点上面「注册」，需要激活码</p>'
-                : '<p class="authHint">激活码由 q群 112486331 分发 · 一码一用 · 有效期 3 个月</p>'}
+                : '<p class="authHint">激活码由 q群 1124586331 分发 · 一码一用 · 有效期 3 个月</p>'}
     </div>
 
     <div class="authGuide">
       <div class="agTitle">新手怎么玩</div>
       <ol class="agList">
-        <li><b>注册</b>：激活码向 q群 112486331 索取，一码一用</li>
+        <li><b>注册</b>：激活码向 q群 1124586331 索取，一码一用</li>
         <li><b>开局</b>：选籍贯、学历、专业、姓名，系统把你分到某省某市某县的某个科室当科员</li>
         <li><b>晋升</b>：任职年限 40 个月 · 考察分够 · 风险低于 70 · 任务全做完，四项缺一不可</li>
         <li><b>做任务</b>：首页「工作任务」点执行，每个职级 4~8 个任务随机抽</li>
@@ -4489,7 +4509,7 @@ FY.randomProvince = function (rnd) {
       const left = A.remainDays(cur.user);
       if (left === 0) {
         el.style.color = '#b03a34';
-        el.textContent = '账号已于 ' + fmtDate(cur.expireAt) + ' 到期，请联系 q群 112486331 续期';
+        el.textContent = '账号已于 ' + fmtDate(cur.expireAt) + ' 到期，请联系 q群 1124586331 续期';
       } else {
         el.textContent = '有效期至 ' + fmtDate(cur.expireAt) + '（剩 ' + left + ' 天）';
       }
