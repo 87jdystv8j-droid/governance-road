@@ -308,6 +308,7 @@
     padding: 20px; overflow: auto;
   }
   .authCard {
+    position: relative;
     width: 100%; max-width: 380px;
     background: linear-gradient(180deg, rgba(255,250,244,.98), rgba(252,246,238,.98));
     border: 1px solid rgba(212,178,120,.5);
@@ -315,6 +316,12 @@
     box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.06) inset;
     overflow: hidden;
   }
+
+  .authClose { position:absolute; top:10px; right:10px; width:32px; height:32px; border:0; border-radius:50%; background:rgba(107,36,51,.08); color:#7a3540; font-size:18px; line-height:1; cursor:pointer; z-index:2; }
+  .authClose:active { transform:scale(.94); }
+  #coverScreen { position:fixed; inset:0; z-index:9998; background:#f3ead9 var(--cover-img) center / cover no-repeat; display:none; align-items:center; justify-content:center; }
+  #coverScreen.on { display:flex; }
+  #coverEnter { padding:14px 42px; border:1px solid rgba(212,178,120,.8); border-radius:999px; background:linear-gradient(180deg,#8b3a46,#6b2433); color:#fff7ec; font-size:17px; letter-spacing:6px; text-indent:6px; cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,.35); font-family:inherit; }
   .authHead { text-align: center; padding: 26px 24px 14px; }
   .authLogo { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 10px; filter: drop-shadow(0 6px 14px rgba(107,31,43,.28)); }
   .authHead h1 {
@@ -4336,7 +4343,9 @@ FY.randomProvince = function (rnd) {
     const isLogin = m === 'login';
     return `
 <div class="authWrap">
-  <div class="authCard">
+  <div id="coverScreen"><button id="coverEnter" type="button">进入仕途</button></div>
+  <div class="authCard" id="authCard">
+    <button class="authClose" id="authClose" type="button" aria-label="关闭">×</button>
     <div class="authHead">
       <img src="${LOGO}" alt="仕途" class="authLogo">
       <h1>仕途</h1>
@@ -4385,6 +4394,9 @@ FY.randomProvince = function (rnd) {
       host.innerHTML = window.renderAuth(m);
       window.bindAuth(onOK);
     };
+    const _ac=document.getElementById('authClose'),_cs=document.getElementById('coverScreen'),_ce=document.getElementById('coverEnter'),_card=document.getElementById('authCard');
+    if(_ac&&_cs&&_card)_ac.onclick=function(){_card.style.display='none';_cs.classList.add('on');};
+    if(_ce&&_cs&&_card)_ce.onclick=function(){_cs.classList.remove('on');_card.style.display='';};
     document.querySelectorAll('[data-authtab]').forEach(function (b) {
       b.onclick = function () { goTab(b.getAttribute('data-authtab')); };
     });
