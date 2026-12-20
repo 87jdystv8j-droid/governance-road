@@ -2131,7 +2131,7 @@ FY.randomProvince = function (rnd) {
           x.name.replace(/壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区/g, '') +
           (x.mine ? '<span class="tag" style="font-size:9px;background:#fdf4e4;color:#8a6a33;margin-left:3px">你在这</span>' : '') +
           (x.approx ? '<span class="sm dim" style="font-size:9px;margin-left:2px">约</span>' : '') + '</span>' +
-        '<span style="width:42px;text-align:right"><b>' + (Math.round(x.score / 5 * 10) / 10).toFixed(1) + '</b></span>' +
+        '<span style="width:50px;text-align:right"><b>' + (x.score / 5).toFixed(2) + '</b></span>' +
         '<span style="width:60px;text-align:right"><b>' + Math.round(x.gdp).toLocaleString() + '</b><span class="sm dim" style="font-size:9.5px"> 亿</span></span>' +
         '<span style="width:54px;text-align:right"><b>' + Math.round(x.rev).toLocaleString() + '</b><span class="sm dim" style="font-size:9.5px"> 亿</span></span>' +
         '<span style="width:34px;text-align:right"><b>' + Math.round(x.mood) + '</b></span>' +
@@ -2158,7 +2158,7 @@ FY.randomProvince = function (rnd) {
 
       '<div style="display:flex;gap:4px;align-items:center;padding:5px 6px;font-size:10px;color:#8a8a94;border-bottom:1px solid #e6dcc8">' +
         '<span style="width:22px;text-align:right">排名</span><span style="width:20px;text-align:center">变化</span>' +
-        '<span style="flex:1">省份</span><span style="width:42px;text-align:right">综合分</span>' +
+        '<span style="flex:1">省份</span><span style="width:50px;text-align:right">综合分</span>' +
         '<span style="width:60px;text-align:right">GDP</span><span style="width:54px;text-align:right">财政</span>' +
         '<span style="width:34px;text-align:right">满意度</span></div>' +
       '<div id="provRankList" style="max-height:60vh;overflow:auto">' + now.map(row).join('') + '</div>' +
@@ -7048,6 +7048,24 @@ window.__EXAM = FAVOR.QUESTIONS;
       scale, cnt, eduCov, medCov, parkCov, parkPerCap, parkRate, eduNeed, medNeed };
   }
 
+  /* 财政收入回路：推进一周按城市月结余的 1/4 入账（4 周≈1 月）。
+     结余口径 = cityStats 月财政收入-月财政支出（万元→亿元）；没打开过规划图时按本市财政收入粗估。
+     防刷爆：每周入账封顶 1.2 亿、财政余额封顶 max(6, 3+月结余×18) 且不超过 60 亿；结余为负只扣到 0，不再变负数。 */
+  window.__financeTick = function (g) {
+    try {
+      let balYi;
+      if (g.townGrid && g.townGrid.zone) balYi = cityStats(g).balance / 10000;
+      else balYi = Math.max(0.06, (((g.city && g.city.fiscal) || 12) / 12) * 0.18);
+      const weekly = cl(balYi / 4, -0.25, 1.2);
+      const cap = Math.max(6, Math.min(60, 3 + Math.max(0, balYi) * 18));
+      const cur = (isFinite(g.finance) && g.finance > 0) ? g.finance : 0;
+      let next = cur + weekly;
+      if (weekly > 0) next = Math.min(next, Math.max(cap, cur)); /* 已超封顶（如演示档）不砍、也不再涨 */
+      g.finance = Math.round(cl(next, 0, 999) * 100) / 100;
+      return { balYi: Math.round(balYi * 10000) / 10000, weekly: Math.round(weekly * 10000) / 10000, cap: Math.round(cap * 100) / 100, finance: g.finance };
+    } catch (e) { return null; }
+  };
+
   /* ---------------- 视图状态 ---------------- */
   let view = { ox: 0, oy: 0, size: 14, init: false };
   let curTool = null, curKind = null;   /* kind: 'zone' | 'line' | 'point' | 'demolish' */
@@ -7131,7 +7149,7 @@ window.__EXAM = FAVOR.QUESTIONS;
       <div class="planGrid" style="display:grid;grid-template-columns:minmax(0,1fr) 260px">
         <!-- 地图 -->
         <div style="position:relative;background:#eef4ec;overflow:hidden">
-          <canvas id="cityCanvas" style="width:100%;height:600px;display:block;cursor:${scope.canBuild?'crosshair':'default'}"></canvas>
+          <canvas id="cityCanvas" style="width:100%;height:600px;display:block;touch-action:none;cursor:${scope.canBuild?'crosshair':'default'}"></canvas>
 
           <!-- 工具条（上方左） -->
           <div style="position:absolute;left:8px;top:8px;background:rgba(255,253,250,.96);border:1px solid var(--line);
@@ -7369,8 +7387,8 @@ window.__EXAM = FAVOR.QUESTIONS;
 
     const toTile = ev => {
       const r = cv.getBoundingClientRect();
-      const x = Math.floor((ev.clientX - r.left - view.ox) / sz());
-      const y = Math.floor((ev.clientY - r.top - view.oy) / sz());
+      const x = cl(Math.floor((ev.clientX - r.left - view.ox) / sz()), 0, c.W - 1);
+      const y = cl(Math.floor((ev.clientY - r.top - view.oy) / sz()), 0, c.H - 1);
       return { x, y };
     };
 
@@ -7545,16 +7563,20 @@ window.__EXAM = FAVOR.QUESTIONS;
     };
 
     const hover = { x: -1, y: -1 };
-    cv.onmousedown = ev => {
-      const t = toTile(ev);
-      if (!t) return;
+    /* Pointer Events：手机触摸拖拽与鼠标共用一套；touch-action:none 防拖拽变滚页面。
+       用 onpointer* 属性赋值（重渲染覆盖、不累积监听），setPointerCapture 保证拖出画布也能收到 up。 */
+    cv.style.touchAction = 'none';
+    cv.onpointerdown = ev => {
       if (ev.button === 2) { view.drag2 = { mx: ev.clientX, my: ev.clientY, ox: view.ox, oy: view.oy }; return; }
+      if (ev.button != null && ev.button !== 0) return;
+      ev.preventDefault();
+      try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+      const t = toTile(ev);
       drag = { sx: t.x, sy: t.y, cx: t.x, cy: t.y, active: true };
     };
     cv.oncontextmenu = e => e.preventDefault();
-    window.addEventListener('mousemove', ev => {
+    cv.onpointermove = ev => {
       if (view.drag2) {
-        const r = cv.getBoundingClientRect();
         if (ev.buttons & 2) {
           view.ox = view.drag2.ox + (ev.clientX - view.drag2.mx);
           view.oy = view.drag2.oy + (ev.clientY - view.drag2.my);
@@ -7562,10 +7584,18 @@ window.__EXAM = FAVOR.QUESTIONS;
         } else view.drag2 = null;
         return;
       }
-      if (!drag) return;
       const t = toTile(ev);
-      if (!t) return;
-      drag.cx = cl(t.x, 0, c.W - 1); drag.cy = cl(t.y, 0, c.H - 1);
+      if (!drag) {
+        const hi0 = $('#hoverInfo');
+        hover.x = t.x; hover.y = t.y;
+        if (hi0) {
+          const z = c.zone[t.y][t.x], tr = c.terr[t.y][t.x];
+          hi0.textContent = '(' + t.x + ',' + t.y + ') ' + (z && ZONE[z] ? ZONE[z].n : (TERRAIN[tr] || TERRAIN.empty).n);
+        }
+        return;
+      }
+      ev.preventDefault();
+      drag.cx = t.x; drag.cy = t.y;
       const hi = $('#hoverInfo');
       if (hi) {
         if (curKind === 'zone') hi.textContent = `刷 ${Math.abs(drag.cx-drag.sx)+1}×${Math.abs(drag.cy-drag.sy)+1} 格 ${ZONE[curTool]?ZONE[curTool].n:''}`;
@@ -7573,24 +7603,14 @@ window.__EXAM = FAVOR.QUESTIONS;
         else if (curKind === 'demolish') { const c2 = (Math.abs(drag.cx-drag.sx)+1)*(Math.abs(drag.cy-drag.sy)+1); hi.textContent = '拆除 ' + (Math.abs(drag.cx-drag.sx)+1) + '×' + (Math.abs(drag.cy-drag.sy)+1) + ' = ' + c2 + ' 格'; }
       }
       draw();
-    });
-    window.addEventListener('mouseup', ev => {
+    };
+    cv.onpointerup = ev => {
       view.drag2 = null;
       if (!drag || !drag.active) { drag = null; return; }
       const d = drag; drag = null;
       applyTool(g, scope, d, draw);
-    });
-    cv.onmousemove = ev => {
-      if (drag) return;
-      const t = toTile(ev);
-      const hi = $('#hoverInfo');
-      if (!t) { hover.x = -1; return; }
-      hover.x = t.x; hover.y = t.y;
-      if (hi && !drag) {
-        const z = c.zone[t.y][t.x], tr = c.terr[t.y][t.x];
-        hi.textContent = '(' + t.x + ',' + t.y + ') ' + (z && ZONE[z] ? ZONE[z].n : (TERRAIN[tr] || TERRAIN.empty).n);
-      }
     };
+    cv.onpointercancel = () => { drag = null; view.drag2 = null; draw(); };
     draw();
 
     function roundRect(ctx9, x, y, w, h, r) {
@@ -7648,40 +7668,47 @@ window.__EXAM = FAVOR.QUESTIONS;
     /* 拆除 */
     if (curKind === 'demolish') {
       if (lv < 3) { T('拆迁权在副处级及以上（副县长/区长）'); return; }
+      /* 先算格数和费用、够钱再落格；财政不足时地图纹丝不动（旧 bug：先改地图后查钱、失败不回滚） */
       let n = 0, nZone = 0, nForest = 0, nFarm = 0, nEco = 0, nFarmP = 0, blockedEco = 0, blockedFarmP = 0;
+      const plan = [];
       for (let y = Math.min(d.sy, d.cy); y <= Math.max(d.sy, d.cy); y++)
         for (let x = Math.min(d.sx, d.cx); x <= Math.max(d.sx, d.cx); x++) {
-          let changed = false;
           const lcx = (c.line && c.line[y] && c.line[y][x]) || 'other';
           const tt = c.terr[y][x];
-          if (c.zone[y][x]) { c.zone[y][x] = null; nZone++; changed = true; }
+          const hasZone = !!c.zone[y][x];
+          let clearTerr = false;
           if (tt === 'forest' || tt === 'farm') {
             if (lcx === 'eco') {
               /* 生态红线：副部级（lv>=7）才能调整，代价大 */
-              if (lv >= 7) { c.terr[y][x] = 'empty'; nEco++; changed = true; }
+              if (lv >= 7) { clearTerr = true; nEco++; }
               else { blockedEco++; continue; }
             } else if (lcx === 'farmP') {
               /* 永久基本农田：正处级（lv>=4）可占，需占补平衡 */
-              if (lv >= 4) { c.terr[y][x] = 'empty'; nFarmP++; changed = true; }
+              if (lv >= 4) { clearTerr = true; nFarmP++; }
               else { blockedFarmP++; continue; }
             } else {
-              c.terr[y][x] = 'empty';
+              clearTerr = true;
               if (tt === 'forest') nForest++; else nFarm++;
-              changed = true;
             }
           }
-          if (changed) n++;
+          if (hasZone) nZone++;
+          if (hasZone || clearTerr) { plan.push([x, y, hasZone, clearTerr]); n++; }
         }
       if (!n) {
         if (blockedEco) T('生态保护红线内林地需副部级（副省长）以上才能调整，你还不够');
         else if (blockedFarmP) T('永久基本农田需正处级（县长/区长）以上才能调整');
         else T('这片没有可拆的');
+        draw && draw();
         return;
       }
       /* 代价：普通 0.002/格，基本农田 0.01/格（占补平衡），生态红线 0.03/格（异地补划） */
       const cost = nZone * 0.002 + nForest * 0.002 + nFarm * 0.004 + nFarmP * 0.010 + nEco * 0.030;
-      if ((g.finance || 0) < cost) { T('财政不够（需 ' + cost.toFixed(2) + ' 亿）'); return; }
+      if ((g.finance || 0) < cost) { T('财政不够（需 ' + cost.toFixed(2) + ' 亿）'); draw && draw(); return; }
       g.finance -= cost;
+      plan.forEach(([x, y, hasZone, clearTerr]) => {
+        if (hasZone) c.zone[y][x] = null;
+        if (clearTerr) c.terr[y][x] = 'empty';
+      });
       c.history.push({ t: 'demolish', n }); linkBuild(g, 'demolish', n);
       if (window.RISK) {
         const base = n * 0.02;
@@ -7707,7 +7734,10 @@ window.__EXAM = FAVOR.QUESTIONS;
       const z = ZONE[curTool];
       if (!z) return;
       if (lv < z.lv) { T(z.n + ' 需要 ' + RN(z.lv)); return; }
+      /* 先算格数和费用、够钱再落格；财政不足时地图纹丝不动（旧 bug：先刷地图后查钱、失败不回滚，
+         导致地图/GDP 变了但指标/buildScore/省份页不联动） */
       let n = 0, blockedEco = 0, blockedFarm = 0, forestCnt = 0, farmCnt = 0, ecoCnt = 0, farmPCnt = 0;
+      const plan = [];
       for (let y = Math.min(d.sy, d.cy); y <= Math.max(d.sy, d.cy); y++)
         for (let x = Math.min(d.sx, d.cx); x <= Math.max(d.sx, d.cx); x++) {
           const cur0 = c.terr[y][x];
@@ -7725,20 +7755,21 @@ window.__EXAM = FAVOR.QUESTIONS;
           if (c.zone[y][x] === curTool) continue;
           if (cur0 === 'forest') forestCnt++;
           if (cur0 === 'farm') farmCnt++;
-          c.terr[y][x] = 'empty';
-          c.zone[y][x] = curTool; n++;
+          plan.push([x, y]); n++;
         }
       if (!n) {
         if (blockedEco) T('生态保护红线内不得开发（' + blockedEco + ' 格被拦）');
         else if (blockedFarm) T('永久基本农田不得占用（' + blockedFarm + ' 格被拦）');
         else T('这片不能规划');
+        draw && draw();
         return;
       }
       /* 占林占耕要加钱 */
       let cost = n * z.cost + forestCnt * z.cost * 0.6 + farmCnt * z.cost * 1.2
         + farmPCnt * z.cost * 4 + ecoCnt * z.cost * 10;
-      if ((g.finance || 0) < cost) { T('财政不够（需 ' + cost.toFixed(2) + ' 亿，含占林占耕补偿）'); return; }
+      if ((g.finance || 0) < cost) { T('财政不够（需 ' + cost.toFixed(2) + ' 亿，含占林占耕补偿）'); draw && draw(); return; }
       g.finance -= cost;
+      plan.forEach(([x, y]) => { c.terr[y][x] = 'empty'; c.zone[y][x] = curTool; });
       const occTotal = forestCnt + farmCnt + farmPCnt + ecoCnt;
       if (occTotal) {
         c.occupy = (c.occupy || 0) + occTotal;
@@ -12735,6 +12766,10 @@ function seededRand(str) {
   function renderGame() {
     if (window.__boot) window.__boot.set(75, '渲染界面…');
     const p0 = G.player;
+    /* 旧存档财政校正：旧版 cardCore 渲染时把 finance 写成负数，读档后恢复到与职级匹配的合理值 */
+    if (!isFinite(G.finance) || G.finance < 0) {
+      G.finance = Math.round((3 + ((p0 && p0.level) || 0) * 1.5) * 100) / 100;
+    }
     /* 风险审查：>=80 直接双开结束；>=70 强制问话 */
     if (window.DC && !G.disc && !G.over) {
       const r0 = DC.risk(G);
@@ -13013,7 +13048,7 @@ function seededRand(str) {
     const gdpG = Number(c.gdpG) || 5.5;
     const mood = Number(c.mood) || 80;
     /* 人均 GDP（元）= GDP(亿元)*1e8 / 人口(万人)*1e4 = gdp*1e4/pop（元） */
-    const perGdp = pop > 0 ? (gdp * 10000 / pop) : 0; G.finance = Math.round((fin-sp)*100)/100;
+    const perGdp = pop > 0 ? (gdp * 10000 / pop) : 0; /* 渲染只展示，不许改 G.finance（旧 bug：支出>收入，每开首页财政变负数、建设被堵死） */
     return `<div class="card">
       <div class="ch"><span class="ic blue">数</span><h3>核心数据</h3><span class="tail">${sc.label}</span></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr) 1.1fr;gap:9px">
@@ -13766,6 +13801,7 @@ function seededRand(str) {
 
   function nextWeek() {
     const p = G.player;
+    if (window.__financeTick) window.__financeTick(G); /* 财政入账：城市月结余/4 每周到账 */
     G.day += 7;
     if (G.day > 28) {
       G.day = 1; G.month++; if(G.month>12){G.month=1;G.year++;G.__yearRoll=1;} p.tenure++; p.months++;
