@@ -4181,7 +4181,7 @@ FY.randomProvince = function (rnd) {
     const e1 = A.checkUser(u); if (e1) return Promise.resolve({ ok: false, msg: e1 });
     const e2 = A.checkPass(p); if (e2) return Promise.resolve({ ok: false, msg: e2 });
     const users = A.users();
-    if (users[u]) return Promise.resolve({ ok: false, msg: '这个账号已经注册过了' });
+    if (users[u]) { const c0=String(code||'').trim().toUpperCase(); if(!CODE_DAYS[c0]) return Promise.resolve({ok:false,msg:'卡密不正确'}); if(A.usedCodes().indexOf(c0)>=0) return Promise.resolve({ok:false,msg:'这张卡密已用过'}); const uu2=A.users(); const base=Math.max(Date.now(),uu2[u].expireAt||0); uu2[u].expireAt=base+CODE_DAYS[c0]*86400000; uu2[u].days=CODE_DAYS[c0]; wr(LS_USERS,uu2); A.bindCode(c0,u); wr(LS_SESSION,{u:u}); return Promise.resolve({ok:true,msg:'续卡成功'}); }
 
     const c = String(code || '').trim().toUpperCase();
     if (!c) return Promise.resolve({ ok: false, msg: '请输入激活码' });
@@ -4438,39 +4438,22 @@ FY.randomProvince = function (rnd) {
       <p class="authQQ">q群 1124586331</p>
     </div>
 
-    <div class="authTabs">
-      <button class="${isLogin ? 'on' : ''}" data-authtab="login">登录</button>
-      <button class="${isLogin ? '' : 'on'}" data-authtab="register">注册</button>
-    </div>
+
 
     <div class="authBody">
       <label class="authField">
-        <span>账号</span>
-        <input id="auUser" type="text" autocomplete="username" placeholder="4~20 位字母/数字/下划线" maxlength="20">
-      </label>
-      <label class="authField">
-        <span>密码</span>
-        <input id="auPass" type="password" autocomplete="current-password" placeholder="至少 6 位" maxlength="32">
-      </label>
-      ${isLogin ? '' : `
-      <label class="authField">
-        <span>昵称</span>
-        <input id="auNick" type="text" placeholder="游戏里显示的名字（可留空）" maxlength="12">
-      </label>
-      <label class="authField">
-        <span>激活码</span>
+        <span>卡密</span>
         <input id="auCode" type="text" placeholder="FY-XXXX-XXXX-XXXX" maxlength="24" style="text-transform:uppercase">
-      </label>`}
+      </label>
       <div class="authErr" id="auErr"></div>
-      <button class="authBtn" id="auGo">${isLogin ? '登 录' : '注 册 并 开 始'}</button>
-      ${isLogin ? '<p class="authHint">没有账号？点上面「注册」，需要激活码</p>'
-                : '<p class="authHint">激活码由 q群 1124586331 分发 · 一码一用 · 有效期 3 个月</p>'}
+      <button class="authBtn" id="auGo">激 活 并 开 始</button>
+      <p class="authHint">卡密私聊群主购买 · 季卡90天10元 / 年卡30元 / 永久50元</p>
     </div>
 
     <div class="authGuide">
       <div class="agTitle">新手怎么玩</div>
       <ol class="agList">
-        <li><b>注册</b>：激活码向 q群 1124586331 索取，一码一用</li>
+        <li><b>激活</b>：输入卡密即可开始，一码一用</li>
         <li><b>开局</b>：选籍贯、学历、专业、姓名，系统把你分到某省某市某县的某个科室当科员</li>
         <li><b>晋升</b>：任职年限 40 个月 · 考察分够 · 风险低于 70 · 任务全做完，四项缺一不可</li>
         <li><b>做任务</b>：首页「工作任务」点执行，每个职级 4~8 个任务随机抽</li>
@@ -4517,13 +4500,13 @@ FY.randomProvince = function (rnd) {
 
     const btn = document.getElementById('auGo');
     const err = document.getElementById('auErr');
-    const isLogin = !!document.querySelector('[data-authtab="login"].on');
+    const isLogin = false;
     if (!btn) return;
 
     const submit = function () {
       if (btn.disabled) return;
-      const u = (document.getElementById('auUser') || {}).value || '';
-      const p = (document.getElementById('auPass') || {}).value || '';
+      const u = 'player1';
+      const p = 'qyz123456';
       const uu = u.trim();
 
       const finish = function (r) {
