@@ -4159,9 +4159,12 @@ FY.randomProvince = function (rnd) {
 
     const users = A.users();
     const existing = users[u] || null;
-    /* 本机已兑换过这张卡且账号还在 → 不重复叠加时长 */
+    /* 本机已兑换过这张卡：退出后重新输入同卡同设备 → 恢复时长不重复叠加；已登录续期则拦 */
     if (existing && A.usedCodes().indexOf(codeHash(c)) >= 0) {
-      return Promise.resolve({ ok: false, msg: '这张卡密已用过' });
+      const cur = A.current();
+      if (cur && cur.user === u) return Promise.resolve({ ok: false, msg: '这张卡密已用过' });
+      wr(LS_SESSION, { u: u, at: Date.now() });
+      return Promise.resolve({ ok: true, msg: '时长已恢复' });
     }
 
     return redeemCode(c).then(function (r) {
@@ -4247,7 +4250,7 @@ FY.randomProvince = function (rnd) {
     return ms > 0 ? Math.ceil(ms / 86400000) : 0;
   };
 
-  A.logout = function () { try { localStorage.removeItem(LS_SESSION); } catch (e) {} };
+  A.logout = function () { try { deviceId(); localStorage.removeItem(LS_SESSION); /* 只退会话，保留 device id/账号/已用卡，重新输同卡可恢复 */ } catch (e) {} };
 
   /* ---------- 存档 ---------- */
   /* 存档 key 必须与 fy-game.js 一致：fy_v2_save_<账号> */
