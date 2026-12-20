@@ -2049,56 +2049,126 @@ FY.randomProvince = function (rnd) {
     return html + '</div>';
   };
 
-  window.renderCityData = function (g) {
+  /* 省份排行：34 个省级区划综合排名。
+     口径：2023 年统计公报基数（内地 31 省用 CD.PROV_AVG；港澳台为折算人民币约数、统计口径不同，标「约」）。
+     其他省份随任职月份按各自种子增速自然演进；玩家所在省在此基础上叠加辖区政绩贡献，
+     贡献按职级封顶（科员影响小、省部级影响大），政绩好则本省数据与排名上升，躺平则被别省赶超。 */
+  window.renderProvinceData = function (g) {
     const C = window.CDATA;
     if (!C) return '<p class="sm dim">数据未加载</p>';
-    const pos = g.player.position || {};
-    const myCity = pos.city || '';
-    const all = C.allCities();
-    const my = all.find(x => x.city === myCity) || all[0];
+    const pos = (g.player && g.player.position) || {};
+    const myProv = pos.province || '';
+    const months = g.monthsWorked || 0;
+    const years = months / 12;
+    const m = (g.player && g.player.metrics) || {};
+    const lv = (g.player && g.player.level) || 0;
+
+    /* 港澳台基数（2023 年，折算人民币约数） */
+    const EXTRA = {
+      '台湾省':         { gdp: 53500, rev: 8500, pop: 2392, income: 68000, biz: 80, safe: 78, approx: true },
+      '香港特别行政区': { gdp: 27500, rev: 5600, pop: 750,  income: 92000, biz: 88, safe: 84, approx: true },
+      '澳门特别行政区': { gdp: 3400,  rev: 940,  pop: 68,   income: 88000, biz: 82, safe: 86, approx: true },
+    };
+    const PROVS = (window.__GEO && window.__GEO.PROVINCES) || [];
+    const sd = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); }
+      let x = Math.abs(h) || 1; return () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }; };
+    const baseOf = n => (C.PROV_AVG || {})[n] || EXTRA[n] || null;
+
+    /* 玩家政绩贡献（只作用于本省）：指标相对开局基线，职级越高权重越大并封顶 */
+    const capW = [0.004, 0.008, 0.014, 0.026, 0.045, 0.075, 0.13, 0.20, 0.30][Math.min(8, lv)] || 0.004;
+    const dev = (v, base) => ((v == null ? base : v) - base) / 100;
+    const contrib = {
+      gdp: dev(m.gdp, 35) * capW * 2,          /* GDP 增量比例 */
+      rev: dev(m.fiscal, 35) * capW * 2,       /* 财政增量比例 */
+      income: dev(m.welfare, 49) * capW * 1.2, /* 收入增量比例 */
+      mood: dev(m.welfare, 49) * capW * 220 + dev(m.security, 35) * capW * 80, /* 满意度点数 */
+      biz: dev(m.biz, 42) * capW * 160,
+    };
+
+    const build = (withPlayer, atYears) => PROVS.map(pv => {
+      const b = baseOf(pv.n);
+      if (!b) return null;
+      const r = sd('prov|' + pv.n);
+      const gRate = 0.032 + r() * 0.034;              /* 各省年增速 3.2%~6.6%（种子固定） */
+      const grow = Math.pow(1 + gRate, atYears);
+      const mine = withPlayer && pv.n === myProv;
+      const gdp = b.gdp * grow * (mine ? 1 + contrib.gdp : 1);
+      const rev = b.rev * Math.pow(1 + gRate * 0.85, atYears) * (mine ? 1 + contrib.rev : 1);
+      const pop = b.pop * Math.pow(1.0015, atYears);
+      const income = b.income * Math.pow(1 + gRate * 0.8, atYears) * (mine ? 1 + contrib.income : 1);
+      const moodBase = Math.max(52, Math.min(92, Math.round(58 + (b.biz - 65) * 0.55 + (b.safe - 70) * 0.45 + (b.income - 30000) / 4500)));
+      const mood = Math.max(35, Math.min(98, moodBase + Math.round((r() - 0.5) * 2 * Math.min(3, atYears)) + (mine ? contrib.mood : 0)));
+      const biz = Math.max(40, Math.min(98, b.biz + (mine ? contrib.biz : 0)));
+      /* 综合分：GDP总量25 + 人均GDP20 + 财政15 + 居民收入15 + 群众满意15 + 营商治安10 */
+      const score = Math.log10(Math.max(10, gdp)) * 25
+        + Math.log10(Math.max(1, gdp * 10000 / pop)) * 20
+        + Math.log10(Math.max(10, rev)) * 15
+        + Math.log10(Math.max(1000, income)) * 15
+        + mood * 0.15 + (biz + b.safe) / 2 * 0.10;
+      return { name: pv.n, type: pv.type, approx: !!b.approx, gdp, rev, pop, income, mood, biz, safe: b.safe, score, mine: pv.n === myProv };
+    }).filter(Boolean).sort((a, b) => b.score - a.score)
+      .map((x, i) => { x.rank = i + 1; return x; });
+
+    const now = build(true, years);
+    const start = build(false, 0);
+    const startRank = {};
+    start.forEach(x => { startRank[x.name] = x.rank; });
+    const my = now.find(x => x.mine) || now[0];
+    const rankDelta = (startRank[my.name] || my.rank) - my.rank;
+    const pct = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(2) + '%';
+    const arrow = d => d > 0 ? '<span style="color:#3f7d5c">↑' + d + '</span>'
+      : d < 0 ? '<span style="color:#a5463e">↓' + (-d) + '</span>' : '<span class="dim">—</span>';
 
     const row = x => {
-      const isMine = x.city === myCity;
-      return '<div style="display:flex;align-items:center;gap:7px;padding:4px 9px;font-size:11.5px;' +
-        'border-bottom:1px dotted rgba(91,59,111,.12);' + (isMine ? 'background:#fdf4e4;' : (x.rank <= 10 ? 'background:#fdf9f3' : '')) + '">' +
-        '<span style="width:32px;text-align:right;color:' + (x.rank <= 10 ? '#8b2020' : '#b0a288') + ';font-size:10.5px;font-weight:600">' + x.rank + '</span>' +
-        '<span style="min-width:76px;font-weight:600;' + (isMine ? 'color:#8a6a33' : '') + '">' + x.city +
-          (isMine ? '<span class="tag" style="font-size:9px;background:#fdf4e4;color:#8a6a33;margin-left:3px">你在这</span>' : '') + '</span>' +
-        '<span class="sm dim" style="font-size:10px;min-width:56px">' + x.province.replace(/省$|市$|自治区$|壮族|回族|维吾尔/g, '') + '</span>' +
-        '<span style="flex:1;text-align:right"><b>' + x.gdp + '</b><span class="sm dim" style="font-size:9.5px"> 亿</span></span>' +
-        '<span style="width:64px;text-align:right"><b>' + x.rev + '</b><span class="sm dim" style="font-size:9.5px"> 亿</span></span>' +
-        '<span style="width:56px;text-align:right"><b>' + x.pop + '</b><span class="sm dim" style="font-size:9.5px"> 万</span></span>' +
-        '<span style="width:58px;text-align:right"><b>' + x.income + '</b><span class="sm dim" style="font-size:9.5px"> 元</span></span>' +
-        '<span style="width:40px;text-align:right" class="sm dim">' + x.districts + '区县</span>' +
+      const d = (startRank[x.name] || x.rank) - x.rank;
+      return '<div style="display:flex;align-items:center;gap:4px;padding:5px 6px;font-size:11.5px;' +
+        'border-bottom:1px dotted rgba(91,59,111,.12);' + (x.mine ? 'background:#fdf4e4;' : (x.rank <= 5 ? 'background:#fdf9f3' : '')) + '">' +
+        '<span style="width:22px;text-align:right;color:' + (x.rank <= 5 ? '#8b2020' : '#b0a288') + ';font-size:11px;font-weight:700">' + x.rank + '</span>' +
+        '<span style="width:20px;text-align:center;font-size:10px">' + arrow(d) + '</span>' +
+        '<span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (x.mine ? 'color:#8a6a33' : '') + '">' +
+          x.name.replace(/壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区/g, '') +
+          (x.mine ? '<span class="tag" style="font-size:9px;background:#fdf4e4;color:#8a6a33;margin-left:3px">你在这</span>' : '') +
+          (x.approx ? '<span class="sm dim" style="font-size:9px;margin-left:2px">约</span>' : '') + '</span>' +
+        '<span style="width:42px;text-align:right"><b>' + (Math.round(x.score / 5 * 10) / 10).toFixed(1) + '</b></span>' +
+        '<span style="width:60px;text-align:right"><b>' + Math.round(x.gdp).toLocaleString() + '</b><span class="sm dim" style="font-size:9.5px"> 亿</span></span>' +
+        '<span style="width:54px;text-align:right"><b>' + Math.round(x.rev).toLocaleString() + '</b><span class="sm dim" style="font-size:9.5px"> 亿</span></span>' +
+        '<span style="width:34px;text-align:right"><b>' + Math.round(x.mood) + '</b></span>' +
         '</div>';
     };
 
-    return '<div class="card"><div class="ch"><span class="ic">市</span><h3>全国城市数据</h3>' +
-      '<span class="tail">共 ' + all.length + ' 个地级行政区 · 按 2023 年 GDP 排序</span></div>' +
+    return '<div class="card"><div class="ch"><span class="ic">省</span><h3>省份排行</h3>' +
+      '<span class="tail">全国 34 个省级区划 · 综合排名</span></div>' +
 
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
         '<div style="border:1px solid #e6dcc8;border-radius:8px;padding:7px 12px;background:#fdf8f0">' +
-          '<div class="sm dim" style="font-size:10px">你在的城市</div><b style="font-size:15px;color:#8b2020">' + my.city + '</b></div>' +
+          '<div class="sm dim" style="font-size:10px">你所在的省份</div><b style="font-size:15px;color:#8b2020">' + my.name + '</b></div>' +
         '<div style="border:1px solid #e6dcc8;border-radius:8px;padding:7px 12px;background:#fdf8f0">' +
-          '<div class="sm dim" style="font-size:10px">全国排名</div><b style="font-size:15px;color:#8b2020">' + my.rank + ' / ' + all.length + '</b></div>' +
+          '<div class="sm dim" style="font-size:10px">全国排名（较开局）</div><b style="font-size:15px;color:#8b2020">' + my.rank + ' / 34</b> ' + arrow(rankDelta) + '</div>' +
         '<div style="border:1px solid #e6dcc8;border-radius:8px;padding:7px 12px;background:#fdf8f0">' +
-          '<div class="sm dim" style="font-size:10px">GDP</div><b style="font-size:15px;color:#8b2020">' + my.gdp + ' 亿</b></div>' +
+          '<div class="sm dim" style="font-size:10px">本省 GDP / 财政收入</div><b style="font-size:15px;color:#8b2020">' + Math.round(my.gdp).toLocaleString() + ' 亿 / ' + Math.round(my.rev).toLocaleString() + ' 亿</b></div>' +
         '<div style="border:1px solid #e6dcc8;border-radius:8px;padding:7px 12px;background:#fdf8f0">' +
-          '<div class="sm dim" style="font-size:10px">人均可支配收入</div><b style="font-size:15px;color:#8b2020">' + my.income + ' 元</b></div>' +
+          '<div class="sm dim" style="font-size:10px">群众满意度 / 人均收入</div><b style="font-size:15px;color:#8b2020">' + Math.round(my.mood) + ' / ' + Math.round(my.income).toLocaleString() + ' 元</b></div>' +
       '</div>' +
 
-      '<div style="display:flex;gap:6px;align-items:center;padding:5px 9px;font-size:10px;color:#8a8a94;border-bottom:1px solid #e6dcc8">' +
-        '<span style="width:32px;text-align:right">排名</span><span style="min-width:76px">城市</span>' +
-        '<span style="min-width:56px">省份</span><span style="flex:1;text-align:right">GDP</span>' +
-        '<span style="width:64px;text-align:right">财政收入</span><span style="width:56px;text-align:right">人口</span>' +
-        '<span style="width:58px;text-align:right">人均收入</span><span style="width:40px;text-align:right">区县数</span>' +
-      '</div>' +
-      '<div id="cityDataList" style="max-height:60vh;overflow:auto">' + all.map(row).join('') + '</div>' +
+      '<p class="sm" style="margin:0 0 10px;color:#5c5268">你的辖区政绩对本省的贡献：GDP <b>' + pct(contrib.gdp) + '</b> · 财政 <b>' + pct(contrib.rev) +
+        '</b> · 满意度 <b>' + (contrib.mood >= 0 ? '+' : '') + (Math.abs(contrib.mood) < 0.05 ? '0.0' : contrib.mood.toFixed(1)) + ' 点</b>' +
+        '（职级越高影响越大；指标涨本省就涨，躺平会被别省赶超）</p>' +
+
+      '<div style="display:flex;gap:4px;align-items:center;padding:5px 6px;font-size:10px;color:#8a8a94;border-bottom:1px solid #e6dcc8">' +
+        '<span style="width:22px;text-align:right">排名</span><span style="width:20px;text-align:center">变化</span>' +
+        '<span style="flex:1">省份</span><span style="width:42px;text-align:right">综合分</span>' +
+        '<span style="width:60px;text-align:right">GDP</span><span style="width:54px;text-align:right">财政</span>' +
+        '<span style="width:34px;text-align:right">满意度</span></div>' +
+      '<div id="provRankList" style="max-height:60vh;overflow:auto">' + now.map(row).join('') + '</div>' +
 
       '<p class="sm dim" style="margin-top:10px;font-size:10.5px">' +
-        '前 56 个城市为 2023 年统计公报实测数据，其余按所在省份均值与产业结构派生；用于模拟推演。</p>' +
+        '口径：2023 年统计公报为基数（GDP、一般公共预算收入、常住人口、人均可支配收入），随任职月份推演；' +
+        '综合分 = GDP总量25% + 人均GDP20% + 财政15% + 居民收入15% + 群众满意15% + 营商治安10%。' +
+        '港澳台统计口径不同，数值为折算人民币约数（标「约」），仅作模拟排行。箭头为较开局名次变化。</p>' +
     '</div>';
   };
+  window.renderCityData = window.renderProvinceData;
+
 
   window.bindCountyData = function () {};
 })();
@@ -4462,7 +4532,7 @@ FY.randomProvince = function (rnd) {
         <div class="showCard"><div class="ic">车</div><h3>公务用车</h3><p>19 款车型平台台账，采购审批、派车留痕，私用公车纪检找上门。</p></div>
         <div class="showCard"><div class="ic">网</div><h3>政府网站</h3><p>省、市、县三级政府网站，新闻、政务公开、政民互动留言全有。</p></div>
         <div class="showCard"><div class="ic">纪</div><h3>纪律审查</h3><p>送礼拉关系能破格提拔，风险攒过头，审查约谈双开一条龙。</p></div>
-        <div class="showCard"><div class="ic">图</div><h3>全国地图</h3><p>全国城市、本县数据、城市规划、招商引资，辖区指标随你涨落。</p></div>
+        <div class="showCard"><div class="ic">图</div><h3>全国地图</h3><p>省份排行、本县数据、城市规划、招商引资，你的政绩会带动本省排名升降。</p></div>
         <div class="showCard"><div class="ic">人</div><h3>人物关系</h3><p>上级同事好感经营，结婚生子买房买车，人生系统一并过。</p></div>
         <div class="showCard"><div class="ic">榜</div><h3>政绩档案</h3><p>任免通知、大事记、排行榜，你的每一步都被记下来。</p></div>
       </div>
@@ -4472,7 +4542,7 @@ FY.randomProvince = function (rnd) {
       <summary>19 个系统全清单</summary>
       <ul class="showList">
         <li><b>政务</b>：首页 · 政府网站 · 组织架构 · 任免通知 · 纪律审查</li>
-        <li><b>辖区</b>：全国城市 · 本县数据 · 全国地图 · 城市规划 · 招商引资</li>
+        <li><b>辖区</b>：省份排行 · 本县数据 · 全国地图 · 城市规划 · 招商引资</li>
         <li><b>人物</b>：派系 · 人物关系 · 人际往来 · 人生 · 市场</li>
         <li><b>记录</b>：政绩档案 · 排行榜 · 大事记 · 16 章教程</li>
       </ul>
@@ -12618,7 +12688,7 @@ function seededRand(str) {
   /* ================= 主界面 ================= */
   const NAV = [
     ['home', '首', '首页'], ['web', '网', '政府网站'],
-    ['faction', '派', '派系'], ['city', '市', '全国城市'],
+    ['faction', '派', '派系'], ['city', '省', '省份'],
     ['county', '县', '本县数据'], ['people', '人', '人物关系'], ['social', '往', '人际往来'],
     ['appoint', '免', '任免通知'], ['discipline', '纪', '纪律审查'], ['project', '商', '招商引资'], ['archive', '档', '政绩档案'],
     ['life', '生', '人生'], ['market', '市', '市场'], ['rank', '榜', '排行榜'], ['map', '图', '全国地图'], ['plan', '规', '城市规划'],
