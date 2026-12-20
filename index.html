@@ -456,15 +456,11 @@
       <div class="topRight">
         <span class="ap" id="apLabel">行动点 6/6</span>
         <span id="dateLabel">2024年1月1日 星期一</span>
-        <span class="seed" id="seedLabel">种子 00000000</span>
         <span id="navUser" style="font-size:10.5px;color:#8a7f8f;padding:0 4px"></span>
-        <a href="#" id="btnExport" style="font-size:10.5px;color:#8a6a33;text-decoration:none" title="导出存档到文件">备份</a>
-        <a href="#" id="btnImport" style="font-size:10.5px;color:#2b6cb0;text-decoration:none" title="从文件导入存档">导入</a>
-        <a href="#" id="btnLogout" style="font-size:10.5px;color:#a5463e;text-decoration:none">退出</a>
         <button class="btn sm" id="btnRestart">重开一局</button>
       </div>
     </div>
-    <div class="notice" id="noticeBar">欢迎来到仕途，卡密私聊群主购买</div>
+    <div class="notice" id="noticeBar">欢迎来到仕途 · 步步为营，青云之上自有天地</div>
   </div>
   <div class="wrap">
     <div class="col" id="colLeft"></div>
@@ -482,7 +478,7 @@
         <a href="#" class="on"><i>仕</i>入仕登记</a>
         <a href="#"><i>岗</i>选择开局岗位</a>
       </div>
-      <div class="topRight"><span id="setupSeed">种子</span></div>
+      <div class="topRight"></div>
     </div>
   </div>
   <div style="padding:16px 20px" id="setupBody"></div>
@@ -1465,13 +1461,13 @@ FY.MOVE_ACTIONS = [
   { k:'guard', n:'维护贵人', cost:1, add:5, desc:'照顾培养你的人' },
   { k:'peer', n:'笼络同僚', cost:1, add:7, desc:'同事之间的人情往来' },
   { k:'climb', n:'跑官', cost:1, add:0, desc:'打听位置、活动门路' },
-  { k:'gift', n:'送礼', cost:1, money:10, add:0, desc:'10 万。风险：被纪律审查' },
+  { k:'gift', n:'送礼', cost:1, money:0.5, add:0, desc:'0.5 万。风险：被纪律审查' },
   { k:'askinfo', n:'打听消息', cost:1, add:1, desc:'了解人事动向' },
 ];
 FY.VISIT_ACTIONS = [
   { k:'walk', n:'走动', cost:1, add:2 },
   { k:'local', n:'捎土特产', cost:1, money:0.5, add:3 },
-  { k:'gift2', n:'送礼', cost:1, money:10, add:0 },
+  { k:'gift2', n:'送礼', cost:1, money:0.5, add:0 },
   { k:'goods', n:'送好物', cost:1, money:0, add:4 },
 ];
 FY.REST_ACTIONS = [
@@ -3686,7 +3682,7 @@ FY.randomProvince = function (rnd) {
       '<div style="background:#fdf4e4;border-radius:6px;padding:7px 10px;margin-bottom:7px;font-size:11px">' +
         '必须' + R('全部达标') + '才能申请，缺一项就卡住。' +
       '</div>' +
-      KV('① 任职年限', '当前职级任职满 ' + Y('40 个月') + '（约 3 年 4 个月）') +
+      KV('① 任职年限', '当前职级任职年限（基层约 2 年、高层约 4-5 年）') +
       KV('② 考察分', '做任务、走动累计（每到 100 分提升一档）') +
       KV('③ 风险', '必须 ' + R('< 70') + '，超过 70 会被约谈，无法提拔') +
       KV('④ 任务', '首页「工作任务」' + R('全部完成') + '（进度 100%）') +
@@ -4364,7 +4360,7 @@ FY.randomProvince = function (rnd) {
       <ol class="agList">
         <li><b>激活</b>：输入卡密即可开始，一码一用</li>
         <li><b>开局</b>：选籍贯、学历、专业、姓名，系统把你分到某省某市某县的某个科室当科员</li>
-        <li><b>晋升</b>：任职年限 40 个月 · 考察分够 · 风险低于 70 · 任务全做完，四项缺一不可</li>
+        <li><b>晋升</b>：任职年限达标（基层约2年） · 考察分够 · 风险低于 70 · 任务全做完，四项缺一不可</li>
         <li><b>做任务</b>：首页「工作任务」点执行，每个职级 4~8 个任务随机抽</li>
         <li><b>拉关系</b>：人物关系里给上级送礼，好感满 70 可请他「破格提拔」跳过任职年限</li>
         <li><b>别贪</b>：风险超 60 进审查、超 70 被约谈、超 80 双开游戏结束</li>
@@ -5707,6 +5703,14 @@ TASK.progress = g => {
   return tot ? dn / tot : 0;
 };
 
+TASK.monthly = function(g){
+  const p=g.player; if(!p.tasks||!p.tasks.length){TASK.init(g,p.level||0);return;}
+  p.taskStage=(p.taskStage||1);
+  /* 分阶段：全部完成且未晋升 -> 刷新下一阶段新任务；未完成保留进度 */
+  if(TASK.allDone(g)){ p.taskStage++; TASK.init(g,p.level||0); p.tasks.forEach(t=>{t.stage=p.taskStage; t.name='第'+p.taskStage+'阶段·'+t.name;}); if(g.news)g.news.unshift({t:'本阶段任务完成，已刷新第'+p.taskStage+'阶段任务',date:g.year+'/'+g.month}); }
+  else if((g.monthsWorked||0)%3===0){ /* 每季度未完成任务自动推进一点，避免卡死 */ const t=p.tasks.find(x=>x.done<x.need); if(t)t.done=Math.min(t.need,t.done+1); }
+};
+TASK.initStage=function(g,level){const p=g.player;p.taskStage=1;TASK.init(g,level);p.tasks.forEach(t=>t.stage=1);};
 /* 执行任务：花行动点 */
 TASK.run = function (g, id) {
   const p = g.player;
@@ -5796,11 +5800,11 @@ RISK.check = function (g) {
 
 /* ---------------- 人情：送礼 / 安排亲戚 / 提拔自己人 / 免职 ---------------- */
 FAVOR.GIFTS = [
-  { key: 'tea',   name: '名茶一盒',     cost: 2,  gain: 6,  risk: 0,   desc: '不花钱，意思到了' },
-  { key: 'liquor',name: '两瓶茅台',     cost: 6,  gain: 12, risk: 4,   desc: '常见的见面礼' },
-  { key: 'watch', name: '一块手表',     cost: 25, gain: 22, risk: 12,  desc: '领导会记得你' },
-  { key: 'cash',  name: '一个"心意"',   cost: 80, gain: 40, risk: 30,  desc: '风险极高，但能破格提拔' },
-  { key: 'art',   name: '一幅字画',     cost: 150,gain: 55, risk: 38,  desc: '这个风险就不是一点了' },
+  { key: 'tea',   name: '名茶一盒',     cost: 0.08, gain: 6,  risk: 0,   desc: '不花钱，意思到了' },
+  { key: 'liquor',name: '两瓶茅台',     cost: 0.3, gain: 12, risk: 4,   desc: '常见的见面礼' },
+  { key: 'watch', name: '一块手表',     cost: 1.2, gain: 22, risk: 12,  desc: '领导会记得你' },
+  { key: 'cash',  name: '一个"心意"',   cost: 3, gain: 40, risk: 30,  desc: '风险极高，但能破格提拔' },
+  { key: 'art',   name: '一幅字画',     cost: 6, gain: 55, risk: 38,  desc: '这个风险就不是一点了' },
 ];
 
 FAVOR.leaders = function (g) {
@@ -8694,8 +8698,8 @@ window.__EXAM = FAVOR.QUESTIONS;
     { k: 'run',   n: '跑腿送文件',    ap: 1, money: 0, favor: 5,  exam: 1, desc: '楼上楼下跑一趟' },
     { k: 'meet',  n: '张罗会议',      ap: 1, money: 0, favor: 7,  exam: 1.5, desc: '会务、茶水、记录' },
     { k: 'drink', n: '陪酒应酬',      ap: 1, money: 0, favor: 12, exam: 1, risk: 6, desc: '酒桌上替领导挡几杯，伤身但拉关系' },
-    { k: 'gift',  n: '送礼打点',      ap: 1, money: 3, favor: 15, exam: 2, risk: 5, desc: '花点钱，意思到了' },
-    { k: 'care',  n: '照顾领导家事',  ap: 2, money: 2, favor: 20, exam: 3, risk: 4, desc: '领导家里有事，跑前跑后' },
+    { k: 'gift',  n: '送礼打点',      ap: 1, money: 0.3, favor: 15, exam: 2, risk: 5, desc: '花点钱，意思到了' },
+    { k: 'care',  n: '照顾领导家事',  ap: 2, money: 0.5, favor: 20, exam: 3, risk: 4, desc: '领导家里有事，跑前跑后' },
   ];
 
   PL.runErrand = function (g, pid, key) {
@@ -9111,7 +9115,7 @@ window.__EXAM = FAVOR.QUESTIONS;
 
   function HG_date(g) {
     const w = ['一','二','三','四','五','六','日'];
-    return g.year + '年' + g.month + '月' + g.day + '日 星期' + w[((g.day || 1) - 1) % 7];
+    const d=new Date(Date.UTC(g.year,g.month-1,g.day||1)); return g.year + '年' + g.month + '月' + g.day + '日 星期' + w[(d.getUTCDay()+6)%7];
   }
 
   function renderCol(g, c, myOrg, mySec, x2) {
@@ -11521,14 +11525,14 @@ var RANK = window.RANK;
 
 /* 每一级的：名称、权力分、任期月数、晋升所需考察分、姓名池规模 */
 RANK.LEVELS = [
-  { i: 0,  name: '科员',     short: '科员',   power: 1,   term: 40, need: 52,  seats: 1,  title: '一级科员' },
-  { i: 1,  name: '副科级',   short: '副科',   power: 4,   term: 36, need: 58,  seats: 1,  title: '副科长' },
-  { i: 2,  name: '正科级',   short: '正科',   power: 9,   term: 36, need: 64,  seats: 1,  title: '科长' },
-  { i: 3,  name: '副处级',   short: '副处',   power: 18,  term: 36, need: 70,  seats: 1,  title: '副局长' },
-  { i: 4,  name: '正处级',   short: '正处',   power: 30,  term: 48, need: 76,  seats: 1,  title: '局长' },
-  { i: 5,  name: '副厅级',   short: '副厅',   power: 46,  term: 48, need: 82,  seats: 1,  title: '副市长' },
-  { i: 6,  name: '正厅级',   short: '正厅',   power: 62,  term: 60, need: 88,  seats: 1,  title: '市长' },
-  { i: 7,  name: '副部级',   short: '副部',   power: 78,  term: 60, need: 94,  seats: 1,  title: '副省长' },
+  { i: 0,  name: '科员',     short: '科员',   power: 1,   term: 24, need: 52,  seats: 1,  title: '一级科员' },
+  { i: 1,  name: '副科级',   short: '副科',   power: 4,   term: 24, need: 58,  seats: 1,  title: '副科长' },
+  { i: 2,  name: '正科级',   short: '正科',   power: 9,   term: 30, need: 64,  seats: 1,  title: '科长' },
+  { i: 3,  name: '副处级',   short: '副处',   power: 18,  term: 30, need: 70,  seats: 1,  title: '副局长' },
+  { i: 4,  name: '正处级',   short: '正处',   power: 30,  term: 36, need: 76,  seats: 1,  title: '局长' },
+  { i: 5,  name: '副厅级',   short: '副厅',   power: 46,  term: 36, need: 82,  seats: 1,  title: '副市长' },
+  { i: 6,  name: '正厅级',   short: '正厅',   power: 62,  term: 48, need: 88,  seats: 1,  title: '市长' },
+  { i: 7,  name: '副部级',   short: '副部',   power: 78,  term: 48, need: 94,  seats: 1,  title: '副省长' },
   { i: 8,  name: '正部级',   short: '正部',   power: 90,  term: 60, need: 98,  seats: 1,  title: '省长' },
   { i: 9,  name: '省委书记', short: '省委书记', power: 100, term: 60, need: 999, seats: 1, title: '省委书记' },
 ];
@@ -11879,9 +11883,9 @@ function seededRand(str) {
     return G;
   }
 
-  function dateStr() {
+  function dateStr() { if(G.month>12){G.year+=Math.floor((G.month-1)/12);G.month=((G.month-1)%12)+1;}
     const w = ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
-    return `${G.year}年${G.month}月${G.day}日 ${w[(G.year * 12 + G.month + G.day) % 7]}`;
+    const d=new Date(Date.UTC(G.year,G.month-1,G.day||1)); return `${G.year}年${G.month}月${G.day}日 ${w[(d.getUTCDay()+6)%7]}`;
   }
 
   /* ================= 动态 ================= */
@@ -11913,7 +11917,6 @@ function seededRand(str) {
     if (window.__boot) window.__boot.set(80, '准备开局面板…');
     $('#setup').classList.remove('hidden');
     $('#game').classList.add('hidden');
-    if ($('#setupSeed')) $('#setupSeed').textContent = '种子 ' + G.seed;
     const p = G.player;
     const body = $('#setupBody');
     const province = G.post.province, city = G.post.city;
@@ -12466,7 +12469,6 @@ function seededRand(str) {
       }
     })();
     $('#dateLabel').textContent = dateStr();
-    $('#seedLabel').textContent = '种子 ' + G.seed;
     $('#navs').innerHTML = NAV.map(([k, i, n, badge]) =>
       `<a href="#" data-nav="${k}" class="${PAGE === k ? 'on' : ''}"><i>${i}</i>${n}${badge ? `<em>${badge}</em>` : ''}</a>`).join('');
     $$('#navs a').forEach(a => a.onclick = ev => { ev.preventDefault(); PAGE = a.dataset.nav; renderGame(); });
@@ -12532,8 +12534,10 @@ function seededRand(str) {
         '<input id="renewCode" type="text" placeholder="FY-XXXX-XXXX-XXXX" maxlength="24" style="width:100%;box-sizing:border-box;padding:8px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;text-transform:uppercase">' +
         '<div id="renewErr" style="color:#a5463e;font-size:12px;min-height:16px;margin-top:5px"></div>' +
         '<button class="btn primary wide" id="btnRenew">续 期</button>' +
-        '<p class="sm dim" style="margin:12px 0 0">存档在本机浏览器，换设备前请先备份存档。</p>' +
+        '<div style="display:flex;gap:8px;margin:12px 0 0"><button class="btn sm ghost" id="setExport" style="flex:1">备份存档</button><button class="btn sm ghost" id="setImport" style="flex:1">导入存档</button><button class="btn sm ghost" id="setLogout" style="flex:1;color:#a5463e">退出</button></div>' +
+        '<p class="sm dim" style="margin:8px 0 0">存档在本机浏览器，换设备前请先备份存档。</p>' +
         '<p class="sm dim" style="margin:8px 0 0">关于《仕途》 · <span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span></p>');
+      const _se=document.getElementById('setExport'); if(_se)_se.onclick=()=>window.__exportSave(); const _si=document.getElementById('setImport'); if(_si)_si.onclick=()=>window.__importSave(); const _sl=document.getElementById('setLogout'); if(_sl)_sl.onclick=()=>window.__logout();
       const rb = document.getElementById('btnRenew');
       if (rb) rb.onclick = () => {
         const code = (document.getElementById('renewCode') || {}).value || '';
@@ -12659,12 +12663,12 @@ function seededRand(str) {
     const cleanCity = String(city || '').replace(/(市|地区|自治州|盟)$/, '');
     const cleanProv = String(prov || '').replace(/(省|市|自治区|壮族|回族|维吾尔)/g, '');
 
-    const mood = (G.city && G.city.mood) || 80;
+    const mood = Math.round(clamp(((G.city && G.city.mood) || 80) + ((G.player&&G.player.metrics&&G.player.metrics.livelihood||50)-50)*0.3,0,100)); const dyn=1+(G.monthsWorked||0)*0.004+(((G.player&&G.player.metrics&&G.player.metrics.gdp)||50)-50)*0.002;
     const mk = function (fiscal, gdp, pop, income) {
       const r0 = sd2('core|' + prov + '|' + city + '|' + county + '|' + kind);
       return {
-        fiscal: fiscal, gdp: gdp, pop: pop, income: income,
-        spend: Math.round(fiscal * (1.12 + r0() * 0.18) * 100) / 100,
+        fiscal: Math.round(fiscal*dyn*100)/100, gdp: Math.round(gdp*dyn*10)/10, pop: Math.round(pop*(1+(G.monthsWorked||0)*0.0005)*10)/10, income: Math.round(income*dyn),
+        spend: Math.round(fiscal*dyn * (1.12 + r0() * 0.18) * 100) / 100,
         gdpG: Math.round((4.3 + r0() * 2.9) * 10) / 10,
         popAll: Math.round(pop * (1.03 + r0() * 0.07) * 10) / 10,
         mood: mood,
@@ -12701,7 +12705,7 @@ function seededRand(str) {
     const gdpG = Number(c.gdpG) || 5.5;
     const mood = Number(c.mood) || 80;
     /* 人均 GDP（元）= GDP(亿元)*1e8 / 人口(万人)*1e4 = gdp*1e4/pop（元） */
-    const perGdp = pop > 0 ? (gdp * 10000 / pop) : 0;
+    const perGdp = pop > 0 ? (gdp * 10000 / pop) : 0; G.finance = Math.round((fin-sp)*100)/100;
     return `<div class="card">
       <div class="ch"><span class="ic blue">数</span><h3>核心数据</h3><span class="tail">${sc.label}</span></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr) 1.1fr;gap:9px">
@@ -13426,7 +13430,7 @@ function seededRand(str) {
     guard: p => { p.examPts += 5; p.mentorTrain = (p.mentorTrain || 0) + 1; },
     peer: p => { p.examPts += 7; p.attrs.ambition += 0.3; },
     climb: p => { const ok = Math.random() < clamp(p.examPts / 130, 0.1, 0.6); p.examPts += ok ? 4 : -1; toast(ok ? '打听到了一个位置' : '没打听到什么'); },
-    gift: p => { p.netWorth -= 10; const risk = clamp((100 - p.attrs.clean) / 100, 0.05, 0.6); if (Math.random() < risk * 0.4) { G.risk += 1; p.attrs.clean -= 5; toast('这笔礼惹了闲话（廉政风险 +1）'); } else { p.examPts += 6; toast('关系走近了些'); } },
+    gift: p => { p.netWorth -= 0.5; const risk = clamp((100 - p.attrs.clean) / 100, 0.05, 0.6); if (Math.random() < risk * 0.4) { G.risk += 1; p.attrs.clean -= 5; toast('这笔礼惹了闲话（廉政风险 +1）'); } else { p.examPts += 6; toast('关系走近了些'); } },
     askinfo: p => { p.examPts += 1; },
     walk: p => { p.examPts += 2; },
     local: p => { p.netWorth -= 0.5; p.examPts += 3; },
@@ -13456,7 +13460,7 @@ function seededRand(str) {
     const p = G.player;
     G.day += 7;
     if (G.day > 28) {
-      G.day = 1; G.month++; p.tenure++; p.months++;
+      G.day = 1; G.month++; if(G.month>12){G.month=1;G.year++;G.__yearRoll=1;} p.tenure++; p.months++;
       p.tenureInLevel = (p.tenureInLevel || 0) + 1;
       G.monthsWorked = (G.monthsWorked || 0) + 1;
       /* 月度成长：经验/绩效/生涯随月份与任务进度增长 */
@@ -13483,9 +13487,24 @@ function seededRand(str) {
         addNews(G.year + '年' + G.month + '月 工资到账 ¥' + Math.round(amount).toLocaleString('zh-CN') + (p.spouse ? '（含配偶收入）' : ''));
         EX.familyTick(G);
       }
+      /* 月度系统：任务刷新/好感漂移/候选人年龄/核心数据 */
+      if(window.TASK&&TASK.monthly)TASK.monthly(G);
+      (G.candidates||[]).forEach(c=>{c.ageF=(c.ageF!=null?c.ageF:c.age)+1/12;c.age=Math.floor(c.ageF);});
+      if(G.leaderCache&&G.leaderCache.list)G.leaderCache.list.forEach(L=>{L.favor=Math.max(0,Math.min(100,Math.round((L.favor+(50-L.favor)*0.03)*10)/10));});
+      if(window.PL&&PL.roster){try{PL.roster(G).list.forEach(x=>{if(x.favor!=null)x.favor=Math.max(0,Math.min(100,x.favor+(55-x.favor)*0.02)); if(x.age)x.ageF=(x.ageF!=null?x.ageF:x.age)+1/12,x.age=Math.floor(x.ageF);});}catch(e){}}
+      G.city.gdp=r1((G.city.gdp||0)*(1+0.004+((p.metrics&&p.metrics.gdp||50)-50)*0.0004));
+      G.city.fiscal=r1((G.city.fiscal||0)*(1+0.003+((window.TASK?TASK.progress(G):0))*0.004));
+      /* 随机事件每月1-2个 */
+      (function(){const EV=[
+        {t:'群众信访',d:'几位群众到窗口反映征地补偿迟迟未到。',a:['亲自接访督办',()=>{p.examPts+=3;if(p.metrics)p.metrics.stable=clamp((p.metrics.stable||50)+2,0,100);}],b:['转交分管部门',()=>{p.examPts+=1;}]},
+        {t:'上级检查',d:'上级督查组明天到，台账还有缺口。',a:['连夜补齐台账',()=>{p.perf=r1(p.perf+1.5);p.energy=Math.max(0,(p.energy||80)-10);}],b:['如实汇报缺口',()=>{p.attrs.clean=clamp(p.attrs.clean+2,0,100);p.examPts+=1;}]},
+        {t:'领导交办',d:'领导临时交办一份汇报材料，明早要用。',a:['加班赶出来',()=>{p.examPts+=3;}],b:['请同事分担',()=>{p.examPts+=1.5;}]},
+        {t:'企业诉求',d:'辖区企业反映审批慢，希望协调。',a:['现场办公协调',()=>{if(p.metrics)p.metrics.gdp=clamp((p.metrics.gdp||50)+2,0,100);p.perf=r1(p.perf+1);}],b:['按流程排队',()=>{p.attrs.clean=clamp(p.attrs.clean+1,0,100);}]},
+        {t:'舆情苗头',d:'网上有人吐槽办事窗口态度差。',a:['公开回应整改',()=>{p.examPts+=2;if(p.metrics)p.metrics.livelihood=clamp((p.metrics.livelihood||50)+2,0,100);}],b:['冷处理观察',()=>{if(Math.random()<0.4&&p.metrics)p.metrics.stable=clamp((p.metrics.stable||50)-2,0,100);}]},
+      ];const n=1+(Math.random()<0.5?1:0);for(let i=0;i<n;i++){const e=EV[Math.floor(Math.random()*EV.length)];setTimeout(()=>{modal(e.t,'<p>'+e.d+'</p>',[{n:e.a[0],c:'primary',fn:()=>{e.a[1]();addNews(e.t+'：'+e.a[0]);save();renderGame();}},{n:e.b[0],fn:()=>{e.b[1]();addNews(e.t+'：'+e.b[0]);save();renderGame();}}]);},600+i*400);}})();
     }
-    if (G.month > 12) {
-      G.month = 1; G.year++; p.age++;
+    if (G.__yearRoll) {
+      G.__yearRoll=0; p.age++;
       /* 纪委约谈（每年一次机会） */
       if (window.LF) {
         /* 风险 > 70 必约谈 */
