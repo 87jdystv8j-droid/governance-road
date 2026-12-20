@@ -323,7 +323,7 @@
     text-indent: 7px;
   }
   .authSub { margin: 4px 0 0; font-size: 9px; letter-spacing: 3.4px; color: #b09a72; }
-  .authQQ { margin: 7px 0 0; font-size: 10px; color: #a99; letter-spacing: .5px; }
+  .qqCopy { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .authTabs { display: flex; margin: 4px 24px 0; border-bottom: 1px solid rgba(180,150,110,.28); }
   .authTabs button {
     flex: 1; background: none; border: 0; padding: 9px 0 10px; cursor: pointer;
@@ -451,7 +451,7 @@
 <div id="game" class="hidden">
   <div class="top">
     <div class="topRow">
-      <div class="brand"><b>仕途</b><span>q群1124586331</span></div>
+      <div class="brand"><b>仕途</b></div>
       <nav class="navs" id="navs"></nav>
       <div class="topRight">
         <span class="ap" id="apLabel">行动点 6/6</span>
@@ -464,7 +464,7 @@
         <button class="btn sm" id="btnRestart">重开一局</button>
       </div>
     </div>
-    <div class="notice" id="noticeBar">欢迎来到仕途，卡密私聊群主购买，玩家群 1124586331</div>
+    <div class="notice" id="noticeBar">欢迎来到仕途，卡密私聊群主购买</div>
   </div>
   <div class="wrap">
     <div class="col" id="colLeft"></div>
@@ -477,7 +477,7 @@
 <div id="setup" class="hidden">
   <div class="top">
     <div class="topRow">
-      <div class="brand"><b>仕途</b><span>q群1124586331</span></div>
+      <div class="brand"><b>仕途</b></div>
       <div class="navs">
         <a href="#" class="on"><i>仕</i>入仕登记</a>
         <a href="#"><i>岗</i>选择开局岗位</a>
@@ -3864,7 +3864,7 @@ FY.randomProvince = function (rnd) {
       '本作纯属虚构，不涉及任何真实人物、机构或事件。' +
       '组织架构中的姓名、履历、派系均为程序随机生成；' +
       '行政区划、GDP、财政、人口等为公开统计数据。<br>' +
-      'q群 1124586331' +
+      '<span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span>' +
       '</div>';
 
     return h + '</div>';
@@ -4217,7 +4217,7 @@ FY.randomProvince = function (rnd) {
     if (acc.pw !== hash(p, acc.salt)) return { ok: false, msg: '密码不对' };
     /* 检查有效期 */
     if (acc.expireAt && Date.now() > acc.expireAt) {
-      return { ok: false, msg: '时长已到期（' + fmtDate(acc.expireAt) + '），请联系 q群 1124586331 续期' };
+      return { ok: false, msg: '时长已到期（' + fmtDate(acc.expireAt) + '），请联系群主续期' };
     }
     wr(LS_SESSION, { u: u, at: Date.now() });
     return { ok: true, msg: '欢迎回来，' + acc.nick };
@@ -4345,7 +4345,6 @@ FY.randomProvince = function (rnd) {
       <img src="${LOGO}" alt="仕途" class="authLogo">
       <h1>仕途</h1>
       <p class="authSub">SHITU · Political Strategy Simulation</p>
-      <p class="authQQ">q群 1124586331</p>
     </div>
 
 
@@ -4376,7 +4375,8 @@ FY.randomProvince = function (rnd) {
     <div class="authExpire" id="authExpire"></div>
 
     <div class="authFoot">
-      本作纯属虚构，不涉及任何真实人物、机构或事件
+      本作纯属虚构，不涉及任何真实人物、机构或事件<br>
+      <span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span>
     </div>
   </div>
 </div>`;
@@ -4402,7 +4402,7 @@ FY.randomProvince = function (rnd) {
       const left = A.remainDays(cur.user);
       if (left === 0) {
         el.style.color = '#b03a34';
-        el.textContent = '时长已于 ' + fmtDate(cur.expireAt) + ' 到期，请联系 q群 1124586331 续期';
+        el.textContent = '时长已于 ' + fmtDate(cur.expireAt) + ' 到期，请联系群主续期';
       } else {
         el.textContent = '有效期至 ' + fmtDate(cur.expireAt) + '（剩 ' + left + ' 天）';
       }
@@ -12511,7 +12511,8 @@ function seededRand(str) {
         '<input id="renewCode" type="text" placeholder="FY-XXXX-XXXX-XXXX" maxlength="24" style="width:100%;box-sizing:border-box;padding:8px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;text-transform:uppercase">' +
         '<div id="renewErr" style="color:#a5463e;font-size:12px;min-height:16px;margin-top:5px"></div>' +
         '<button class="btn primary wide" id="btnRenew">续 期</button>' +
-        '<p class="sm dim" style="margin:12px 0 0">存档在本机浏览器，换设备前请先备份存档。</p>');
+        '<p class="sm dim" style="margin:12px 0 0">存档在本机浏览器，换设备前请先备份存档。</p>' +
+        '<p class="sm dim" style="margin:8px 0 0">关于《仕途》 · <span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span></p>');
       const rb = document.getElementById('btnRenew');
       if (rb) rb.onclick = () => {
         const code = (document.getElementById('renewCode') || {}).value || '';
@@ -14234,6 +14235,26 @@ function seededRand(str) {
     boot();
   });
 })();
+</script>
+<script>
+document.addEventListener('click', function (e) {
+  var el = e.target.closest && e.target.closest('[data-copy-qq]');
+  if (!el) return;
+  var done = function () {
+    if (window.toast) toast('已复制群号');
+    else { var o = el.textContent; el.textContent = '已复制'; setTimeout(function(){ el.textContent = o; }, 1200); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText('1124586331').then(done).catch(function(){ fallback(); });
+  } else fallback();
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = '1124586331'; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (err) {}
+    ta.remove();
+  }
+});
 </script>
 </body>
 </html>
