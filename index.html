@@ -388,6 +388,41 @@
   .agMore { font-size: 9.5px; color: #a89878; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(184,134,63,.2); }
 
 
+
+  /* ===== 激活页亮点展示 ===== */
+  .authCard { margin: auto; }
+  .authTag { text-align:center; font-size:11.5px; color:#8a6a4a; letter-spacing:1px; margin:8px 24px 0; }
+  .showStats { display:flex; margin:12px 20px 0; border:1px solid rgba(184,134,63,.22); border-radius:10px; background:rgba(255,253,249,.65); overflow:hidden; }
+  .showStats div { flex:1; text-align:center; padding:8px 2px 7px; }
+  .showStats div + div { border-left:1px solid rgba(184,134,63,.16); }
+  .showStats b { display:block; font-size:15px; color:#7a3540; font-family:'Songti SC','STSong','SimSun',serif; }
+  .showStats span { font-size:9px; color:#a08b6d; letter-spacing:.5px; }
+  .showSec { margin:14px 20px 0; }
+  .showTitle { font-size:11px; color:#8a6a33; font-weight:700; letter-spacing:1.5px; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .showTitle::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,rgba(184,134,63,.35),transparent); }
+  .ladder { display:flex; gap:0; overflow-x:auto; padding:2px 2px 8px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .ladder::-webkit-scrollbar { display:none; }
+  .ladder .step { flex:0 0 auto; text-align:center; position:relative; padding:0 7px; }
+  .ladder .step i { display:block; width:9px; height:9px; margin:0 auto 5px; border-radius:50%; background:#c9a45c; box-shadow:0 0 0 3px rgba(201,164,92,.18); }
+  .ladder .step::before { content:''; position:absolute; top:4px; left:-50%; width:100%; height:1px; background:rgba(184,134,63,.35); z-index:-1; }
+  .ladder .step:first-child::before { display:none; }
+  .ladder .step span { font-size:10.5px; color:#6b5f52; letter-spacing:.5px; }
+  .ladder .step.hot i { background:#7a3540; box-shadow:0 0 0 3px rgba(122,53,64,.18); }
+  .ladder .step.hot span { color:#7a3540; font-weight:700; }
+  .showCards { display:flex; gap:9px; overflow-x:auto; padding:2px 2px 8px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .showCards::-webkit-scrollbar { display:none; }
+  .showCard { flex:0 0 132px; border:1px solid rgba(184,134,63,.22); border-radius:11px; padding:11px 12px 10px; background:linear-gradient(180deg,rgba(255,253,249,.9),rgba(250,243,232,.9)); }
+  .showCard .ic { width:26px; height:26px; border-radius:8px; background:rgba(122,53,64,.09); color:#7a3540; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; font-family:'Songti SC','STSong','SimSun',serif; margin-bottom:7px; }
+  .showCard h3 { margin:0 0 4px; font-size:12px; color:#5b2b34; letter-spacing:.5px; }
+  .showCard p { margin:0; font-size:10px; line-height:1.65; color:#85745f; }
+  .showMore { margin:2px 20px 0; }
+  .showMore summary { list-style:none; cursor:pointer; text-align:center; font-size:10.5px; color:#8a6a33; letter-spacing:1px; padding:7px 0; }
+  .showMore summary::-webkit-details-marker { display:none; }
+  .showMore summary::after { content:' ▾'; }
+  .showMore[open] summary::after { content:' ▴'; }
+  .showList { margin:0 0 6px; padding:10px 13px; border:1px solid rgba(184,134,63,.2); border-radius:10px; background:rgba(184,134,63,.05); font-size:10.5px; line-height:1.9; color:#6b5f52; list-style:none; }
+  .showList b { color:#7a3540; font-weight:600; }
+
   .authExpire { text-align: center; font-size: 10px; color: #8a6a33; margin-top: 10px; letter-spacing: .3px; }
 
   /* ===== 启动加载动画：全屏封面 + 进度条 ===== */
@@ -4363,6 +4398,54 @@ FY.randomProvince = function (rnd) {
       <button class="authBtn" id="auGo">激 活 并 开 始</button>
       <p class="authHint">卡密私聊群主购买 · 季卡90天10元 / 年卡30元 / 永久50元</p>
     </div>
+
+
+    <p class="authTag">从县城科室的科员，一步步走到省部级</p>
+    <div class="showStats">
+      <div><b>34</b><span>省级区划</span></div>
+      <div><b>2800+</b><span>县区可选</span></div>
+      <div><b>19</b><span>大系统</span></div>
+      <div><b>9</b><span>级晋升阶梯</span></div>
+    </div>
+
+    <div class="showSec">
+      <div class="showTitle">晋升阶梯</div>
+      <div class="ladder">
+        <div class="step"><i></i><span>科员</span></div>
+        <div class="step"><i></i><span>副科</span></div>
+        <div class="step"><i></i><span>正科</span></div>
+        <div class="step"><i></i><span>副处</span></div>
+        <div class="step"><i></i><span>正处</span></div>
+        <div class="step"><i></i><span>副厅</span></div>
+        <div class="step"><i></i><span>正厅</span></div>
+        <div class="step"><i></i><span>副部</span></div>
+        <div class="step hot"><i></i><span>省部级</span></div>
+      </div>
+    </div>
+
+    <div class="showSec">
+      <div class="showTitle">里面有什么 · 左右滑动</div>
+      <div class="showCards">
+        <div class="showCard"><div class="ic">岗</div><h3>全国选岗</h3><p>34 个省级区划、2800 多个县区，按籍贯学历专业分配到具体科室。</p></div>
+        <div class="showCard"><div class="ic">事</div><h3>随机事件</h3><p>信访、检查、领导交办、企业诉求、舆情，每月二选一，选错要担责。</p></div>
+        <div class="showCard"><div class="ic">车</div><h3>公务用车</h3><p>19 款车型平台台账，采购审批、派车留痕，私用公车纪检找上门。</p></div>
+        <div class="showCard"><div class="ic">网</div><h3>政府网站</h3><p>省、市、县三级政府网站，新闻、政务公开、政民互动留言全有。</p></div>
+        <div class="showCard"><div class="ic">纪</div><h3>纪律审查</h3><p>送礼拉关系能破格提拔，风险攒过头，审查约谈双开一条龙。</p></div>
+        <div class="showCard"><div class="ic">图</div><h3>全国地图</h3><p>全国城市、本县数据、城市规划、招商引资，辖区指标随你涨落。</p></div>
+        <div class="showCard"><div class="ic">人</div><h3>人物关系</h3><p>上级同事好感经营，结婚生子买房买车，人生系统一并过。</p></div>
+        <div class="showCard"><div class="ic">榜</div><h3>政绩档案</h3><p>任免通知、大事记、排行榜，你的每一步都被记下来。</p></div>
+      </div>
+    </div>
+
+    <details class="showMore">
+      <summary>19 个系统全清单</summary>
+      <ul class="showList">
+        <li><b>政务</b>：首页 · 政府网站 · 组织架构 · 任免通知 · 纪律审查</li>
+        <li><b>辖区</b>：全国城市 · 本县数据 · 全国地图 · 城市规划 · 招商引资</li>
+        <li><b>人物</b>：派系 · 人物关系 · 人际往来 · 人生 · 市场</li>
+        <li><b>记录</b>：政绩档案 · 排行榜 · 大事记 · 16 章教程</li>
+      </ul>
+    </details>
 
     <div class="authGuide">
       <div class="agTitle">新手怎么玩</div>
