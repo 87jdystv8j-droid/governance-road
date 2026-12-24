@@ -39,6 +39,29 @@
     display:grid;place-items:center;font-style:normal;font-size:10.5px}
   .navs a em{position:absolute;top:-4px;right:-2px;background:#e04b4b;color:#fff;font-style:normal;
     font-size:9.5px;border-radius:8px;padding:0 4px;line-height:14px;min-width:14px;text-align:center}
+  /* 2026-12-24 底栏8格 + 更多网格（顶栏旧导航隐藏，入口全部收进底栏/更多） */
+  #navs{display:none!important}
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;
+    background:rgba(255,253,251,.98);border-top:1px solid var(--line);
+    box-shadow:0 -2px 12px rgba(70,50,90,.08);padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;
+    padding:4px 0 2px;color:#5c5268;text-decoration:none;font-size:11px;position:relative;border-radius:8px;min-width:0}
+  .tabbar a i{width:24px;height:24px;border-radius:7px;background:#efeaf5;color:var(--plum);
+    display:grid;place-items:center;font-style:normal;font-size:12px}
+  .tabbar a.on{color:var(--plum);font-weight:700}
+  .tabbar a.on i{background:var(--plum);color:#fff}
+  .tabbar a em{position:absolute;top:0;right:calc(50% - 20px);background:#e04b4b;color:#fff;font-style:normal;
+    font-size:9.5px;border-radius:8px;padding:0 4px;line-height:14px;min-width:14px;text-align:center}
+  .bottombar{bottom:58px!important}
+  .wrap{padding-bottom:172px!important}
+  @media (max-width:860px){.wrap{padding-bottom:238px!important}#btnTutor{display:none}}
+  .moreGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .moreGrid button{display:flex;align-items:center;gap:9px;padding:13px 12px;border:1px solid var(--line);
+    border-radius:11px;background:#fffdfa;font:inherit;font-size:14px;color:#3d3546;cursor:pointer;text-align:left}
+  .moreGrid button:active{background:#f4eefa}
+  .moreGrid button i{width:26px;height:26px;flex:none;border-radius:7px;background:#efeaf5;color:var(--plum);
+    display:grid;place-items:center;font-style:normal;font-size:12.5px}
+  .moreGrid button.on{border-color:var(--plum);color:var(--plum);font-weight:700}
   .topRight{display:flex;align-items:center;gap:8px;flex:none;font-size:12.5px;color:#4c4159}
   .ap{background:#eef0fb;border:1px solid #c9d2f5;color:#4656a8;border-radius:7px;padding:2px 9px}
   .seed{background:#f6f3fa;border:1px solid var(--line);border-radius:7px;padding:2px 9px;color:var(--soft)}
@@ -512,6 +535,7 @@
     <div class="col" id="colRight"></div>
   </div>
   <div class="bottombar" id="bottomBar"></div>
+  <nav class="tabbar" id="tabBar"></nav>
 </div>
 
 <div id="setup" class="hidden">
@@ -2078,7 +2102,7 @@ FY.randomProvince = function (rnd) {
     const baseOf = n => (C.PROV_AVG || {})[n] || EXTRA[n] || null;
 
     /* 玩家政绩贡献（只作用于本省）：指标相对开局基线，职级越高权重越大并封顶 */
-    const capW = [0.004, 0.008, 0.014, 0.026, 0.045, 0.075, 0.13, 0.20, 0.30][Math.min(8, lv)] || 0.004;
+    const capW = ([0.004, 0.008, 0.014, 0.026, 0.045, 0.075, 0.13, 0.20, 0.30][Math.min(8, lv)] || 0.004) * ((g.player && g.player.sidelined) ? 0.35 : 1); /* 明升暗降到虚职：对本省排行的影响力按35%计 */
     const dev = (v, base) => ((v == null ? base : v) - base) / 100;
     const buildBoost = Math.max(-0.02, Math.min(0.06, (g.buildScore || 0) * capW * 0.9)); /* 建设联动 */
     const contrib = {
@@ -4763,7 +4787,7 @@ CAR.plateLetter = function (province, city) {
   return 'A';
 };
 CAR.plateNumber = pos => String(Math.max(1, Math.min(99999, pos))).padStart(5, '0');
-CAR.plate = (province, city, pos) => CAR.PLATE_SHORT[province] + CAR.plateLetter(province, city) + CAR.plateNumber(pos);
+CAR.plate = (province, city, pos) => (CAR.PLATE_SHORT[province] || '临') + CAR.plateLetter(province, city) + CAR.plateNumber(pos);
 
 /* ---------- 车型库 ---------- */
 CAR.MODELS = [
@@ -4891,7 +4915,7 @@ CAR.renderToCanvas = function (cv, model, plate, opts) {
 
 /* ---------- 车牌牌面（单独一块，大图） ---------- */
 CAR.plateSvg = function (plate, province, big) {
-  const short = CAR.PLATE_SHORT[province] || (plate || '临').slice(0, 1);
+  const short = (plate || '临').slice(0, 1); /* 号牌以牌面本身为准，异地调动不改牌 */
   const rest = (plate || '').slice(1);
   return '<svg viewBox="0 0 240 76" width="' + (big ? 240 : 132) + '" height="' + (big ? 76 : 42) + '" xmlns="http://www.w3.org/2000/svg">' +
     '<rect x="1" y="1" width="238" height="74" rx="8" fill="#0a5bd3" stroke="#fff" stroke-width="3"/>' +
@@ -12781,10 +12805,11 @@ function seededRand(str) {
 
   /* 晋升时：弹出职位选择器，由玩家自己挑 */
   function openJobPicker(level) {
-    const jobs = (window.buildJobPool ? buildJobPool(G, level) : jobPoolLegacy(level));
+    let jobs = (window.buildJobPool ? buildJobPool(G, level) : jobPoolLegacy(level));
+    if (level <= 1) jobs = jobs.filter(j => !/省委书记|市委书记|县委书记|直辖市委书记|省长|市长|县长/.test(j.t || j.title || ''));
     const lv = RANK.byIndex(level);
     const body = `
-      <p class="sm dim" style="margin:0 0 12px">你被列入提拔考察对象，以下岗位都可以去。选一个你想要的。</p>
+      <p class="sm dim" style="margin:0 0 12px">${(window.__transferCtx ? '考核结果：<b>' + window.__transferCtx.type + '</b>（政绩 ' + window.__transferCtx.score + ' 分·' + window.__transferCtx.band + '，与直接领导关系' + window.__transferCtx.rel + '）。' : '你被列入提拔考察对象。')}以下岗位都可以去，选一个上岗。</p>
       <div id="orgList" style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding-right:4px">
         ${jobs.map((j, i) => `
           <div style="border:1px solid var(--line);border-radius:11px;padding:11px 14px;background:#fffdfa;cursor:pointer"
@@ -12798,7 +12823,7 @@ function seededRand(str) {
             <div class="sm" style="color:#5b3b6f;margin-top:4px">${j.note || ''}</div>
           </div>`).join('')}
       </div>`;
-    modal(`任命考察 · ${lv.name}`, body, [{ n: '让我再想想' }]);
+    modal(`${window.__transferCtx ? window.__transferCtx.type + ' · 任免考察' : '任命考察'} · ${lv.name}`, body, [{ n: '让我再想想', fn: () => { G.player.transferDeferUntil = G.year * 12 + G.month + 3; window.__transferCtx = null; toast('考核暂缓，3个月后再议'); } }]);
     /* 点击卡片即上岗 */
     setTimeout(() => {
       document.querySelectorAll('.jobOpt').forEach(el => {
@@ -12813,7 +12838,7 @@ function seededRand(str) {
     }, 30);
   }
 
-  function takeJob(j) {
+  function takeJob(j, isVirtual) {
     const p = G.player;
     const lv = RANK.byIndex(j.level);
     const kindFromTitle = /法院|检察/.test(j.title) ? 'other'
@@ -12829,6 +12854,8 @@ function seededRand(str) {
     });
     p.level = j.level;
     p.rank = lv.name;
+    p.sidelined = !!isVirtual;
+    if (isVirtual) G.leaderCache = null; /* 换了虚职，直接领导换人 */
     p.rankId = j.title;
     p.stage = j.level;
     p.tenureInLevel = 0;
@@ -12836,30 +12863,28 @@ function seededRand(str) {
     p.promos = p.promos || [];
     p.promos.push({ date: `${G.year}年${G.month}月`, level: j.level, name: lv.name, title: j.t || j.title, unit: j.unit });
     /* 任免通知留档（本人） */
-    if (window.AP) AP.push(G, '升', p.name, (function () { try { return RANK.byIndex(p.stage - 1).name; } catch (e) { return '原职'; } })(), (j.t || j.title) + '（' + j.unit + '）', 'self');
-    p.history.push(`${G.year}年${G.month}月 · 提拔为 ${lv.name} · ${j.t || j.title}（${j.unit}）`);
-    addNews(`${G.year}年${G.month}月 · 提拔为 ${lv.name} · ${j.t || j.title}（${j.unit}）`);
+    const ctx = window.__transferCtx || { type: '升职', score: '-', band: '-', rel: '-', favor: '-', leaderName: '', fromTitle: '原职务', note: '' };
+    window.__transferCtx = null;
+    const apKind = ctx.type.indexOf('降') >= 0 && ctx.type !== '明升暗降' ? '降' : ctx.type.indexOf('平') >= 0 ? '平' : ctx.type === '明升暗降' ? '调' : '升';
+    if (window.AP) AP.push(G, apKind, p.name, ctx.fromTitle, (j.t || j.title) + '（' + j.unit + '）', 'self');
+    p.history.push(`${G.year}年${G.month}月 · ${ctx.type} · ${ctx.fromTitle} → ${j.t || j.title}（${j.unit}，${lv.name}）`);
+    addNews(`${G.year}年${G.month}月 · 任免：${ctx.type}，任${j.t || j.title}（${j.unit}）`);
     save();
     renderGame();
-    modal('任命通知',
-      `<div style="text-align:center;padding:8px 0">
-         <div style="font-size:12px;color:#7a7186;letter-spacing:4px">任 命 通 知</div>
-         <div style="font-size:24px;font-weight:700;color:#7a2b3a;letter-spacing:3px;margin:12px 0">${j.t || j.title}</div>
-         <div style="font-size:14px;color:#5b3b6f">${j.unit}</div>
-         <div style="font-size:13px;color:#7a7186;margin-top:10px">职级 ${lv.name} · 权力分 ${lv.power} / 100</div>
-       </div>
-       <div class="note" style="margin-top:14px">去「排行榜」看看你现在的排位。</div>`,
-      [{ n: '去排行榜', c: 'primary', fn: () => { PAGE = 'rank'; renderGame(); } }, { n: '好' }]);
+    transferNotice(ctx, ctx.fromTitle, j.t || j.title, j.unit, j.level);
   }
 
   /* ================= 主界面 ================= */
-  const NAV = [
-    ['home', '首', '首页'], ['web', '网', '政府网站'],
-    ['faction', '派', '派系'], ['city', '省', '省份'],
-    ['county', '县', '本县数据'], ['people', '人', '人物关系'], ['social', '往', '人际往来'],
-    ['appoint', '免', '任免通知'], ['discipline', '纪', '纪律审查'], ['project', '商', '招商引资'], ['archive', '档', '政绩档案'],
-    ['life', '生', '人生'], ['market', '市', '市场'], ['rank', '榜', '排行榜'], ['map', '图', '全国地图'], ['plan', '规', '城市规划'],
-    ['org', '构', '组织架构'], ['chron', '记', '大事记'], ['tutor', '册', '教程'],
+  /* 底栏固定8格；其余入口全部收进「更多」两列网格。页面 key 不变，老存档/旧入口照常。 */
+  const TAB = [
+    ['task', '务', '任务'], ['gov', '政', '政务'], ['org', '构', '组织架构'], ['life', '生', '人生'],
+    ['market', '市', '市场'], ['rank', '榜', '排行'], ['chron', '动', '动态'], ['more', '更', '更多'],
+  ];
+  const MORE = [
+    ['home', '首', '首页'], ['web', '网', '政府网站'], ['faction', '派', '派系'], ['city', '省', '省份排行'],
+    ['county', '县', '本县数据'], ['people', '人', '人物关系'], ['social', '往', '人际往来'], ['appoint', '免', '任免通知'],
+    ['discipline', '纪', '纪律审查'], ['transfer', '调', '人事调动'], ['project', '商', '招商引资'], ['archive', '档', '政绩档案'], ['second', '借', '借调'],
+    ['map', '图', '全国地图'], ['plan', '规', '城市规划'], ['tutor', '册', '教程'], ['updates', '新', '历次更新'],
   ];
 
   function renderGame() {
@@ -12910,9 +12935,17 @@ function seededRand(str) {
       }
     })();
     $('#dateLabel').textContent = dateStr();
-    $('#navs').innerHTML = NAV.map(([k, i, n, badge]) =>
-      `<a href="#" data-nav="${k}" class="${PAGE === k ? 'on' : ''}"><i>${i}</i>${n}${badge ? `<em>${badge}</em>` : ''}</a>`).join('');
-    $$('#navs a').forEach(a => a.onclick = ev => { ev.preventDefault(); PAGE = a.dataset.nav; renderGame(); });
+    G.busy = G.busy || { pending: 6, meeting: 1, project: 2, week: '0/10', appoint: 0 };
+    if (G.busy.petition == null) G.busy.petition = Math.max(0, Math.round((100 - (G.stable || 80)) / 6));
+    try { ensureCarPlatform(); } catch (e) { /* 公车台账补齐失败不挡主界面 */ }
+    const govBadge = (G.busy.pending || 0) + (G.busy.meeting || 0) + (G.busy.appoint || 0);
+    const inMore = PAGE === 'more' || MORE.some(m => m[0] === PAGE);
+    $('#tabBar').innerHTML = TAB.map(([k, i, n]) => {
+      const on = k === 'more' ? inMore : PAGE === k;
+      const badge = k === 'gov' && govBadge > 0 ? `<em>${govBadge > 99 ? '99+' : govBadge}</em>` : '';
+      return `<a href="#" data-maintab="${k}" class="${on ? 'on' : ''}"><i>${i}</i>${n}${badge}</a>`;
+    }).join('');
+    $$('#tabBar a').forEach(a => a.onclick = ev => { ev.preventDefault(); PAGE = a.dataset.maintab; renderGame(); window.scrollTo(0, 0); });
 
     if (PAGE === 'home') {
       $('#colLeft').innerHTML = cardProfile() + cardTenure();
@@ -13249,7 +13282,7 @@ function seededRand(str) {
     }
 
     const rows = [
-      ['任务', tasksOK, tasksOK ? '全部完成' : taskPct + '%', tasksOK],
+      ['政绩', window.__meritInfo ? __meritInfo().score >= 50 : tasksOK, window.__meritInfo ? __meritInfo().score + '分·' + __meritInfo().band : taskPct + '%', true],
       ['任职年限', termOK, tenure + ' / ' + cur.term + ' 个月', termOK],
       ['考察分', scoreOK, p.examPts.toFixed(1) + ' / ' + next.need, scoreOK],
       ['风险', riskOK, riskV + ' / 70', riskOK],
@@ -13262,8 +13295,8 @@ function seededRand(str) {
       ${rows.map(([n, ok, v]) => `<div class="kv" style="padding:4px 0;border-bottom:1px dashed rgba(91,59,111,.1)">
         <span>${n}</span><span style="color:${ok ? '#3f7d5c' : '#a5463e'}">${ok ? '✓ ' : '✗ '}${v}</span></div>`).join('')}
       <p class="sm dim" style="margin:9px 0 0">${allOK
-        ? '四项条件全部满足，可以去首页「晋升」卡片申请提拔。'
-        : '四项缺一不可。任务在首页「工作任务」里做，风险超过 70 会先被约谈。'}</p>
+        ? '任期已满，去「任务」页参加任期考核，政绩定去留。'
+        : '任期届满按政绩考核：优秀升职、称职平调、差的降职，政绩好但与直接领导关系紧张会明升暗降。'}</p>
       ${!allOK && !riskOK ? '<p class="sm" style="color:#a5463e;margin:4px 0 0">⚠ 风险过高，先降下来再谈提拔。</p>' : ''}
       ${window.FAVOR && FAVOR.canBreakPromote(G) ? '<p class="sm" style="color:#8a6a33;margin:6px 0 0">另外，领导好感已够，可以走「破格提拔」。</p>' : ''}
     </div>`;
@@ -13271,20 +13304,81 @@ function seededRand(str) {
 
   /* ---------- 子页面 ---------- */
   const PAGE_VIEW = {
+    task: () => cardMove() + (window.cardTasks ? cardTasks() : '') + cardPromote(),
+    gov: () => {
+      const b = G.busy, p = G.player;
+      const rows = [
+        ['pending', '在办的件', b.pending, '批一件：绩效+0.6 · 考察分+0.4', b.pending > 0],
+        ['meeting', '等你开会', b.meeting, '开一场：考察分+0.6 · 精力-3', b.meeting > 0],
+        ['project', '在办项目', b.project, '督办一次：绩效+0.8 · 财政+0.03亿', b.project > 0],
+        ['petition', '信访接待', b.petition, '接访一件：稳定+1 · 考察分+0.5', b.petition > 0],
+        ['appoint', '任免事项', b.appoint, '议一项：考察分+0.5', b.appoint > 0],
+        ['week', '本周排班', b.week, '排一班：绩效+0.3 · 精力-2', parseInt(b.week) < 10],
+      ];
+      return `<div class="card">
+        <div class="ch"><span class="ic orange">政</span><h3>政务办公</h3><span class="tail">每件花 1 行动点 · 还剩 ${p.ap || 0} 点</span></div>
+        <p class="sm dim" style="margin:0 0 10px">办件、会议、项目督办、信访接待、任免事项与排班都在这里办。每周推进后会有新件进来，积压太多会影响考核。</p>
+        ${rows.map(r => `<div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fffdfa">
+          <b style="font-size:20px;min-width:44px;text-align:center;color:var(--plum)">${r[2]}</b>
+          <div class="grow"><b>${r[1]}</b><div class="sm dim">${r[3]}</div></div>
+          <button class="btn sm ${r[4] && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="${r[0]}" ${r[4] && (p.ap || 0) >= 1 ? '' : 'disabled'}>办理</button>
+        </div>`).join('')}
+        ${(p.ap || 0) < 1 ? '<p class="sm dim">行动点用完了，去「任务」页推进一周再来。</p>' : ''}
+        <div class="ch" style="margin-top:12px"><span class="ic">门</span><h3>相关入口</h3></div>
+        <div class="moreGrid">
+          ${[['project','商','招商引资'],['appoint','免','任免通知'],['discipline','纪','纪律审查'],['market','车','公务用车'],['plan','规','城市规划'],['transfer','调','人事调动'],['archive','档','政绩档案']]
+            .map(m => `<button data-nav="${m[0]}"><i>${m[1]}</i>${m[2]}</button>`).join('')}
+        </div>
+      </div>`;
+    },
+    transfer: () => transferPage(),
+    more: () => `<div class="card">
+        <div class="ch"><span class="ic">更</span><h3>更多功能</h3><span class="tail">全部入口都在这里</span></div>
+        <div class="moreGrid">
+          ${MORE.map(m => `<button data-nav="${m[0]}" class="${PAGE === m[0] ? 'on' : ''}"><i>${m[1]}</i>${m[2]}</button>`).join('')}
+        </div>
+        <p class="sm dim" style="margin:10px 0 0">关于《仕途》 · <span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span></p>
+      </div>`,
+    updates: () => `<div class="card">
+        <div class="ch"><span class="ic">新</span><h3>历次更新</h3></div>
+        ${[
+          ['2026-12-24', '任期考核改版：不再自动升职，按政绩分（任务/指标/绩效/建设/稳定/纪律合成，界面可查）与直接领导关系定去留——优秀升职、称职平调、差的降职、政绩好但关系紧张明升暗降去虚职，虚职后政绩称职可调回实职。新增跨省任职四通道（商调五步/重新报考/干部交流/挂职），服务期未满与科员副科的限制按规矩写清，跨省后人脉失效、水土不服半年。底栏改成任务/政务/组织架构/人生/市场/排行/动态/更多八格，其余功能收进「更多」；新增政务办公页（办件、会议、项目督办、信访接待、任免事项、排班，政务带待办红点）；借调可以真申请了；公车号牌按所在地省份简称+城市字母核发，每辆唯一，目录图上是公务样牌，台账与派车记录用同一块牌，老存档缺牌/重牌自动补齐。'],
+          ['2026-12-21', '公务用车平台19款车型实拍图入账；建设地图换成辖区图层，建设后右边数据、省份排行与GDP同步变化；人物卡补齐履历、档案关系与直接领导，名字都能点；政府网站可切省/市/区县三级。'],
+          ['2026-12-20', '《仕途》上线：从科员到省部级九级晋升、全国选岗、省份排行、组织架构、派系、纪律审查、招商引资、城市规划等系统齐备；卡密一码一用。'],
+        ].map(u => `<div style="border-bottom:1px dashed var(--line);padding:8px 0">
+          <b style="color:var(--plum)">${u[0]}</b><p class="sm" style="margin:4px 0 0;line-height:1.7">${u[1]}</p></div>`).join('')}
+      </div>`,
 
     web: () => (window.renderGovSite ? renderGovSite(G) : '<p class="sm dim">政府网站未加载</p>'),
     faction: () => (window.renderFaction ? renderFaction(G) : '<p class="sm dim">派系未加载</p>'),
     city: () => (window.renderCityData ? renderCityData(G) : cardCore()),
     county: () => (window.renderCountyData ? renderCountyData(G) : '<p class="sm dim">本县数据未加载</p>'),
-    people: () => (window.renderPeoplePage ? renderPeoplePage(G) : '<p class="sm dim">人物关系未加载</p>'),
+    people: () => (window.renderPeoplePage ? renderPeoplePage(G) : '<p class="sm dim">人物关系未加载</p>') + oldTiesCard(),
     social: () => (window.renderSocialCenter ? renderSocialCenter(G) : '<p class="sm dim">事件中心未加载</p>'),
     appoint: () => (window.renderAppoint ? renderAppoint(G) : '<p class="sm dim">任免通知未加载</p>'),
     discipline: () => (window.renderDiscipline ? renderDiscipline(G) : '<p class="sm dim">纪律审查未加载</p>'),
     project: () => (window.PROJ ? PROJ.render(G) : '<p class="sm dim">招商模块未加载</p>'),
     archive: () => (window.ARCH ? ARCH.render(G) : '<p class="sm dim">档案模块未加载</p>'),
-    second: () => `<div class="card"><div class="ch"><span class="ic">借</span><h3>借调</h3></div>
-      <p class="sm dim">借调能开阔眼界，但容易两头不落好。</p>
-      <div style="border:1px solid var(--line);border-radius:9px;padding:8px 12px">市委组织部干部科借调（3 个月）<div class="sm dim">经验 +5 · 考察分 +0.5 · 暂停本级晋升</div></div></div>`,
+    second: () => {
+      const p = G.player, nowAbs = G.year * 12 + G.month;
+      const cur = p.secondment && p.secondment.endAbs > nowAbs ? p.secondment : null;
+      const opts = [
+        ['市委组织部干部科', 3, '经验+5 · 考察分+1'],
+        ['市纪委监委案件监督管理室', 3, '廉洁+3 · 考察分+0.8'],
+        ['上级政府办公室综合科', 6, '经验+8 · 绩效+1.5'],
+      ];
+      return `<div class="card"><div class="ch"><span class="ic">借</span><h3>借调</h3>
+        <span class="tail">${cur ? '借调中' : '花 2 行动点申请'}</span></div>
+        <p class="sm dim">借调能开阔眼界、攒人脉，但本职任务照常要推进。同一时间只能借调一处，到期自动结束。</p>
+        ${cur ? `<div style="border:1px solid #9fc4a9;background:#f2f9f4;border-radius:9px;padding:9px 12px">
+          正在<b>${cur.where}</b>借调（${cur.start} 起 · ${cur.months} 个月），到期自动回原单位。</div>` : ''}
+        ${opts.map((o, i) => `<div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-top:8px;background:#fffdfa">
+          <div class="grow"><b>${o[0]}</b>（${o[1]} 个月）<div class="sm dim">${o[2]}</div></div>
+          <button class="btn sm ${!cur && (p.ap || 0) >= 2 ? 'primary' : ''}" data-second="${i}" ${!cur && (p.ap || 0) >= 2 ? '' : 'disabled'}>申请</button>
+        </div>`).join('')}
+        ${!cur && (p.ap || 0) < 2 ? '<p class="sm dim" style="margin-top:8px">行动点不够 2 点，推进一周再来。</p>' : ''}
+      </div>`;
+    },
     life: () => `<div class="card"><div class="ch"><span class="ic">生</span><h3>人生</h3></div>
       <div class="kv"><span>年龄</span><span>${G.player.age} 岁</span></div>
       <div class="kv"><span>履职</span><span>${G.year - 2024} 年 ${G.month} 个月</span></div>
@@ -13312,17 +13406,17 @@ function seededRand(str) {
         <div class="ch"><span class="ic green">账</span><h3>平台台账（${mine.length}辆）</h3></div>
         ${mine.length?mine.map((x,i)=>{const m=CAR.modelById(x.model);if(!m)return'';
           return `<div style="display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px;background:#fffdfa;flex-wrap:wrap">
-            <div class="carBox" data-model="${m.id}" data-plate="${x.plate}" data-prov="${pos.province||''}" style="width:200px;height:110px;border-radius:8px"></div>
-            <div class="grow"><b>${m.t}</b> <span class="sm dim">${m.ver} · ${m.cls}</span>
+            <div class="carBox" data-model="${m.id}" data-plate="${x.plate}" data-prov="${pos.province||''}" style="width:min(260px,100%);height:120px;border-radius:8px;flex:none"></div>
+            <div class="grow" style="min-width:210px;flex:1"><b>${m.t}</b> <span class="sm dim">${m.ver} · ${m.cls}</span>
             <div style="margin-top:4px">${CAR.plateSvg(x.plate,pos.province,false)} <span class="tag">${x.legacy?'超标遗留':x.approved?'审批备案':x.legal?'✓ 合规':'× 超标'}</span> <span class="sm dim">${x.status||'在库'} · ${x.km||0}公里 · 月维护${m.maint}万</span></div>
             <div class="sm dim">${x.source||'平台台账'} · ${x.date}</div></div>
             ${(x.legacy||!x.legal)?`<button class="btn sm" data-caract="dispose:${i}">拍卖处置</button>`:''}
           </div>`}).join(''):'<p class="sm dim">台账暂无车辆。</p>'}
-        <div class="ch"><span class="ic">购</span><h3>采购目录（19款）</h3></div>
+        <div class="ch"><span class="ic">购</span><h3>采购目录（19款）</h3><span class="tail">图上为公务样牌，入账时按所在地核发真实号牌</span></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
         ${CAR.MODELS.map((m,mi)=>{const comp=CAR.compliance(m);const locked=m.unlock>ri;
           return `<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fffdfa">
-            <div class="carBox" data-model="${m.id}" data-plate="${prevPlate(mi+1)}" data-prov="${pos.province||''}" style="height:150px"></div>
+            <div class="carBox" data-model="${m.id}" data-plate="${previewPlate(mi)}" data-prov="${pos.province||''}" style="height:150px"></div>
             <div style="padding:9px 11px"><div style="display:flex;gap:6px;flex-wrap:wrap"><b>${m.t}</b><span class="tag">${m.cls}</span><span class="tag">${comp.legal?'✓ 合规':'× 超标/须审批'}</span><span style="margin-left:auto;font-weight:700">${m.price} 万</span></div>
             <div class="sm dim" style="margin:3px 0">${m.ver} · ${m.cc} · ${m.seats}座 · 月维护${m.maint}万<br>${m.note}<br>${comp.standard}</div>
             <button class="btn sm ${!locked&&!m.legacy?'primary':''}" data-buy="${m.id}" ${locked||m.legacy?'disabled':''}>${m.legacy?'不可采购（超标遗留）':locked?'职级不足':'三步采购入账'}</button>
@@ -13398,6 +13492,42 @@ function seededRand(str) {
     renderGame();
   };
 
+  function govAction(kind) {
+    const p = G.player, b = G.busy;
+    if ((p.ap || 0) < 1) { toast('行动点不够，先推进一周'); return; }
+    const fx = {
+      pending:  () => { if (b.pending <= 0) return null; b.pending--; p.perf = r1((p.perf || 0) + 0.6); p.examPts = r1((p.examPts || 0) + 0.4); return '批完一件，绩效+0.6'; },
+      meeting:  () => { if (b.meeting <= 0) return null; b.meeting--; p.examPts = r1((p.examPts || 0) + 0.6); p.energy = Math.max(0, (p.energy || 80) - 3); return '会议开完，考察分+0.6'; },
+      project:  () => { if (b.project <= 0) return null; p.perf = r1((p.perf || 0) + 0.8); G.finance = r1((G.finance || 0) + 0.03); return '项目督办到位，绩效+0.8'; },
+      petition: () => { if (b.petition <= 0) return null; b.petition--; G.stable = clamp((G.stable || 80) + 1, 0, 100); p.examPts = r1((p.examPts || 0) + 0.5); return '信访接访办结，稳定+1'; },
+      appoint:  () => { if (b.appoint <= 0) return null; b.appoint--; p.examPts = r1((p.examPts || 0) + 0.5); return '任免事项已议，考察分+0.5'; },
+      week:     () => { const n = parseInt(b.week) || 0; if (n >= 10) return null; b.week = (n + 1) + '/10'; p.perf = r1((p.perf || 0) + 0.3); p.energy = Math.max(0, (p.energy || 80) - 2); return '排班已定，绩效+0.3'; },
+    }[kind];
+    const msg = fx && fx();
+    if (!msg) { toast('这一项暂时没有待办'); return; }
+    p.ap -= 1;
+    addNews(msg);
+    toast(msg);
+    save(); renderGame();
+  }
+  function secondAction(i) {
+    const p = G.player, nowAbs = G.year * 12 + G.month;
+    if (p.secondment && p.secondment.endAbs > nowAbs) { toast('正在借调中，到期再申请'); return; }
+    if ((p.ap || 0) < 2) { toast('行动点不够 2 点'); return; }
+    const opts = [
+      ['市委组织部干部科', 3, () => { p.attrs.exp = clamp((p.attrs.exp || 0) + 5, 0, 100); p.examPts = r1((p.examPts || 0) + 1); }],
+      ['市纪委监委案件监督管理室', 3, () => { p.attrs.clean = clamp((p.attrs.clean || 50) + 3, 0, 100); p.examPts = r1((p.examPts || 0) + 0.8); }],
+      ['上级政府办公室综合科', 6, () => { p.attrs.exp = clamp((p.attrs.exp || 0) + 8, 0, 100); p.perf = r1((p.perf || 0) + 1.5); }],
+    ];
+    const o = opts[i]; if (!o) return;
+    p.ap -= 2;
+    p.secondment = { where: o[0], months: o[1], start: G.year + '年' + G.month + '月', endAbs: nowAbs + o[1] };
+    o[2]();
+    p.history.push(G.year + '年' + G.month + '月 · 借调' + o[0] + '（' + o[1] + '个月）');
+    addNews('借调通知：到' + o[0] + '工作' + o[1] + '个月');
+    toast('借调已批：' + o[0]);
+    save(); renderGame();
+  }
   function bindActions() {
     $$('[data-nav]').forEach(e => e.onclick = ev => { ev.preventDefault(); PAGE = e.dataset.nav; renderGame(); });
     $$('[data-detail]').forEach(e => e.onclick = () => {
@@ -13417,6 +13547,9 @@ function seededRand(str) {
     $$('[data-move]').forEach(e => e.onclick = () => doMove(e.dataset.move));
     $$('[data-buy]').forEach(e => e.onclick = () => buyCar(e.dataset.buy));
     $$('[data-caract]').forEach(e => e.onclick = () => carAction(e.dataset.caract));
+    $$('[data-govact]').forEach(e => e.onclick = () => govAction(e.dataset.govact));
+    $$('[data-second]').forEach(e => e.onclick = () => secondAction(Number(e.dataset.second)));
+    $$('[data-transfer]').forEach(e => e.onclick = () => transferAction(e.dataset.transfer));
     /* 车图：放进容器后统一绘制（优先真照片，否则渲染） */
     $$('.carBox').forEach(box => {
       const m = CAR.modelById(box.dataset.model);
@@ -13902,6 +14035,17 @@ function seededRand(str) {
     const p = G.player;
     if (window.__financeTick) window.__financeTick(G); /* 财政入账：城市月结余/4 每周到账 */
     G.day += 7;
+    (function () { /* 政务待办每周进新件 */
+      G.busy = G.busy || { pending: 6, meeting: 1, project: 2, week: '0/10', appoint: 0, petition: 2 };
+      const b = G.busy;
+      b.pending = Math.min(14, (b.pending || 0) + irnd(2, 5));
+      b.meeting = irnd(0, 3);
+      b.project = Math.max(1, Math.min(6, (b.project || 2) + irnd(-1, 1)));
+      b.petition = Math.min(9, (b.petition || 0) + irnd(0, 2));
+      b.week = '0/10';
+      if ((p.level || 0) >= 3) b.appoint = Math.min(4, (b.appoint || 0) + irnd(0, 1));
+    })();
+    try { transferTick(); } catch (e) {}
     if (G.day > 28) {
       G.day = 1; G.month++; if(G.month>12){G.month=1;G.year++;G.__yearRoll=1;} p.tenure++; p.months++;
       p.tenureInLevel = (p.tenureInLevel || 0) + 1;
@@ -13984,7 +14128,7 @@ function seededRand(str) {
       }
       toast(`年度考核 ${grade}，生涯分 +${pts}`);
     }
-    p.ap = p.apMax;
+    p.ap = (p.acclimUntilAbs && (G.year*12+G.month) < p.acclimUntilAbs) ? Math.max(1, Math.floor(p.apMax * 0.8)) : p.apMax; /* 跨省水土不服：前6个月行动点-20% */
     if (p.months >= 60) { p.months = 0; p.part++; addNews(`届满，进入第 ${p.part} 届`); }
 
     /* 人大罢免案表决 */
@@ -14018,104 +14162,354 @@ function seededRand(str) {
     renderGame();
   }
 
+
+
+  /* ================= 跨省任职：四种合法通道 =================
+     1) 服务期(前5年)禁止跨省；科员-副科无商调通道，只能重新报考；
+        正科-副处走面向全国公开选调(商调)，正处+干部交流，副厅+中央组织部统筹。
+     2) 商调五步：找接收(空编/职数)→商调函→原单位放人→双方组织部会商→关系转移2-4个月。
+        第一步成功率 = 45基础 + 专业匹配(0/10) + 年龄(-10~+10) + 任职年限(0~10)
+        + 考察评价((政绩-50)/2) + 当地熟人(0/8)，夹在5-95。
+     3) 重新报考：服务期满可辞职重考，职级清零重定、人脉归零、年龄+1(备考一年)；
+        成功率 = 35 + 学历(专科0/本科8/硕士15/博士20) + 年龄(≤30:+15,≤35:+8,>40:-15) + 考察分/5(封顶+20)。
+        考不上留原单位继续干，12个月后可再考，不玩死存档。
+     4) 干部交流(正处+)：每5年一次，平级/提拔(政绩≥68)/挂职锻炼(24个月，期满回原单位，考察分+6)。
+     5) 跨省后原省人脉标记失效、公车交回原单位(新单位按新省号牌重新保障)、
+        前6个月水土不服行动点-20%；一年内申请≥2次记「不安心工作」政绩-5。 */
+  const absMonth = () => G.year * 12 + G.month;
+  const tRoll = () => window.__forceRoll != null ? window.__forceRoll : Math.random();
+  function ensureTransfer() {
+    const p = G.player;
+    if (p.serviceStartAbs == null) p.serviceStartAbs = absMonth() - (G.monthsWorked || 0);
+    p.transferApps = p.transferApps || [];
+    p.oldTies = p.oldTies || [];
+    return p;
+  }
+  const serviceMonths = () => { ensureTransfer(); return Math.max(0, absMonth() - G.player.serviceStartAbs); };
+  function mainlandProvs() {
+    return (window.FY && FY.PROVINCES ? FY.PROVINCES.map(x => x.n) : [])
+      .filter(n => !/台湾|香港|澳门/.test(n) && n !== ((G.player.position || {}).province));
+  }
+  function oldTiesCard() {
+    const p = ensureTransfer();
+    if (!p.oldTies.length) return '';
+    return `<div class="card"><div class="ch"><span class="ic">旧</span><h3>原省人脉（已失效/弱化）</h3></div>
+      ${p.oldTies.map(t => `<div class="kv"><span>${t.name}</span><span class="sm dim">${t.from} · ${t.status}</span></div>`).join('')}
+      <p class="sm dim" style="margin:6px 0 0">跨省调动后原省老领导、老同事关系不再管用，要在新省重新建立。</p></div>`;
+  }
+  function channelInfo() {
+    const p = ensureTransfer(), lv = p.level || 0, svc = serviceMonths();
+    const svcOK = svc >= 60;
+    return {
+      lv, svc, svcOK,
+      shangdiao: { ok: svcOK && lv >= 2,
+        name: lv >= 5 ? '商调（中央组织部统筹）' : lv >= 4 ? '商调（干部交流序列）' : '商调（面向全国公开选调）',
+        why: !svcOK ? '服务期未满：已服务 ' + svc + ' 个月，未满最低服务年限（5年），不得转任，还差 ' + (60 - svc) + ' 个月'
+             : lv < 2 ? '科员至副科没有跨省商调通道，只能走重新报考'
+             : lv >= 5 ? '副厅级以上跨省由中央组织部统筹，省级组织部会商' : lv >= 4 ? '正处级以上进入干部交流序列，由组织安排' : '正科至副处可参加面向全国公开选调，每年1-2次机会' },
+      reexam: { ok: svcOK, name: '重新报考（辞职重考他省）',
+        why: !svcOK ? '服务期未满（还差 ' + (60 - svc) + ' 个月），辞职重考也要先满最低服务年限'
+             : lv < 2 ? '这是你当前职级唯一的跨省通道' : '代价最大：职级清零重定、人脉归零' },
+      exchange: { ok: svcOK && lv >= 4 && !(p.exchangeNextAbs && absMonth() < p.exchangeNextAbs),
+        name: lv >= 5 ? '干部交流（中央组织部统筹）' : '干部交流（组织安排）',
+        why: lv < 4 ? '正处级以上才有组织安排跨省交流，普通干部走商调/选调'
+             : !svcOK ? '服务期未满，还差 ' + (60 - svc) + ' 个月'
+             : (p.exchangeNextAbs && absMonth() < p.exchangeNextAbs) ? '交流每5年一次，下次机会在 ' + Math.ceil((p.exchangeNextAbs - absMonth()) / 12) + ' 年后'
+             : '平级交流 / 提拔交流（政绩≥68）/ 挂职锻炼（24个月回原单位）' },
+    };
+  }
+  function transferPage() {
+    const p = ensureTransfer(), ci = channelInfo(), pos = p.position || {};
+    const provs = mainlandProvs();
+    const moving = p.transfer && p.transfer.status === 'moving';
+    const acclim = p.acclimUntilAbs && absMonth() < p.acclimUntilAbs;
+    const card = (key, c, btns) => `<div style="border:1px solid var(--line);border-radius:11px;padding:11px 13px;margin-bottom:10px;background:${c.ok ? '#fffdfa' : '#f6f3fa'}">
+      <b style="color:${c.ok ? '#5b3b6f' : '#8a7f8f'}">${c.name}</b>
+      <span class="tag" style="margin-left:6px">${c.ok ? '可申请' : '暂不可走'}</span>
+      <p class="sm dim" style="margin:5px 0 8px">${c.why}</p>${btns}</div>`;
+    return `<div class="card">
+      <div class="ch"><span class="ic">调</span><h3>人事调动 · 跨省任职</h3>
+        <span class="tail">${pos.province || ''} · ${RANK.byIndex(ci.lv).name} · 已服务 ${Math.floor(ci.svc / 12)}年${ci.svc % 12}个月</span></div>
+      ${moving ? `<div class="note" style="margin-bottom:10px">⏳ 商调在途：关系正转往<b>${p.transfer.target}</b>，预计 ${Math.max(0, p.transfer.arriveAbs - absMonth())} 个月后到任。转移期间不能重复申请，推进时间即可。</div>` : ''}
+      ${p.guazhi ? `<div class="note" style="margin-bottom:10px">📌 挂职锻炼中：${p.guazhi.prov}（不转关系），还剩 ${Math.max(0, p.guazhi.untilAbs - absMonth())} 个月期满回原单位，期满考察分+6。</div>` : ''}
+      ${acclim ? `<div class="note" style="margin-bottom:10px">🌱 水土不服：外来干部前6个月办事效率-20%（行动点按80%计），还剩 ${p.acclimUntilAbs - absMonth()} 个月，慢慢建立本地关系。</div>` : ''}
+      ${p.unsettledUntilAbs && absMonth() < p.unsettledUntilAbs ? `<div class="note" style="margin-bottom:10px">⚠ 近一年多次申请调动，已记「不安心工作」，任期考核政绩-5，${p.unsettledUntilAbs - absMonth()} 个月后消除。</div>` : ''}
+      <div class="kv" style="margin-bottom:10px"><span>目标省份</span><span>
+        <select id="targetProv" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;max-width:190px">
+        ${provs.map(n => `<option value="${n}">${n}</option>`).join('')}</select></span></div>
+      ${card('shangdiao', ci.shangdiao,
+        `<button class="btn sm ${ci.shangdiao.ok && !moving ? 'primary' : ''}" data-transfer="shangdiao" ${ci.shangdiao.ok && !moving ? '' : 'disabled'}>申请商调（五步流程）</button>`)}
+      ${card('exchange', ci.exchange,
+        ['exchange-flat:平级交流', 'exchange-up:提拔交流', 'guazhi:挂职锻炼'].map(x => {
+          const [k, n] = x.split(':');
+          return `<button class="btn sm ${ci.exchange.ok && !moving && !p.guazhi ? 'primary' : ''}" data-transfer="${k}" ${ci.exchange.ok && !moving && !p.guazhi ? '' : 'disabled'} style="margin-right:6px">${n}</button>`;
+        }).join(''))}
+      ${card('reexam', ci.reexam,
+        `<button class="btn sm" data-transfer="reexam" ${ci.reexam.ok && !moving && !p.guazhi ? '' : 'disabled'}>辞职重新报考（先看代价）</button>`)}
+      <p class="sm dim" style="margin:0">没有空编和职数，商调就办不成；频繁申请会被记「不安心工作」。跨省后原省人脉失效、公车交回原单位，新省号牌重新核发。</p>
+    </div>` + oldTiesCard();
+  }
+  function noteTransferApp() {
+    const p = ensureTransfer();
+    p.transferApps = p.transferApps.filter(m => absMonth() - m < 12);
+    p.transferApps.push(absMonth());
+    if (p.transferApps.length >= 2) p.unsettledUntilAbs = absMonth() + 12;
+  }
+  function applyCrossProvince(target, mode, newLevel) {
+    const p = ensureTransfer(), pos = p.position || {}, oldProv = pos.province;
+    const leader = window.FAVOR ? FAVOR.leaders(G)[0] : null;
+    (p.followers || []).forEach(f => p.oldTies.push({ name: f.name, from: oldProv, status: '已失效（跨省调动）' }));
+    if (leader) p.oldTies.push({ name: leader.title + ' ' + leader.name, from: oldProv, status: '已弱化（老领导关系失效）' });
+    p.followers = [];
+    const city = (FY.cityMap[target] || [target])[0];
+    const county = ((FY.areaMap[target + '|' + city] || [city])[0]);
+    const lv = newLevel == null ? (p.level || 0) : newLevel;
+    const org = lv >= 7 ? target + '人民政府办公厅' : lv >= 5 ? city + '人民政府办公室' : lv >= 3 ? county + '人民政府办公室' : county + '人民政府办公室';
+    p.position = Object.assign({}, pos, { province: target, city, county, org, orgNow: org, unitNow: org,
+      sec: '综合科', secNow: '综合科', title: RANK.byIndex(lv).title, rankTitle: RANK.byIndex(lv).title, kind: 'gov' });
+    p.level = lv; p.rank = RANK.byIndex(lv).name; p.rankId = RANK.byIndex(lv).title; p.stage = lv;
+    p.tenureInLevel = 0; p.sidelined = false; p.serviceStartAbs = absMonth();
+    p.acclimUntilAbs = absMonth() + 6;
+    G.leaderCache = null;
+    if (window.TASK) TASK.init(G, lv);
+    /* 公车归原单位：交回后新单位按新省号牌重新保障 */
+    if (p.carPlatform) { p.carPlatform.log.unshift({ when: G.year + '年' + G.month + '月', reason: '跨省调动交回原单位', car: '平台车辆', plate: '—', official: true, km: 0 });
+      p.carPlatform.seeded = {}; p.carPlatform.plateSeq = null; }
+    p.garage = [];
+    p.history.push(G.year + '年' + G.month + '月 · ' + mode + '至' + target + '，任' + org + RANK.byIndex(lv).title + '（' + RANK.byIndex(lv).name + '）');
+    addNews('人事调动：' + mode + '至' + target + '，任' + RANK.byIndex(lv).title + '。原省人脉失效，前6个月水土不服。');
+  }
+  function transferTick() {
+    const p = ensureTransfer();
+    if (p.transfer && p.transfer.status === 'moving' && absMonth() >= p.transfer.arriveAbs) {
+      const target = p.transfer.target; p.transfer = null;
+      applyCrossProvince(target, '商调');
+      toast('商调到任：已到' + target + '报到');
+      save();
+    }
+    if (p.guazhi && absMonth() >= p.guazhi.untilAbs) {
+      const back = p.guazhi.back, prov = p.guazhi.prov; p.guazhi = null;
+      p.position = back.position; p.level = back.level; p.rank = RANK.byIndex(back.level).name;
+      p.rankId = back.rankId; p.sidelined = back.sidelined; p.acclimUntilAbs = null;
+      p.examPts = r1((p.examPts || 0) + 6);
+      G.leaderCache = null;
+      if (window.TASK) TASK.init(G, back.level);
+      p.history.push(G.year + '年' + G.month + '月 · ' + prov + '挂职期满，回原单位（考察分+6）');
+      addNews('挂职期满回原单位，基层锻炼经历记入考察评价（考察分+6）。');
+      toast('挂职期满，已回原单位');
+      save();
+    }
+  }
+  function shangdiaoStep(step, target, ctx) {
+    const p = ensureTransfer(), mi = meritInfo();
+    const fail = reason => { p.transfer = null; save(); renderGame();
+      modal('商调未成 · 第' + step + '步', '<p style="margin:0;line-height:1.8">' + reason + '</p><p class="sm dim">申请已记录。频繁申请会被记「不安心工作」影响考察评价。</p>', [{ n: '知道了', c: 'primary' }]); };
+    const next = (title, body) => modal(title, '<p style="margin:0;line-height:1.8">' + body + '</p>',
+      [{ n: '放弃申请', fn: () => { p.transfer = null; save(); renderGame(); } },
+       { n: '继续办理 →', c: 'primary', fn: () => shangdiaoStep(step + 1, target, ctx) }]);
+    if (step === 1) {
+      let h = 0; for (const c of target + G.year) h = (h * 31 + c.charCodeAt(0)) % 997;
+      const vacancy = h % 4; /* 0-3个空编，年度固定 */
+      const majorOK = /法学|经济|管理|公共|政治|中文|汉语言/.test(p.major || '');
+      const agePts = p.age <= 35 ? 10 : p.age <= 45 ? 5 : p.age > 50 ? -10 : 0;
+      const tenurePts = Math.min(10, Math.round((p.tenureInLevel || 0) / 6));
+      const examPts = Math.round((mi.score - 50) / 2);
+      const contactPts = (p.followers || []).length >= 3 ? 8 : 0;
+      const rate = clamp(45 + (majorOK ? 10 : 0) + agePts + tenurePts + examPts + contactPts, 5, 95);
+      ctx.rate = rate;
+      if (vacancy === 0) return fail(target + '今年没有空编和职数，编制限额卡死，接收方组织部明确回复：<b>无编可调</b>。换个省份或等明年编制调整再试。');
+      if (tRoll() * 100 > rate) return fail(target + '有 ' + vacancy + ' 个空编，但综合比选没排上：成功率 ' + rate + '%（专业' + (majorOK ? '匹配+10' : '不对口+0') + '、年龄' + (agePts >= 0 ? '+' : '') + agePts + '、任职年限+' + tenurePts + '、考察评价' + (examPts >= 0 ? '+' : '') + examPts + '、当地熟人+' + contactPts + '）。' + (!majorOK ? '你的专业与岗位需求不对口是主要短板。' : p.age > 45 ? '年龄结构上对方更想要年轻干部。' : '同批竞争者考察评价更高。'));
+      return next('商调第一步 · 找接收 ✓', target + '有 ' + vacancy + ' 个空编，你的综合匹配成功率 ' + rate + '%（专业' + (majorOK ? '匹配' : '一般') + '、年龄' + p.age + '岁、任现职' + (p.tenureInLevel || 0) + '个月、政绩' + mi.score + '分' + (contactPts ? '、当地有熟人帮着递话' : '') + '），接收方同意调入。');
+    }
+    if (step === 2) {
+      if (tRoll() > 0.92) return fail(target + '组织部商调函没发出来：拟调入的职数被省级统筹用于安置转业干部，今年名额已满。');
+      return next('商调第二步 · 商调函 ✓', target + '党委组织部已发商调函，商请你现单位同意调出，并调阅干部档案。');
+    }
+    if (step === 3) {
+      const favor = mi.leader.favor;
+      if ((G.busy && G.busy.project >= 5)) return fail('原单位不放人：你手上在办项目 ' + G.busy.project + ' 个，正是攻坚期，领导批示「重要工作未完成，暂缓调动」。先把项目办结再申请。');
+      if (favor < 30 || (favor < 40 && tRoll() < 0.5)) return fail('原单位卡住了：直接领导' + mi.leader.name + '与你关系' + mi.rel + '（好感 ' + favor + '），批示「工作离不开，暂不同意调出」。把领导关系处好再申请。');
+      return next('商调第三步 · 原单位放人 ✓', '直接领导' + mi.leader.name + '（好感 ' + favor + '，关系' + mi.rel + '）签字同意调出，单位党委会议通过。');
+    }
+    if (step === 4) {
+      const rate = (p.level || 0) >= 5 ? 0.92 : 0.88;
+      if (tRoll() > rate) return fail('双方组织部会商未通过：跨省调动需省级层面会商，对方核查发现拟任岗位职数与编制限额冲突，今年办不成。');
+      return next('商调第四步 · 组织部会商 ✓', ((p.level || 0) >= 5 ? '中央组织部统筹下，' : '') + '两省组织部会商通过，编制、职数、档案审核无误。');
+    }
+    /* step 5 关系转移 */
+    const months = 2 + Math.floor(tRoll() * 3);
+    p.transfer = { status: 'moving', target, arriveAbs: absMonth() + months };
+    save(); renderGame();
+    modal('商调第五步 · 关系转移', '<p style="margin:0;line-height:1.8">工资、组织、档案关系转移办理中，预计 <b>' + months + ' 个月</b>后到' + target + '报到。转移期间状态为「在途」，不能重复申请，推进时间即可到任。</p>',
+      [{ n: '知道了', c: 'primary' }]);
+  }
+  function transferAction(kind) {
+    const p = ensureTransfer(), ci = channelInfo();
+    const sel = document.getElementById('targetProv');
+    const target = sel ? sel.value : mainlandProvs()[0];
+    if (!target) { toast('先选目标省份'); return; }
+    if (p.transfer && p.transfer.status === 'moving') { toast('商调在途，不能重复申请'); return; }
+    if (kind === 'shangdiao') {
+      if (!ci.shangdiao.ok) { toast(ci.shangdiao.why); return; }
+      noteTransferApp();
+      p.transfer = { status: 'processing', target };
+      shangdiaoStep(1, target, {});
+      return;
+    }
+    if (kind === 'reexam') {
+      if (!ci.reexam.ok) { toast(ci.reexam.why); return; }
+      if (p.reexamCooldownUntil && absMonth() < p.reexamCooldownUntil) { toast('今年已考过，12个月后可再考'); return; }
+      const eduPts = /博士/.test(p.edu || '') ? 20 : /硕士/.test(p.edu || '') ? 15 : /本科/.test(p.edu || '') ? 8 : 0;
+      const agePts = p.age <= 30 ? 15 : p.age <= 35 ? 8 : p.age > 40 ? -15 : 0;
+      const rate = clamp(35 + eduPts + agePts + Math.min(20, Math.round((p.examPts || 50) / 5)), 5, 90);
+      modal('辞职重新报考 · 先看清代价',
+        '<p style="margin:0 0 8px;line-height:1.9">报考<b>' + target + '</b>公务员，预估上岸率 <b>' + rate + '%</b>（学历+' + eduPts + '、年龄' + (agePts >= 0 ? '+' : '') + agePts + '、考察积累+' + Math.min(20, Math.round((p.examPts || 50) / 5)) + '）。</p>' +
+        '<p style="margin:0;line-height:1.9">考上代价：<b>职级清零</b>（从一级科员重新干起，原级别不保留）、原省资历清零、人脉归零、备考一年年龄+1。<br>考不上：留原单位继续干，考察分-2，12个月后可再考，不会把路走死。</p>',
+        [{ n: '再想想' }, { n: '确认辞职重考', c: 'primary', fn: () => {
+          noteTransferApp();
+          p.reexamCooldownUntil = absMonth() + 12;
+          if (tRoll() * 100 <= rate) {
+            p.age += 1; p.examPts = 52; p.perf = 10;
+            applyCrossProvince(target, '重新报考上岸', 0);
+            save(); renderGame();
+            modal('上岸了', '<p style="margin:0;line-height:1.8">你考上了' + target + '公务员，按新录用人员入职：<b>一级科员</b>，原职级不保留，人脉从零开始。前6个月水土不服，办事效率-20%。</p>', [{ n: '重新开始', c: 'primary' }]);
+          } else {
+            p.examPts = r1((p.examPts || 50) - 2);
+            addNews('重新报考' + target + '未上岸，留原单位继续工作。');
+            save(); renderGame();
+            modal('没考上', '<p style="margin:0;line-height:1.8">笔试差几分进面。原单位岗位还在，继续干，考察分-2。12个月后可以再考，也可以等商调/交流通道。</p>', [{ n: '继续干', c: 'primary' }]);
+          }
+        } }]);
+      return;
+    }
+    /* 干部交流三式 */
+    if (!ci.exchange.ok) { toast(ci.exchange.why); return; }
+    const mi = meritInfo();
+    if (mi.score < 35) { toast('政绩考核不称职（' + mi.score + '分），不列入干部交流名单'); return; }
+    noteTransferApp();
+    p.exchangeNextAbs = absMonth() + 60;
+    if (kind === 'guazhi') {
+      p.guazhi = { prov: target, untilAbs: absMonth() + 24,
+        back: { position: JSON.parse(JSON.stringify(p.position || {})), level: p.level || 0, rankId: p.rankId, sidelined: !!p.sidelined } };
+      const city = (FY.cityMap[target] || [target])[0];
+      const county = ((FY.areaMap[target + '|' + city] || [city])[0]);
+      p.position = Object.assign({}, p.position, { province: target, city, county,
+        org: county + '人民政府（挂职）', orgNow: county + '人民政府（挂职）', title: '挂职' + RANK.byIndex(p.level || 0).title });
+      p.acclimUntilAbs = absMonth() + 6;
+      G.leaderCache = null;
+      p.history.push(G.year + '年' + G.month + '月 · 赴' + target + '挂职锻炼（24个月，不转关系）');
+      addNews('组织安排赴' + target + '挂职锻炼24个月，期满回原单位。');
+      save(); renderGame();
+      modal('挂职锻炼', '<p style="margin:0;line-height:1.8">组织安排你赴<b>' + target + '</b>挂职24个月，不转组织关系。期满回原单位，挂职经历记入考察评价（考察分+6），对后续提拔有显著帮助。</p>', [{ n: '出发', c: 'primary' }]);
+      return;
+    }
+    const up = kind === 'exchange-up';
+    if (up && mi.score < 68) { toast('提拔交流需政绩优秀（≥68），你现在' + mi.score + '分，只能平级交流'); p.exchangeNextAbs = null; return; }
+    const newLv = up ? Math.min(8, (p.level || 0) + 1) : (p.level || 0);
+    applyCrossProvince(target, up ? '提拔交流' : '平级交流', newLv);
+    save(); renderGame();
+    modal('干部交流任命', '<p style="margin:0;line-height:1.8">' + ((p.level || 0) >= 5 ? '中央组织部统筹，' : '组织安排，') +
+      '你' + (up ? '提拔交流' : '平级交流') + '至<b>' + target + '</b>，任' + RANK.byIndex(newLv).title + '（' + RANK.byIndex(newLv).name + '）。原省人脉失效，前6个月水土不服。下次交流机会在5年后。</p>',
+      [{ n: '到任', c: 'primary' }]);
+  }
+  window.__transfer = { channelInfo, transferAction, serviceMonths };
+
+  /* ================= 任期考核：政绩定去留 =================
+     政绩分(0-100) = 任务完成率30 + 六项指标均值30 + 绩效15 + 建设成效10 + 稳定满意10 + 纪律5，
+     另有组织考察浮动 ±2（按年月种子固定，界面显示与判定一致，不黑箱）。
+     档位：≥68 优秀 / 45-67 称职 / 35-44 基本称职 / <35 不称职。
+     直接领导关系：好感 ≥65 融洽 / 40-64 正常 / <40 紧张。
+     结局：优秀+关系不紧张→升职；优秀+关系紧张→明升暗降(职级升一级去虚职)；
+           称职→平调(虚职期间称职以上可调回实职)；基本称职/不称职→降职一级(下限科员，
+           降后12个月内不再降，防死循环)。工资按新职级，虚职影响力/省份贡献按35%、不新增配车。 */
+  function meritInfo() {
+    const p = G.player, m = p.metrics || {};
+    const taskPct = window.TASK ? TASK.progress(G) : 0;
+    const keys = ['gdp','fiscal','welfare','eco','biz','security'];
+    const mAvg = keys.reduce((a,k)=>a+(m[k]==null?50:m[k]),0)/keys.length;
+    const risk = window.RISK ? RISK.get(G) : (G.risk||0);
+    const parts = [
+      ['任务完成', Math.round(taskPct*100)+'%', taskPct*30, 30],
+      ['辖区指标', Math.round(mAvg)+'分', mAvg*0.30, 30],
+      ['绩效', Math.round(p.perf||0)+'分', clamp(p.perf||0,0,100)*0.15, 15],
+      ['建设成效', (G.buildScore||0).toFixed(1), clamp(((G.buildScore||0)+2)/10,0,1)*10, 10],
+      ['稳定满意', Math.round(G.stable||80)+'分', clamp(G.stable||80,0,100)*0.10, 10],
+      ['纪律', '风险'+risk, (100-clamp(risk,0,100))*0.05, 5],
+    ];
+    if (p.unsettledUntilAbs && (G.year*12+G.month) < p.unsettledUntilAbs)
+      parts.push(['考察评价（不安心工作）','近一年多次申请调动',-5,-5]);
+    const jitter = (((G.seed||0) + G.year*12 + G.month + (p.level||0)*7) % 41 - 20) / 10;
+    const score = Math.round(clamp(parts.reduce((a,x)=>a+x[2],0) + jitter, 0, 100) * 10) / 10;
+    const band = score>=68?'优秀':score>=45?'称职':score>=35?'基本称职':'不称职';
+    const leader = (window.FAVOR && FAVOR.leaders(G)[0]) || { name:'—', title:'直接领导', favor:50 };
+    const rel = leader.favor>=65?'融洽':leader.favor>=40?'正常':'紧张';
+    let outcome, label;
+    if (score>=68 && leader.favor<40) { outcome='sideline'; label='明升暗降（职级升一级，调虚职）'; }
+    else if (score>=68) { outcome='up'; label = p.sidelined?'升职并调回实职':'真升职'; }
+    else if (score>=45) { outcome='flat'; label = p.sidelined?'平调回实职':'平调（同级换岗）'; }
+    else { outcome='down'; label = (p.level||0)<=0?'已是科员下限，留任观察':'降职一级'; }
+    return { score, band, parts, jitter, leader, rel, outcome, label, risk };
+  }
+  window.__meritInfo = meritInfo;
+  function virtualJob(level) {
+    const pos = G.player.position || {};
+    const county = pos.county || '本县', city = pos.city || '本市', prov = pos.province || '本省';
+    const table = {
+      1:[county+'人大常委会办公室副主任', county+'人大常委会'], 2:[county+'政协办公室主任', county+'政协'],
+      3:[county+'政协专委会副主任', county+'政协'], 4:[city+'人大常委会副秘书长', city+'人大常委会'],
+      5:[city+'政协副主席（分管文史）', city+'政协'], 6:[city+'人大常委会副主任（分管老干部）', city+'人大常委会'],
+      7:[prov+'政协副主席（分管提案）', prov+'政协'], 8:[prov+'人大常委会副主任', prov+'人大常委会'],
+      9:[prov+'政府参事室主任', prov+'政府参事室'],
+    };
+    const t = table[Math.max(1,Math.min(9,level))];
+    return { t:t[0], title:t[0], unit:t[1], org:t[1], orgName:t[1], sec:'调研室', level:level,
+             province:pos.province, city:pos.city, area:pos.county };
+  }
+  function transferNotice(ctx, fromTitle, toTitle, unit, level) {
+    const lv = RANK.byIndex(level);
+    modal('任免通知',
+      `<div style="text-align:center;padding:8px 0">
+         <div style="font-size:12px;color:#7a7186;letter-spacing:4px">任 免 通 知</div>
+         <div style="display:inline-block;margin:10px 0 4px;padding:2px 14px;border-radius:20px;background:${ctx.type==='降职'?'#fbe6e4':ctx.type==='明升暗降'?'#fdf0e8':'#e6f2e9'};color:${ctx.type==='降职'?'#a5463e':'#5b3b6f'};font-weight:700">${ctx.type}</div>
+         <div style="font-size:15px;color:#5b3b6f;margin:6px 0">${fromTitle} → <b style="color:#7a2b3a;font-size:19px">${toTitle}</b></div>
+         <div style="font-size:14px;color:#5b3b6f">${unit}</div>
+         <div style="font-size:13px;color:#7a7186;margin-top:10px">职级 ${lv.name} · 权力分 ${lv.power} / 100${ctx.type==='明升暗降'?' · 虚职实权按35%计':''}</div>
+       </div>
+       <div class="note" style="margin-top:12px">考核依据：政绩 ${ctx.score} 分（${ctx.band}）· 与直接领导${ctx.leaderName}关系${ctx.rel}（好感 ${ctx.favor}）。${ctx.note||''}</div>`,
+      [{ n:'知道了', c:'primary' }]);
+  }
+
   /* ================= 晋升面板 ================= */
   function cardPromote() {
     const p = G.player;
     if (p.level == null) p.level = 0;
-    const lv = p.level;
-    const cur = RANK.byIndex(lv);
-    const next = RANK.LEVELS[lv + 1] || null;
-    const tenure = p.tenureInLevel || 0;
-    const termOK = tenure >= cur.term;
-    const scoreOK = next ? p.examPts >= next.need : true;
-    const ready = next && termOK && scoreOK;
-    const termPct = clamp(tenure / cur.term * 100, 0, 100);
-    const scorePct = next ? clamp((p.examPts - (lv ? RANK.LEVELS[lv - 1].need : 0)) / Math.max(1, next.need - (lv ? RANK.LEVELS[lv-1].need : 0)) * 100, 0, 100) : 100;
-
+    const lv = p.level, cur = RANK.byIndex(lv);
+    const tenure = p.tenureInLevel || 0, termOK = tenure >= cur.term;
+    const mi = meritInfo();
+    const riskOK = mi.risk < 70;
     return `<div class="card">
-      <div class="ch"><span class="ic orange">升</span><h3>晋升</h3>
-        <span class="tail">${cur.name} · 权力分 ${cur.power}</span></div>
-      ${next ? (() => {
-        /* 四项硬条件 + 差距提示 */
-        const riskNow = (window.RISK ? RISK.get(G) : 0);
-        const riskOK = riskNow < 70;
-        const tasksOK = (window.TASK ? TASK.allDone(G) : true);
-        const taskPct = (window.TASK ? Math.round(TASK.progress(G) * 100) : 100);
-        const missTerm = Math.max(0, cur.term - tenure);
-        const missScore = Math.max(0, next.need - p.examPts);
-
-        /* 一行式条件清单 */
-        const chips = [
-          { n: '任职', ok: termOK, txt: termOK ? '已满' : '差 ' + missTerm + ' 月' },
-          { n: '考察', ok: scoreOK, txt: scoreOK ? '达标' : '差 ' + missScore.toFixed(1) },
-          { n: '任务', ok: tasksOK, txt: tasksOK ? '完成' : taskPct + '%' },
-          { n: '风险', ok: riskOK, txt: riskNow + '/70' },
-        ];
-        const chipHtml = chips.map(c =>
-          '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:6px;font-size:10.5px;' +
-          'background:' + (c.ok ? '#e6f2e9' : '#fdf0e8') + ';color:' + (c.ok ? '#3f7d5c' : '#a5463e') + '">' +
-          (c.ok ? '✓' : '·') + ' ' + c.n + ' ' + c.txt + '</span>'
-        ).join('');
-
-        return `
-      <div class="kv"><span>下一级</span><span><b>${next.name}</b>（权力分 ${next.power}）</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 8px">${chipHtml}</div>
-      <div style="margin:6px 0">
-        <div class="flex" style="justify-content:space-between;font-size:11px;color:#7a7186">
-          <span>任职年限 ${tenure} / ${cur.term} 个月</span><span>${termOK ? '✓ 已满' : '还差 ' + missTerm + ' 个月'}</span></div>
-        <div class="prog" style="margin-top:3px"><i style="width:${termPct}%;background:${termOK ? '#4a8c5c' : '#9a79bd'}"></i></div>
-      </div>
-      <div style="margin:6px 0">
-        <div class="flex" style="justify-content:space-between;font-size:11px;color:#7a7186">
-          <span>考察分 ${p.examPts.toFixed(1)} / ${next.need}</span><span>${scoreOK ? '✓ 达标' : '还差 ' + missScore.toFixed(1) + ' 分'}</span></div>
-        <div class="prog" style="margin-top:3px"><i style="width:${scorePct}%;background:${scoreOK ? '#4a8c5c' : '#c99a5b'}"></i></div>
-      </div>
-      <button class="btn ${ready ? 'primary' : ''}" style="width:100%;margin-top:8px" id="btnPromote"
-        ${ready ? '' : 'disabled'}>${ready ? '申请提拔 →' : (termOK ? (scoreOK ? (tasksOK ? (riskOK ? '可以申请' : '风险过高，先降风险') : '任务未完成') : '考察分不够') : '任职年限未满')}</button>
-      <p class="sm dim" style="margin:8px 0 0;font-size:10.5px">四项缺一不可。达标后点申请，有概率通过；也可等「推进一周」自动触发。</p>`;
-      })() : `<p class="note">已经是省委书记（权力分 100），到顶了。</p>`}
+      <div class="ch"><span class="ic orange">考</span><h3>任期考核</h3>
+        <span class="tail">${cur.name}${p.sidelined?' · 虚职':''} · 任现职 ${tenure}/${cur.term} 月</span></div>
+      <div class="kv"><span>政绩分</span><span><b style="font-size:17px;color:${mi.score>=68?'#3f7d5c':mi.score>=50?'#8a6a33':'#a5463e'}">${mi.score}</b> / 100 · ${mi.band}（含考察浮动 ${mi.jitter>=0?'+':''}${mi.jitter}）</span></div>
+      ${mi.parts.map(x=>`<div class="kv" style="padding:2px 0"><span class="sm dim">${x[0]} ${x[1]}</span><span class="sm">${x[2].toFixed(1)} / ${x[3]}</span></div>`).join('')}
+      <div class="kv" style="margin-top:6px"><span>直接领导</span><span>${mi.leader.title} ${mi.leader.name} · 好感 ${mi.leader.favor}（${mi.rel}）</span></div>
+      <div class="kv"><span>纪律风险</span><span style="color:${riskOK?'#3f7d5c':'#a5463e'}">${mi.risk} / 70</span></div>
+      <p class="sm" style="margin:8px 0 0">按现在政绩与领导关系，届满考核预计：<b style="color:#7a2b3a">${mi.label}</b>。
+      <span class="dim">优秀(≥68)且关系不紧张才真升职；优秀但关系紧张会明升暗降去虚职；称职(45-67)平调；基本称职以下(&lt;45)降职一级，下限科员。</span></p>
+      <button class="btn ${termOK&&riskOK?'primary':''}" style="width:100%;margin-top:8px" id="btnPromote" ${termOK&&riskOK?'':'disabled'}>
+        ${!riskOK?'风险过高，先等纪委谈话':termOK?'参加任期考核 →':'任期未满，还差 '+(cur.term-tenure)+' 个月'}</button>
+      <p class="sm dim" style="margin:8px 0 0;font-size:10.5px">届满推进一周也会自动考核。政绩差真的会降，政绩好也要把直接领导关系处好。</p>
     </div>`;
   }
 
   function tryPromote() {
-    const p = G.player;
-    const lv = p.level || 0;
-    /* 任务必须全部完成 */
-    if (window.TASK && !TASK.allDone(G)) {
-      toast('任务没干完，无法提拔（进度 ' + Math.round(TASK.progress(G) * 100) + '%）');
-      return;
-    }
-    /* 风险超过 70，先被约谈 */
-    if (window.RISK && RISK.get(G) >= 70) {
-      toast('风险过高（' + RISK.get(G) + '），先等纪委谈完话');
-      return;
-    }
-    const cur = RANK.byIndex(lv);
-    const next = RANK.LEVELS[lv + 1];
-    if (!next) return;
-    if ((p.tenureInLevel || 0) < cur.term) { toast('任职年限未满（' + (p.tenureInLevel || 0) + '/' + cur.term + ' 个月）'); return; }
-    if (p.examPts < next.need) { toast('考察分不够（' + p.examPts.toFixed(1) + '/' + next.need + '）'); return; }
-    const r = checkPromotion(G, false) || checkPromotionWithBoost();
-    if (!r) {
-      toast('这次没排上，再走动走动');
-      p.examPts = r1(p.examPts - 1);
-      save(); renderGame();
-      return;
-    }
-    /* 通过后会弹出职位选择器，由玩家自己挑岗位 */
-    save();
-    renderGame();
+    const p = G.player, lv = p.level || 0, cur = RANK.byIndex(lv);
+    if (window.RISK && RISK.get(G) >= 70) { toast('风险过高（' + RISK.get(G) + '），先等纪委谈完话'); return; }
+    if ((p.tenureInLevel || 0) < cur.term) { toast('任期未满（' + (p.tenureInLevel || 0) + '/' + cur.term + ' 个月），政绩先攒着'); return; }
+    checkPromotion(G, true);
+    save(); renderGame();
   }
 
-  function checkPromotionWithBoost() {
-    /* 玩家主动申请时，成功率更高 */
-    const p = G.player;
-    const lv = p.level || 0;
-    const next = RANK.LEVELS[lv + 1];
-    if (!next) return null;
-    if (Math.random() > clamp((p.examPts - next.need) / 20 + 0.55, 0.35, 0.95)) return null;
-    return checkPromotion(G, true);
-  }
 
   /* ================= 晋升系统 ================= */
   function promotable(lv) {
@@ -14132,21 +14526,50 @@ function seededRand(str) {
   function checkPromotion(g, force) {
     const p = g.player;
     if (p.level == null) p.level = 0;
-    const lv = p.level;
-    const cur = RANK.byIndex(lv);
-    const next = promotable(lv);
-    if (!next) return false;
-    if (!force) {
-      if ((p.tenureInLevel || 0) < cur.term) return false;
-      if (p.examPts < next.need) return false;
-      const luck = clamp((p.examPts - next.need) / 25 + 0.35, 0.15, 0.9);
-      if (Math.random() > luck) return false;
+    const lv = p.level, cur = RANK.byIndex(lv);
+    if ((p.tenureInLevel || 0) < cur.term) return false;
+    const absMonth = g.year * 12 + g.month;
+    if (!force && p.transferDeferUntil && absMonth < p.transferDeferUntil) return false;
+    if (window.RISK && RISK.get(g) >= 70) return false; /* 纪律程序优先 */
+    const mi = meritInfo();
+    const fromTitle = (p.position && (p.position.title || p.position.rankTitle)) || cur.title;
+    const ctx = { score: mi.score, band: mi.band, rel: mi.rel, favor: mi.leader.favor,
+                  leaderName: mi.leader.name, fromTitle, note: '' };
+    if (mi.outcome === 'sideline') {
+      ctx.type = '明升暗降';
+      ctx.note = '政绩过硬压不住，职级给你升一级，但实职先让出来。虚职期间政绩称职以上，下次考核可调回实职。';
+      const target = Math.min(9, lv + 1);
+      const j = virtualJob(target);
+      window.__transferCtx = ctx;
+      takeJob(j, true);
+      return { type: ctx.type, level: target };
     }
-    /* 通过后不直接分配 —— 弹出职位选择器，让玩家自己挑 */
-    const lvl = lv + 1;
-    openJobPicker(lvl);
-    return { picker: true, level: lvl, name: RANK.byIndex(lvl).name, power: RANK.byIndex(lvl).power };
+    if (mi.outcome === 'up' && lv < 9) {
+      ctx.type = p.sidelined ? '升职回实职' : '升职';
+      ctx.note = p.sidelined ? '虚职期间政绩依然优秀，组织决定调回实职并提拔。' : '政绩优秀，领导班子意见一致，提拔使用。';
+      window.__transferCtx = ctx;
+      openJobPicker(lv + 1);
+      return { type: ctx.type, level: lv + 1 };
+    }
+    if (mi.outcome === 'down' && lv > 0 && !(p.demoteCooldownUntil && absMonth < p.demoteCooldownUntil)) {
+      ctx.type = '降职';
+      ctx.note = '政绩考核' + mi.band + '，经组织研究降职一级使用。降后12个月内不再降职，给你整改机会。';
+      p.demoteCooldownUntil = absMonth + 12;
+      window.__transferCtx = ctx;
+      openJobPicker(lv - 1);
+      return { type: ctx.type, level: lv - 1 };
+    }
+    /* 平调 / 科员下限留任 / 降职冷却期内 / 已到顶 */
+    ctx.type = p.sidelined && mi.score >= 45 ? '平调回实职' : '平调';
+    ctx.note = mi.outcome === 'down'
+      ? (lv <= 0 ? '政绩考核' + mi.band + '，但已是科员下限，留任观察、换岗整改。' : '政绩仍不理想，但降职冷却期内先平调整改，不重复降。')
+      : (p.sidelined ? '虚职期间政绩称职，调回同级实职。' : '政绩称职，组织安排同级交流轮岗，分管重新调整。');
+    window.__transferCtx = ctx;
+    openJobPicker(lv);
+    return { type: ctx.type, level: lv };
   }
+  window.__checkPromotion = checkPromotion;
+  window.__advanceWeek = nextWeek;
 
   /* ================= 公车：按职级位次生成车牌 ================= */
   /* 车牌规则：省委书记/省长 00001~；市委书记 00002；区长 00101。
@@ -14155,23 +14578,56 @@ function seededRand(str) {
     '科员': 3000, '副科': 2600, '正科': 2200, '正处': 1500, '副厅': 900,
     '正厅': 300, '副部': 100, '正部': 2, '省委常委': 1,
   };
-  function prevPlate(offset) {
-    const p = G.player;
-    const pos = p.position || {};
-    const rank = p.rank || '科员';
-    const base = RANK_BASE[rank] != null ? RANK_BASE[rank] : 3000;
-    return CAR.plate(pos.province, pos.city, base + (offset || 0) + (p.carSeq || 0));
+  /* 号牌照《青云志》公车办法：入账时按持久序号核发一次，之后永不重算。
+     仕途用真实规则：所在地省份简称 + 城市字母 + 五位序号；目录图上是公务样牌。 */
+  function plateHead() {
+    const pos = G.player.position || {};
+    let short = CAR.PLATE_SHORT[pos.province];
+    if (!short && pos.province) {
+      const key = Object.keys(CAR.PLATE_SHORT).find(k =>
+        k.startsWith(pos.province) || pos.province.startsWith(k.replace(/(省|市|自治区|壮族|回族|维吾尔).*$/, '')));
+      short = key ? CAR.PLATE_SHORT[key] : '临';
+    }
+    return (short || '临') + (CAR.plateLetter(pos.province, pos.city) || 'A');
+  }
+  function previewPlate(mi) { return plateHead() + '公务' + String(mi + 1).padStart(3, '0'); }
+  function validPlate(pl) { return /^[\u4e00-\u9fa5][A-Z][A-Z0-9]{5}$/.test(pl || ''); }
+  function allocPlate() {
+    const p = G.player, cp = p.carPlatform;
+    const used = new Set();
+    (p.garage || []).forEach(x => { if (x.plate) used.add(x.plate); });
+    (cp.log || []).forEach(l => { if (l.plate) used.add(l.plate); });
+    if (cp.plateSeq == null) {
+      let mx = RANK_BASE[p.rank || '科员'] != null ? RANK_BASE[p.rank || '科员'] : 3000;
+      used.forEach(pl => { const n = parseInt(String(pl).slice(2), 10); if (isFinite(n) && n > mx && n < 90000) mx = n; });
+      cp.plateSeq = Math.max(mx, p.carSeq || 0);
+    }
+    let plate, guard = 0;
+    do {
+      cp.plateSeq += 1;
+      if (cp.plateSeq > 99999) cp.plateSeq = 10000;
+      plate = plateHead() + String(cp.plateSeq).padStart(5, '0');
+    } while (used.has(plate) && ++guard < 100000);
+    return plate;
   }
   function ensureCarPlatform() {
     const p = G.player; const pos = p.position || {};
     p.carPlatform = p.carPlatform || { mode:'subsidy', log:[], privateCount:0, monthUse:0, totalUse:0, disposed:0, charging:false, seeded:{} };
-    const cp = p.carPlatform; cp.log = cp.log || []; p.garage = p.garage || [];
-    const ri = CAR.RANK_IDX[p.rank || '科员'] || 0;
+    const cp = p.carPlatform; cp.log = cp.log || []; cp.seeded = cp.seeded || {}; p.garage = p.garage || [];
+    /* 老存档补齐：缺牌/样牌/重牌的车重新核发，已有正常号牌一律不动，派车记录继续对得上 */
+    const seen = new Set();
+    p.garage.forEach(x => {
+      if (!x.province) x.province = pos.province;
+      if (!x.city) x.city = pos.city;
+      if (!validPlate(x.plate) || seen.has(x.plate)) x.plate = allocPlate();
+      seen.add(x.plate);
+    });
+    const ri = p.sidelined ? 0 : (CAR.RANK_IDX[p.rank || '科员'] || 0); /* 虚职不新增配车，存量车保留 */
     const plan = [[1,'lavida','县公车平台派车（存量）'],[2,'magotan280','车队存量（优先调度）'],[4,'hongqi_h5','县平台保障车'],[6,'a6l','存量清查超标遗留车']];
     plan.forEach(([need,id,src]) => {
       if (ri >= need && !cp.seeded[id]) { cp.seeded[id]=1;
         if (!p.garage.some(x=>x.model===id)) { const m=CAR.modelById(id);
-          p.garage.push({model:id,plate:prevPlate(p.garage.length+1),date:`${G.year}年${G.month}月`,party:p.part,province:pos.province,city:pos.city,status:'在库',km:0,legal:CAR.compliance(m).legal,legacy:!!m.legacy,source:src}); } }
+          p.garage.push({model:id,plate:allocPlate(),date:`${G.year}年${G.month}月`,party:p.part,province:pos.province,city:pos.city,status:'在库',km:0,legal:CAR.compliance(m).legal,legacy:!!m.legacy,source:src}); } }
     });
     return cp;
   }
@@ -14218,8 +14674,8 @@ function seededRand(str) {
     let approved=false;
     if(!comp.legal){ approved=window.confirm('第二步 政府采购：该车超标。确定=走特殊情形审批备案后采购；取消=跳过审批直接采购（纪检关注+15并通报）。'); }
     else if(!window.confirm('第二步 政府采购：合规车型，按程序采购入账？'))return;
-    p.netWorth=r1(p.netWorth-m.price); p.carSeq=(p.carSeq||0)+1;
-    const plate=prevPlate(p.garage.length+1);
+    p.netWorth=r1(p.netWorth-m.price);
+    const plate=allocPlate();
     const x={model:id,plate,date:`${G.year}年${G.month}月`,party:p.part,province:pos.province,city:pos.city,status:'在库',km:0,legal:comp.legal,approved,source:'三步采购入平台台账'};
     p.garage.push(x); carLog('采购入账'+m.t,x,true,0);
     if(!comp.legal&&!approved){carRisk(15,'未经审批采购超标公务用车：'+m.t);toast('纪委通报：未经审批采购超标车，纪检关注+15');}
