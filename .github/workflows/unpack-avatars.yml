@@ -1,0 +1,25 @@
+name: unpack-avatars
+on:
+  workflow_dispatch:
+  push:
+    paths: ['avatars-pack.zip']
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack avatars into test/
+        run: |
+          unzip -o avatars-pack.zip -d test/
+          rm avatars-pack.zip
+          ls test/avatars/thumb | wc -l
+          ls test/avatars/hd | wc -l
+      - name: Commit unpacked avatars
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add test/avatars avatars-pack.zip
+          git commit -m "测试构建FIX3：头像180资产解包到test/avatars" || echo "nothing to commit"
+          git push
