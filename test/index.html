@@ -2216,6 +2216,437 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.DIV
   setInterval(tick, 900);
 })();
 
+/* ============================================================
+   FIX2（2026-12-25 Jason 测试版验收整改）：集中规则层
+   1) 干部级别单一来源：区划记录 cadreLevel + 岗位相对偏移表（本处唯一）。
+      组织架构席位/人物卡底册/任职通知岗位表/职数空缺表全部经此归一，
+      旧档缓存 team、regOverrides 残留级别、席位复制旧级别一律按偏移表纠正。
+   2) 任免机关单一映射：由机构所属层级（自身前缀）推导，不用上级前缀，
+      杜绝「主持人市纪委副书记 / 任免机关州委」州市场混用；存量旧档清洗。
+   3) 空缺持续月数 + 长期空缺影响分级提示（>6 / >12 个月）。
+   4) 用人操作门控统一：PL.canManage 必须先过 RELMAP hasManage。
+   5) 返回手势：基底 doBack 系统为主，FIX2 只防 href="#" hash 条目污染 history。
+   本层由 patch-merge.py 在页面尾部同步调用 __fix2Install()，
+   此时 REG/VACPOST/RELMAP/PL 均已定义，boot 尚未执行。
+   ============================================================ */
+(function () {
+  var LVN = ['科员级', '副科级', '正科级', '副处级', '正处级', '副厅级', '正厅级', '副部级', '正部级'];
+  var LVMAP = { '正部级': 8, '副部级': 7, '正厅级': 6, '副厅级': 5, '正处级': 4, '副处级': 3, '正科级': 2, '副科级': 1, '科员级': 0 };
+  /* 岗位相对级别偏移表（相对区划 cadreLevel 基准 L）：
+     班子正职（书记/政府正职/人大主任/政协主席）= L
+     班子副职（副书记/常委/政府副职/人大政协副职/法院检察院正职）= L-1
+     秘书长/纪委副书记/两院副职/群团正职/部门（局委办）正职 = L-2
+     纪委常委 = L-3；内设机构负责人 = 省/地市 L-4、区县 L-3（股级口径） */
+  var OFFSETS = {
+    sec: 0, govHead: 0, npcChair: 0, cppccChair: 0,
+    depSec: -1, exec: -1, cdiSec: -1, orgMin: -1, propMin: -1, unitedMin: -1,
+    legalSec: -1, partyOffice: -1, depGov1: -1, depGov2: -1, depGov3: -1, depGov4: -1,
+    npcVice1: -1, npcVice2: -1, npcVice3: -1,
+    cppccVice1: -1, cppccVice2: -1, cppccVice3: -1,
+    courtPres: -1, procChief: -1,
+    govSecGen: -2, npcSecGen: -2, cppccSecGen: -2, cdiVice1: -2, cdiVice2: -2,
+    courtVice: -2, procVice: -2,
+    unionChair: -2, youthSec: -2, womenChair: -2, ficChair: -2,
+    cdiMember1: -3, cdiMember2: -3
+  };
+  function cadreL(scope, prov, city, county) {
+    var codes = window.DIVADAPT ? DIVADAPT.posCodes({ province: prov, city: city, county: county }) : {};
+    var code = scope === 'province' ? codes.provinceCode : scope === 'city' ? codes.cityCode : codes.countyCode;
+    var rec = code && window.DIVISION ? DIVISION.get(code) : null;
+    if (rec && rec.cadreLevel && LVMAP[rec.cadreLevel] != null) return LVMAP[rec.cadreLevel];
+    return scope === 'province' ? 8 : scope === 'city' ? 6 : 4;
+  }
+  function forceLevel(person, lvNum) {
+    if (!person || lvNum == null || person.vacant) return person;
+    lvNum = Math.max(0, Math.min(8, lvNum));
+    var keepHigh = person.levelNum === lvNum && /高配/.test(String(person.level || ''));
+    if (!keepHigh) {
+      person.levelNum = lvNum; person.lv = lvNum;
+      person.level = LVN[lvNum]; person.personalLevel = LVN[lvNum];
+      if (!person.rankTitle || /级/.test(String(person.rankTitle))) person.rankTitle = LVN[lvNum];
+    }
+    return person;
+  }
+  function normalizeTeam(team, scope, prov, city, county) {
+    if (!team || !window.REG || !REG.postDefs) return team;
+    var pd = REG.postDefs(scope, team.area, prov, city, county);
+    var L = pd.L, defLevel = {};
+    pd.defs.forEach(function (d) { if (defLevel[d[0]] == null) defLevel[d[0]] = d[3]; });
+    team.cadreL = L; team.cadreLevel = LVN[L];
+    Object.keys(team.byKey || {}).forEach(function (k) {
+      if (defLevel[k] != null) forceLevel(team.byKey[k], defLevel[k]);
+    });
+    var secLv = Math.max(1, scope === 'district' ? L - 3 : L - 4);
+    (team.cols || []).forEach(function (col) {
+      (col.seats || []).forEach(function (s) {
+        if (s && defLevel[s.postKey] != null) forceLevel(s, defLevel[s.postKey]);
+      });
+      (col.depts || []).forEach(function (d) {
+        if (d.head && !d.head.isPlayer) {
+          if (/^dept:/.test(String(d.head.postKey || ''))) forceLevel(d.head, L - 2);
+          else if (defLevel[d.head.postKey] != null) forceLevel(d.head, defLevel[d.head.postKey]);
+        }
+        (d.secs || []).forEach(function (s) {
+          if (s.person && !s.person.isPlayer) forceLevel(s.person, secLv);
+        });
+      });
+    });
+    return team;
+  }
+
+  /* ---------- 任免机关：机构所属层级全映射 ---------- */
+  var ORGANS = {
+    '省': '省委（省委组织部办理）', '市': '市委（市委组织部办理）',
+    '州': '州委（州委组织部办理）', '盟': '盟委（盟委组织部办理）',
+    '地区': '地委（地委组织部办理）', '县': '县委（县委组织部办理）',
+    '区': '区委（区委组织部办理）', '旗': '旗委（旗委组织部办理）'
+  };
+  var PARTYNAME = { '省': '省委', '市': '市委', '州': '州委', '盟': '盟委', '地区': '地委', '县': '县委', '区': '区委', '旗': '旗委' };
+  function prefixOf(post) {
+    var area = String(post.area || ''), title = String(post.title || '');
+    if (/自治州$/.test(area)) return '州';
+    if (/盟$/.test(area)) return '盟';
+    if (/地区$/.test(area)) return '地区';
+    if (post.scope === 'province') return /^(北京市|天津市|上海市|重庆市)$/.test(area) ? '市' : '省';
+    if (post.scope === 'city') return '市';
+    if (/区$|林区$|特区$/.test(area)) return '区';
+    if (/旗$/.test(area)) return '旗';
+    if (/市$/.test(area)) return '市'; /* 县级市机构用市委 */
+    if (/县$/.test(area)) return '县';
+    var m = title.match(/^(省|市|州|盟|县|区|旗)/);
+    return m ? m[1] : '县';
+  }
+  function organFor(g, post) {
+    var p = prefixOf(post);
+    var t = String(post.org || '') + String(post.title || '');
+    if (/政协/.test(t)) return p === '地区' ? '地区政协工作委员会（协商）' : p + '政协常委会（协商）';
+    if (/人大/.test(t)) return p + '人民代表大会 / ' + p + '人大常委会';
+    if (/法院|检察院/.test(t)) return p + '人大常委会（决定任命）';
+    if (post.kind === 'seat' && /政府|省长|市长|州长|县长|区长|盟长|专员/.test(t) &&
+        !/副|常委|秘书长|办公室主任/.test(String(post.title || '')))
+      return p + '人大常委会（决定任命）';
+    return ORGANS[p] || ORGANS['县'];
+  }
+  function stepsFor(post) {
+    var p = prefixOf(post), party = PARTYNAME[p] || '县委';
+    var t = String(post.org || '') + String(post.title || '');
+    if (/政协/.test(t)) return ['协商提名', '组织考察', party + '集体讨论',
+      (p === '地区' ? '地区政协工作委员会协商' : p + '政协常委会协商决定（常委会表决）'), '正式任职交接'];
+    if (/人大/.test(t)) return ['组织形成人选方案', '民主推荐', '组织考察', party + '集体讨论',
+      p + '人民代表大会选举 / ' + p + '人大常委会任命（表决）', '正式任职交接'];
+    if (/法院|检察院/.test(t) || (post.kind === 'seat' && /政府|省长|市长|州长|县长|区长/.test(t)))
+      return ['组织形成人选方案', '民主推荐', '组织考察', party + '集体讨论',
+        p + '人大常委会决定任命（表决）', '正式任职交接'];
+    return ['组织形成人选方案', '民主推荐', '组织考察', party + '（党组）集体讨论',
+      '任前公示', '正式任职交接（不经人大/政协常委会表决）'];
+  }
+  /* 主持人称谓与机构层级对齐（存量旧档清洗）：市纪委副书记不得配州委任免 */
+  function alignHostTitle(post) {
+    if (!post || !post.hostTitle) return post;
+    var p = prefixOf(post);
+    post.hostTitle = String(post.hostTitle).split('、').map(function (seg) {
+      return seg.replace(/^(地区|省|市|州|盟|县|区|旗)(?=(纪委|监委|党委|政府|人大|政协|委|局|部|办公室|法院|检察院|总工会|妇联|工商联))/,
+        p);
+    }).join('、');
+    return post;
+  }
+  function cadreLForPost(post) {
+    var parts = String(post.path || '').split('|');
+    var prov = parts[0] || '', city = parts[1] || '', county = parts[2] || '';
+    if (post.scope === 'district' && !county) county = post.area || '';
+    if (post.scope === 'city' && !city) city = post.area || '';
+    if (post.scope === 'province' && !prov) prov = post.area || '';
+    if (!city && post.scope === 'district') city = county;
+    return cadreL(post.scope, prov, city, county);
+  }
+  function repairPost(g, post) {
+    if (!post) return post;
+    alignHostTitle(post);
+    post.organ = organFor(g, post);
+    var L = cadreLForPost(post), lv = null;
+    if (post.kind === 'dept') lv = L - 2;
+    else if (OFFSETS[post.key] != null) lv = L + OFFSETS[post.key];
+    if (lv != null) {
+      lv = Math.max(0, Math.min(8, lv));
+      post.levelNum = lv; post.level = LVN[lv];
+      if (post.spec) post.spec = String(post.spec).replace(/(科员级|副科级|正科级|副处级|正处级|副厅级|正厅级|副部级|正部级)$/, LVN[lv]);
+      if (post.holderSnap && post.holderSnap.levelNum !== lv) {
+        post.holderSnap.levelNum = lv; post.holderSnap.level = LVN[lv];
+      }
+    }
+    return post;
+  }
+  function repairPosts(g) {
+    var n = 0;
+    if (g && g.vac && g.vac.posts) {
+      Object.keys(g.vac.posts).forEach(function (k) { repairPost(g, g.vac.posts[k]); n++; });
+    }
+    return n;
+  }
+  function parseVacDate(s) {
+    var m = String(s || '').match(/(\d{4})年(\d{1,2})月(\d{1,2})日/) ||
+      String(s || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    return m ? { y: +m[1], mo: +m[2], d: +m[3] } : null;
+  }
+  function durationMonths(g, post) {
+    var v = parseVacDate(post && post.vacDate);
+    if (!v || !g) return null;
+    var months = ((g.year || 2024) * 12 + (g.month || 1)) - (v.y * 12 + v.mo);
+    if ((g.day || 1) < v.d) months -= 1;
+    return Math.max(0, months);
+  }
+  function durationRows(g, post) {
+    var months = durationMonths(g, post);
+    var stage = post.stage || (window.VACPOST ? VACPOST.statusOf(post) : post.status || '');
+    if (months == null)
+      return [['空缺已持续', '空缺起始未记录（旧档），持续时间无法计算，不作推测'],
+        ['长期空缺影响', '起始时间补录后按 6 / 12 个月分级提示；当前补位程序状态：' + stage]];
+    var impact;
+    if (months > 12)
+      impact = '长期空缺超过 12 个月：' + (post.hostName ? '主持工作代行已久' : '长期无人主持') +
+        '，重大事项决策受限，干部配备逾期须加快补位；当前补位程序状态：' + stage +
+        '，组织应优先研究配备，不得以主持工作代替正式任职。';
+    else if (months > 6)
+      impact = '空缺超过 6 个月：' + (post.hostName ? '由主持人代行日常工作' : '由分管领导代管') +
+        '，重大事项决策受限，须按补位程序尽快配备；当前补位程序状态：' + stage + '。';
+    else
+      impact = '空缺未满 6 个月：' + (post.hostName ? '主持人代行日常工作' : '分管领导代管') +
+        '，按补位程序推进配备；当前补位程序状态：' + stage + '。';
+    return [['空缺已持续', months + ' 个月（自 ' + post.vacDate + ' 起，按当前游戏日期计算）'],
+      ['长期空缺影响', impact]];
+  }
+
+  window.__fix2 = { cadreL: cadreL, normalizeTeam: normalizeTeam, organFor: organFor,
+    stepsFor: stepsFor, prefixOf: prefixOf, alignHostTitle: alignHostTitle,
+    repairPost: repairPost, repairPosts: repairPosts, durationMonths: durationMonths,
+    OFFSETS: OFFSETS, ORGANS: ORGANS, LVN: LVN };
+
+  var installed = false;
+  window.__fix2Install = function () {
+    if (installed) return true;
+    if (!window.REG || !REG.team || !window.VACPOST) return false;
+    installed = true;
+    /* 旧档瞬态缓存不进存档、读档即弃（根因：__regCache 序列化进 localStorage） */
+    if (window.G) { delete G.__regCache; delete G.__gwCache; delete G.__gw; delete G.__roster; delete G.__orgX2; }
+
+    var _team = REG.team;
+    REG.team = function (g, scope, prov, city, county) {
+      if (scope === 'county') scope = 'district';
+      var pos = (g && g.player && g.player.position) || {};
+      var team = _team(g, scope, prov, city, county);
+      return normalizeTeam(team, scope, prov || pos.province || '',
+        city || pos.city || '', county || pos.county || '');
+    };
+    REG.__fix2TeamWrapped = true;
+
+    VACPOST.organFor = organFor;
+    VACPOST.stepsFor = stepsFor;
+    VACPOST.regionPrefix = prefixOf;
+    var _cardHtml = VACPOST.cardHtml;
+    VACPOST.cardHtml = function (g, post) {
+      repairPost(g, post);
+      var html = _cardHtml(g, post);
+      var rows = durationRows(g, post).map(function (kv) {
+        return '<div class="kv"><span>' + kv[0] + '</span><span>' + kv[1] + '</span></div>';
+      }).join('');
+      if (html.indexOf('空缺已持续') < 0)
+        html = html.replace('<div class="kv"><span>任职资格</span>', rows + '<div class="kv"><span>任职资格</span>');
+      return html;
+    };
+    var _audit = VACPOST.auditOrgans;
+    VACPOST.auditOrgans = function (g, repair) {
+      if (repair) repairPosts(g);
+      return _audit(g, repair);
+    };
+    if (window.VAC && VAC.ensure && !VAC.__fix2Wrapped) {
+      var _ensure = VAC.ensure;
+      VAC.ensure = function (g) { var v = _ensure(g); repairPosts(g); return v; };
+      VAC.__fix2Wrapped = true;
+    }
+
+    if (window.PL && PL.canManage && !PL.__fix2Wrapped) {
+      var _can = PL.canManage;
+      PL.canManage = function (g, x) {
+        if (!x || x.rel !== 'down') return false;
+        var info = window.RELMAP && RELMAP.playerInfo ? RELMAP.playerInfo(g) : null;
+        if (info && !info.hasManage) return false;
+        return _can(g, x);
+      };
+      PL.__fix2Wrapped = true;
+    }
+
+    /* 手机返回手势：基底已有完整返回系统（navGuard+doBack：弹窗/关系页/
+       二级页/组织子页/流程确认/主页留守，history 深度计数+suppressPop）。
+       FIX2 不再叠加 popstate 守卫（双守卫会干扰深度计数、误弹根页 toast），
+       只补一处：底栏等 href="#" 锚点不得产生 hash 历史条目，否则返回手势
+       先退 hash、popstate 误判为根页返回。捕获阶段阻止默认跳转，
+       各按钮自身 onclick 业务逻辑不受影响。 */
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href="#"]') : null;
+      if (a) e.preventDefault();
+    }, true);
+
+    /* 自检 35-38：三档级别 / 任免机关层级 / 虚构域名 / 同级与科员门控 */
+    if (REG.selfcheck && !REG.__fix2SelfWrapped) {
+      var _self = REG.selfcheck;
+      REG.selfcheck = function (g) {
+        var items = _self(g);
+        function cloneAt(prov, city, county, full) {
+          var c;
+          if (full) {
+            c = JSON.parse(JSON.stringify(g, function (k, v) {
+              return /^__/.test(k) ? undefined : v;
+            }));
+          } else {
+            c = { seed: g.seed, year: g.year, month: g.month, day: g.day,
+              player: JSON.parse(JSON.stringify(g.player || {})), regOverrides: {} };
+          }
+          c.player.position = c.player.position || {};
+          c.player.position.province = prov; c.player.position.city = city;
+          c.player.position.county = county;
+          c.player.level = 0; c.player.position.title = '科员';
+          c.regOverrides = {}; delete c.__regCache; delete c.__roster;
+          var codes = DIVADAPT.posCodes(c.player.position);
+          c.player.position.provinceCode = codes.provinceCode;
+          c.player.position.cityCode = codes.cityCode;
+          c.player.position.countyCode = codes.countyCode;
+          return c;
+        }
+        /* 35 三档 + 全档位抽样 */
+        var e35 = [], note35 = [];
+        try {
+          var cases = [
+            ['北京市朝阳区', '北京市', '北京市', '朝阳区', 'district', 6, 5],
+            ['长春市朝阳区(副省级市辖区)', '吉林省', '长春市', '朝阳区', 'district', 5, 4],
+            ['石家庄市长安区(普通地级市辖区)', '河北省', '石家庄市', '长安区', 'district', 4, 3],
+            ['深圳市南山区', '广东省', '深圳市', '南山区', 'district', 5, 4],
+            ['深圳市(副省级市)', '广东省', '深圳市', '南山区', 'city', 7, 6],
+            ['长春市(副省级市)', '吉林省', '长春市', '朝阳区', 'city', 7, 6],
+            ['石家庄市(地级市)', '河北省', '石家庄市', '长安区', 'city', 6, 5],
+            ['海西蒙古族藏族自治州', '青海省', '海西蒙古族藏族自治州', '德令哈市', 'city', 6, 5],
+            ['德令哈市(县级市)', '青海省', '海西蒙古族藏族自治州', '德令哈市', 'district', 4, 3],
+            ['济源市(省直管)', '河南省', '济源市', '济源市', 'district', 4, 3],
+            ['石河子市(兵团师市)', '新疆维吾尔自治区', '石河子市', '石河子市', 'district', 6, 5]
+          ];
+          cases.forEach(function (cs) {
+            var c = cloneAt(cs[1], cs[2], cs[3]);
+            var t = REG.team(c, cs[4], cs[1], cs[2], cs[3]);
+            var sec = t.byKey.sec, head = t.byKey.govHead, dep = t.byKey.depSec, exec = t.byKey.exec;
+            if (!sec || sec.levelNum !== cs[5]) e35.push(cs[0] + ' 书记应' + LVN[cs[5]] + '实际' + (sec && sec.level));
+            if (!head || head.levelNum !== cs[5]) e35.push(cs[0] + ' 政府正职应' + LVN[cs[5]] + '实际' + (head && head.level));
+            if (cs[5] >= 5 && sec && /高配/.test(sec.level || '')) e35.push(cs[0] + ' 书记误标高配：' + sec.level);
+            if (!dep || dep.levelNum !== cs[6]) e35.push(cs[0] + ' 副书记应' + LVN[cs[6]] + '实际' + (dep && dep.level));
+            if (!exec || exec.levelNum !== cs[6]) e35.push(cs[0] + ' 常务副职应' + LVN[cs[6]] + '实际' + (exec && exec.level));
+            var deptHead = null;
+            (t.cols || []).forEach(function (col) { (col.depts || []).forEach(function (d) {
+              if (!deptHead && d.head && /^dept:/.test(String(d.head.postKey || ''))) deptHead = d.head;
+            }); });
+            if (deptHead && deptHead.levelNum !== cs[5] - 2)
+              e35.push(cs[0] + ' 部门正职应' + LVN[cs[5] - 2] + '实际' + deptHead.level);
+            note35.push(cs[0] + ' 正职' + (sec && sec.level) + '/副职' + (dep && dep.level) +
+              '/部门正职' + (deptHead ? deptHead.level : '无样本'));
+          });
+          /* 旧档残留级别注入：北京朝阳书记副厅(高配)/副书记正处 必须被归一 */
+          var stale = cloneAt('北京市', '北京市', '朝阳区');
+          stale.regOverrides = { 'district|北京市|北京市|朝阳区|sec': { level: '副厅级（高配）', levelNum: 5, lv: 5 },
+            'district|北京市|北京市|朝阳区|depSec': { level: '正处级', levelNum: 4, lv: 4 } };
+          var st = REG.team(stale, 'district', '北京市', '北京市', '朝阳区');
+          if (st.byKey.sec.levelNum !== 6 || /高配/.test(st.byKey.sec.level))
+            e35.push('旧档残留未归一：北京朝阳书记=' + st.byKey.sec.level);
+          if (st.byKey.depSec.levelNum !== 5)
+            e35.push('旧档残留未归一：北京朝阳副书记=' + st.byKey.depSec.level);
+          note35.push('旧档残留注入归一 ' + st.byKey.sec.level + '/' + st.byKey.depSec.level);
+        } catch (err) { e35.push('自检35异常：' + err.message); }
+        items.push({ id: 35, name: '区划干部级别三档与全档位（北京朝阳正厅/副厅·长春朝阳副厅/正处(长春为副省级市)·石家庄长安正处/副处(普通地级市辖区)·深圳南山副厅/正处·' +
+          '副省级市/地级市/自治州/县级市/省直管/兵团师市抽样·部门正职=基准-2·旧档残留级别归一·同名朝阳区消歧）〔' +
+          note35.join('；') + '〕', pass: !e35.length, errors: e35.slice(0, 12) });
+        /* 36 任免机关 own-level + 主持称谓 + 持续月数 */
+        var e36 = [], note36 = '';
+        try {
+          var vy = (g.year || 2024), vm = (g.month || 1);
+          var past = (vy * 12 + vm) - 14;
+          var post = { postId: 'fix2probe', scope: 'district', area: '德令哈市',
+            path: '青海省|海西蒙古族藏族自治州|德令哈市', key: 'cdiSec', kind: 'seat',
+            org: '德令哈市纪委监委', title: '市委常委、市纪委书记', levelNum: 3, level: '副处级',
+            status: '空缺但有人主持工作', stage: '组织考察',
+            vacDate: Math.floor((past - 1) / 12) + '年' + ((past - 1) % 12 + 1) + '月1日',
+            vacReason: '原任职人调离', hostName: '王艳旭',
+            hostTitle: '州纪委副书记、州监委副主任', quota: 1, duty: '主持纪委监委工作' };
+          var html = VACPOST.cardHtml(g, post);
+          if (post.organ !== '市委（市委组织部办理）') e36.push('德令哈纪委任免机关应市委实际' + post.organ);
+          if (post.hostTitle !== '市纪委副书记、市监委副主任') e36.push('主持称谓未对齐：' + post.hostTitle);
+          if (html.indexOf('空缺已持续') < 0 || html.indexOf('14 个月') < 0) e36.push('空缺卡缺持续月数14');
+          if (html.indexOf('超过 12 个月') < 0) e36.push('空缺卡缺>12个月长期空缺提示');
+          if (html.indexOf('州委') >= 0) e36.push('空缺卡仍含州委（州/市混用）');
+          var audit = VACPOST.auditOrgans(g, true);
+          var after = VACPOST.auditOrgans(g, false);
+          if (after.mismatch) e36.push('任免机关全量扫描仍不匹配' + after.mismatch);
+          note36 = '德令哈样本 任免机关=' + post.organ + ' 主持=' + post.hostTitle + post.hostName +
+            ' 持续14个月>12提示；岗位表' + audit.total + '个修复后不匹配' + after.mismatch;
+        } catch (err) { e36.push('自检36异常：' + err.message); }
+        items.push({ id: 36, name: '空缺任免机关机构层级（市/州/盟/地区/县/区/旗/省全映射·主持称谓同层对齐·' +
+          '空缺已持续N个月·>6/>12长期空缺分级提示与补位程序状态联动）〔' + note36 + '〕',
+          pass: !e36.length, errors: e36.slice(0, 12) });
+        /* 37 虚构域名 + 英文名全中文 */
+        var e37 = [], note37 = '';
+        try {
+          var bad = 'gov' + '.cn';
+          var src = Array.prototype.map.call(document.scripts, function (s) { return s.textContent || ''; }).join('\n');
+          if (src.indexOf(bad) >= 0) e37.push('脚本源码仍含真实政府域名');
+          if (src.indexOf('The ' + 'People') >= 0) e37.push('脚本源码仍含中英混排英文站名模板');
+          ['province', 'city', 'district'].forEach(function (sc) {
+            var d = window.GW ? GW.data(g, sc) : null;
+            if (!d) { e37.push(sc + ' 政府网站数据未生成'); return; }
+            if (String(d.urlHost).indexOf('www.shitu-sim.cn/gov/') !== 0)
+              e37.push(sc + ' 地址栏非虚构域名：' + d.urlHost);
+            if (/[A-Za-z]/.test(String(d.en || ''))) e37.push(sc + ' 站名副行仍含英文：' + d.en);
+          });
+          var dd = window.GW ? GW.data(g, 'district') : null;
+          note37 = '区县档地址 https://' + (dd && dd.urlHost) + '/ 副行「' + (dd && dd.en) + '」';
+        } catch (err) { e37.push('自检37异常：' + err.message); }
+        items.push({ id: 37, name: '政府网站虚构域名与全中文站名（www.shitu-sim.cn/gov/区划code链·真实政府域名源码扫描0·' +
+          '英文副行改中文面包屑+合并标签·仿真实训标注地址栏同行）〔' + note37 + '〕',
+          pass: !e37.length, errors: e37.slice(0, 12) });
+        /* 38 同级同单位 + 科员门控 */
+        var e38 = [], note38 = '';
+        try {
+          var c = cloneAt(g.player.position.province, g.player.position.city, g.player.position.county, true);
+          c.player.position.org = g.player.position.org || '公安局';
+          c.player.position.sec = g.player.position.sec || '办公室';
+          c.player.position.title = '科员'; c.player.level = 0;
+          var info = RELMAP.playerInfo(c);
+          if (info.hasManage) e38.push('科员 hasManage 误判为有管理权限');
+          var roster = PL.roster(c);
+          var peers = roster.list.filter(function (x) { return x.rel === 'peer'; });
+          var downs = roster.list.filter(function (x) { return x.rel === 'down'; });
+          if (downs.length) e38.push('科员仍有下属' + downs.length + '人：' + downs.map(function (x) { return x.name; }).join(','));
+          peers.forEach(function (x) {
+            var sameUnit = (x.secName === info.sec) ||
+              String(x.dept || '').indexOf(info.sec) >= 0 || /同科室/.test(x.note || '');
+            if (!sameUnit) e38.push('同级跨单位：' + x.name + ' ' + (x.org || x.dept) + ' note=' + x.note);
+            if ((x.levelNum || 0) !== 0) e38.push('科员同级层级不一致：' + x.name + ' ' + x.level);
+          });
+          if (window.PL && PL.canManage(c, { rel: 'down', lv: 0 })) e38.push('科员 PL.canManage 仍放行用人操作');
+          var deputy = cloneAt(g.player.position.province, g.player.position.city, g.player.position.county, true);
+          deputy.player.position.org = c.player.position.org; deputy.player.position.sec = c.player.position.sec;
+          deputy.player.position.title = '办公室副主任'; deputy.player.level = 1;
+          if (RELMAP.playerInfo(deputy).hasManage) e38.push('科室副职(副主任)误判干部管理权限');
+          note38 = '科员样本 上级' + roster.list.filter(function (x) { return x.rel === 'up'; }).length +
+            ' 同级' + peers.length + '（' + peers.slice(0, 3).map(function (x) {
+              return x.name + '/' + (x.secName || x.dept) + '/' + x.level; }).join('、') +
+            '）下属' + downs.length + ' hasManage=false canManage=false；科室副主任 hasManage=false';
+        } catch (err) { e38.push('自检38异常：' + err.message); }
+        items.push({ id: 38, name: '关系同级与用人门控（科员同级=同科室同层级·跨单位不进同级·科员/科室副职无下属·' +
+          '提拔平调免职按钮按岗位职权门控关系页人物卡组织页一致）〔' + note38 + '〕',
+          pass: !e38.length, errors: e38.slice(0, 12) });
+        return items;
+      };
+      REG.__fix2SelfWrapped = true;
+    }
+    return true;
+  };
+})();
+
 </script>
 <script>/* 真实机构与职务表 —— 全局挂到 window.__ORG */
 (function () {
@@ -12096,7 +12527,8 @@ window.__EXAM = FAVOR.QUESTIONS;
     const p = g.player || {}, pos = p.position || {};
     const title = String(pos.title || p.title || '');
     const lvNum = REG.playerLevelNum(p.level || 0);
-    const L = scope === 'province' ? 8 : scope === 'city' ? 6 : 4;
+    const L = window.__fix2 ? __fix2.cadreL(scope, pos.province, pos.city, pos.county)
+      : scope === 'province' ? 8 : scope === 'city' ? 6 : 4;
     const inArea = scope === 'province' ? pos.province === area
       : scope === 'city' ? pos.city === area : pos.county === area;
     if (!inArea) return null;
@@ -12345,7 +12777,7 @@ window.__EXAM = FAVOR.QUESTIONS;
           deptTitle: n + deptHeadSuffix(n, scope) });
       }
     }
-    const lvNum = scope === 'province' ? 6 : scope === 'city' ? 4 : 2;
+    const lvNum = Math.max(0, (window.__fix2 ? __fix2.cadreL(scope, (g.player.position || {}).province, (g.player.position || {}).city, (g.player.position || {}).county) : scope === 'province' ? 8 : scope === 'city' ? 6 : 4) - 2);
     const def = ['dept:' + n, '', n + deptHeadSuffix(n, scope), lvNum,
       '主持' + n + '全面工作', A.short + n, ['公共管理','法律','经济学','工程技术','中文']];
     const person = makePerson(g, scope, path, area, def, new Set());
@@ -12362,8 +12794,9 @@ window.__EXAM = FAVOR.QUESTIONS;
     return person;
   };
   REG.sectionHead = function (g, scope, area, path, deptName, secName) {
-    const lvNum = scope === 'province' ? 4 : scope === 'city' ? 2 : 1;
-    const level = scope === 'district' ? '正股级' : REG.levelName(lvNum);
+    const _baseL = window.__fix2 ? __fix2.cadreL(scope, (g.player.position || {}).province, (g.player.position || {}).city, (g.player.position || {}).county) : scope === 'province' ? 8 : scope === 'city' ? 6 : 4;
+    const lvNum = Math.max(1, scope === 'district' ? _baseL - 3 : _baseL - 4);
+    const level = scope === 'district' && _baseL <= 4 ? '正股级' : REG.levelName(lvNum);
     const def = ['sec:' + deptName + ':' + secName, '', sectionHeadTitle(secName, scope), lvNum,
       '主持' + secName + '全面工作', areaInfo(scope, area).short + deptName + secName,
       ['公共管理','法律','中文','经济学']];
@@ -13905,7 +14338,7 @@ window.__EXAM = FAVOR.QUESTIONS;
                : scope === 'city' ? (city || prov || county || '本市')
                : (county || city || prov || '本区');
 
-    const key = 'gw6|' + (g.seed || 0) + '|' + area + '|' + scope + '|' + (g.year||2024) + '-' + (g.month||1) + '-' + (g.day||1) + '|' + (pos.title || '') + '|' + lv;
+    const key = 'gw7fix2|' + (g.seed || 0) + '|' + area + '|' + scope + '|' + (g.year||2024) + '-' + (g.month||1) + '-' + (g.day||1) + '|' + (pos.title || '') + '|' + lv;
     g.__gwCache = g.__gwCache || {};
     if (g.__gwCache[key]) { g.__gw = g.__gwCache[key]; return g.__gw; }
 
@@ -13920,16 +14353,13 @@ window.__EXAM = FAVOR.QUESTIONS;
       ? (/自治区$/.test(area) ? '人民政府网' : /市$/.test(area) ? '人民政府网' : '人民政府网')
       : scope === 'city' ? '人民政府网' : '人民政府网';
     const title = area + suf;
-    /* 英文名 */
-    const enSuffix = scope === 'province'
-      ? (/自治区$/.test(area) ? ' Autonomous Region' : ' Province')
-      : scope === 'city' ? (/自治州$/.test(area) ? ' Autonomous Prefecture' : /盟$/.test(area) ? ' League' : /地区$/.test(area) ? ' Prefecture' : ' Municipality') : (/县$/.test(area) ? ' County' : ' District');
-    const en = "The People's Government of " + (area.replace(/(特别行政区|自治区|自治州|自治县|自治旗|省|市|区|县|旗|州|盟|地区)$/, '').replace(/(蒙古族|回族|维吾尔|壮族|藏族|朝鲜族|土家族|苗族|彝族|哈尼族|傣族|黎族|傈僳族|佤族|畲族|高山族|拉祜族|水族|东乡族|纳西族|景颇族|柯尔克孜|土族|达斡尔族|仫佬族|羌族|布朗族|撒拉族|毛南族|仡佬族|锡伯族|阿昌族|普米族|塔吉克|怒族|乌孜别克|俄罗斯|鄂温克|德昂|保安|裕固|京|塔塔尔|独龙|鄂伦春|赫哲|门巴|珞巴|基诺)/g, '') || 'Local') + enSuffix;
+    /* 站名副行全中文：面包屑 + admin/cadre 合并标签（不做中英混排） */
+    const _enTerm = window.DIVADAPT ? DIVADAPT.derive(area, scope, DIVADAPT.scopeCode(scope, pos)) : null;
+    const en = _enTerm ? (_enTerm.breadcrumb + ' · ' + _enTerm.combinedLabel) : area;
     /* 徽标 */
     const badge = window.ADM ? window.ADM.badge(area) : DIVL.county + '政府';
-    /* 域名：guangdong.gov.cn / guangzhou.gov.cn / yuexiu.gov.cn */
-    /* 域名：统一走 ADM.urlName（全国 3351 个行政区通用） */
-    const urlHost = (window.ADM ? window.ADM.urlName(area) : 'gov') + '.gov.cn';
+    /* 地址栏虚构域名：www.shitu-sim.cn/gov/<区划code链>/，由 DIVISION.urlPath(code) 生成；禁用任何真实政府门户域名 */
+    const urlHost = 'www.shitu-sim.cn/gov/' + (window.DIVADAPT ? DIVADAPT.scopeCode(scope, pos) : 'area');
 
     /* 统一游戏时钟：所有新闻/留言日期不晚于当前游戏日期 */
     const todayMs = Date.UTC(g.year || 2024, (g.month || 1) - 1, g.day || 1);
@@ -14079,12 +14509,12 @@ window.__EXAM = FAVOR.QUESTIONS;
     const head = switcher +
       '<div style="border-radius:12px;overflow:hidden;border:1px solid #d9ccb0;background:#fffdf8">' +
         /* 浏览器条 */
-        '<div style="display:flex;align-items:center;gap:8px;padding:7px 12px;background:#f2ede1;border-bottom:1px solid #e0d6c2">' +
+        '<div style="display:flex;align-items:center;gap:6px;padding:7px 8px;background:#f2ede1;border-bottom:1px solid #e0d6c2">' +
           '<span style="font-size:11px;color:#8a7a5c">‹</span>' +
           '<span style="font-size:11px;color:#8a7a5c">⟳</span>' +
-          '<span style="flex:1;font-size:11px;color:#6b5f4a;background:#fffdf8;border:1px solid #e0d6c2;' +
-            'border-radius:5px;padding:2px 9px">https://' + d.urlHost + '/</span>' +
-          '<span style="font-size:10px;color:#a89878">🔒 仿真实训 · 非真实政府网站</span>' +
+          '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9.5px;letter-spacing:-.2px;color:#6b5f4a;background:#fffdf8;border:1px solid #e0d6c2;' +
+            'border-radius:5px;padding:2px 9px">' + d.urlHost + '/</span>' +
+          '<span style="font-size:9.5px;color:#8a6a33;font-weight:700;white-space:nowrap;flex:none">仿真实训 · 非真实政府网站</span>' +
         '</div>' +
         /* 站头 */
         '<div class="gwHead" style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:linear-gradient(180deg,#fffdf8,#fbf7ee)">' +
@@ -15641,7 +16071,8 @@ function seededRand(str) {
 
   const save = function (silent) {
     try {
-      const json = JSON.stringify(G);
+      const json = JSON.stringify(G, function (k, v) {
+        return (k === '__regCache' || k === '__gwCache' || k === '__gw' || k === '__roster' || k === '__orgX2' || k === '__rankV') ? undefined : v; });
       localStorage.setItem(SAVE, json);
       /* 记录元信息：时间、大小、版本 */
       try {
@@ -20146,6 +20577,7 @@ function seededRand(str) {
   }
   window.__bootFail = bootFail;
   function boot() {
+    if (window.__bootStarted) return; window.__bootStarted = true;
     var B = window.__boot;
     /* 分步异步：每步先报真实进度再执行，进度条能动；任一步报错都给出重试，不卡死 */
     var step = function (p, text, fn) {
@@ -20756,7 +21188,7 @@ document.addEventListener('click', function (e) {
               e10.push(scope + ' 唯一岗位 ' + s.postKey + ' 两名不同的人');
             seen[s.postKey] = s.personId;
             (s.concurrentPosts || []).forEach(c => {
-              if (c.area && s.area && c.area !== s.area && !/市人大/.test(c.title))
+              if (c.area && s.area && c.area !== s.area && !/(市|州|盟)人大/.test(c.title))
                 e10.push(scope + ' ' + s.name + ' 兼任跨地区不兼容：' + c.title + '（' + c.area + '）');
               if (/法院|检察院/.test(s.title) && /局长|厅长/.test(c.title) && /财政|发改|住建|自然资源/.test(c.org || ''))
                 e10.push(scope + ' 法检人员兼任政府经济部门：' + s.name + ' 兼' + c.title);
@@ -23360,7 +23792,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
             if (!d.head || d.head.vacant) return;
             var postId = scope + '|' + path + '|dept:' + d.name;
             if (V.posts[postId]) return;
-            var lvNum = scope === 'province' ? 6 : scope === 'city' ? 4 : 2;
+            var lvNum = Math.max(0, (window.__fix2 ? __fix2.cadreL(scope, pos.province, pos.city, pos.county) : scope === 'province' ? 8 : scope === 'city' ? 6 : 4) - 2);
             var post = V.posts[postId] = {
               postId: postId, scope: scope, area: area, path: path, key: 'dept:' + d.name, kind: 'dept',
               org: d.head.org || d.name, title: d.head.deptTitle || (d.name + '负责人'),
@@ -25786,8 +26218,20 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
        玩家手动折叠/展开后以存档偏好为准 */
     var mineCol = null;
     x.cols.forEach(function (c) { if (c.depts.some(function (d) { return d.mine; })) mineCol = c.key; });
+    var _fullName = x.scope === 'province' ? (pos.province || x.area)
+      : x.scope === 'city' ? (pos.city === pos.province ? pos.city : (pos.province || '') + (pos.city || x.area))
+      : (pos.city === pos.province ? (pos.province || '') + (pos.county || x.area)
+        : pos.county === pos.city ? (pos.province || '') + (pos.city || x.area)
+        : (pos.province || '') + (pos.city || '') + (pos.county || x.area));
+    var _term2 = DIVADAPT.derive(x.area, x.scope, DIVADAPT.scopeCode(x.scope, pos));
     var head =
-      '<div class="orgFilter" id="orgFilter">' +
+      '<div class="orgAreaFull" style="padding:10px 12px;margin-bottom:8px;border:1px solid #E7E0D4;'
+      + 'border-radius:12px;background:#FBF7EE">'
+      + '<div style="font-size:17px;font-weight:850;color:#2F2A33">' + esc(_fullName) + '</div>'
+      + '<div style="font-size:12px;color:#8A827B;margin-top:2px">行政层级 ' + esc(_term2.adminLevel || _term2.levelLabel)
+      + ' · 干部级别基准 ' + esc(_term2.cadreLevel || '—')
+      + ' · ' + esc(_term2.combinedLabel || '') + ' · 区划代码 ' + esc(_term2.code || '—') + '</div></div>'
+      + '<div class="orgFilter" id="orgFilter">' +
       '<div class="orgPath" title="' + esc('组织架构 / ' + areaPath + ' / ' + scopeName) + '"><b>组织架构</b> / ' +
       esc(areaPath) + ' / ' + scopeName + (window.__orgViewScope ? '' : '（跟随职级定位）') + '（党委系统 · 行政系统 · 人大 · 政协 · 纪委监委 · 两院 · 群团）</div>' +
       '<div class="orgFilterRow">' +
@@ -26600,8 +27044,8 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       area: area, path: path, org: String(pos.org || ''), dept: cleanDeptName(pos.org),
       sec: String(pos.sec || ''), title: title, lv: lv,
       isSecHead: isSecHead, isDeptHead: isDeptHead,
-      hasManage: lv >= 1 && (isSecHead || isDeptHead || lv >= 3 ||
-        /副科长|副股长|副处长|副局长|副厅长|副部长|副主任|副县长|副市长|副省长|常委|书记|县长|市长|省长/.test(title)) };
+      hasManage: isSecHead || isDeptHead ||
+        (lv >= 3 && /副局长|副厅长|副部长|副县长|副市长|副区长|副省长|常委|书记|县长|市长|区长|省长/.test(title)) };
   };
   RELMAP.playerPerson = function (g) {
     var info = RELMAP.playerInfo(g), p = info.p;
@@ -26813,7 +27257,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
 
   /* ---------- roster 重建（覆盖 PL.roster） ---------- */
   function rosterKey(g, info) {
-    return 'r6|' + (g.seed || 0) + '|' + info.path + '|' + info.org + '|' + info.sec + '|' +
+    return 'r7fix2|' + (g.seed || 0) + '|' + info.path + '|' + info.org + '|' + info.sec + '|' +
       info.title + '|' + info.lv;
   }
   function fullAreaDept(person, dept) {
@@ -30685,9 +31129,9 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     }
     var term = DIVTERM.derive(d.area, d.scope, DIVADAPT.scopeCode(d.scope, pos0));
     d.term = term;
-    if (term.urlPath) d.urlHost = 'www.gov.cn' + term.urlPath.replace(/\/$/, '');
+    if (term.urlPath) d.urlHost = 'www.shitu-sim.cn' + term.urlPath.replace(/\/$/, '');
     else if (/[^\x00-\x7f]/.test(String(d.urlHost || '')))
-      d.urlHost = 'www.gov.cn/area-' + hash(d.area).toString(36);
+      d.urlHost = 'www.shitu-sim.cn/gov/area-' + hash(d.area).toString(36);
     d.breadcrumb = term.breadcrumb; d.divCode = term.code;
     d.combinedLabel = term.combinedLabel; d.cadreLevel = term.cadreLevel;
     d.title = term.siteName;
@@ -30943,5 +31387,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
   }
 })();
 </script>
+<script>window.__fix2Install && __fix2Install();</script>
 </body>
 </html>
