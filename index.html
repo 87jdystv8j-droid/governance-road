@@ -16761,14 +16761,14 @@ function seededRand(str) {
   }
 
   /* ---------- 左栏：紧凑身份栏 + 动态三项（完整资料在人物卡/人生/政绩档案） ---------- */
-  function postMonths() {
-    const p = G.player;
-    const abs = G.year * 12 + G.month;
+  function postMonths(g) {
+    const p = (g || G).player;
+    const abs = (g || G).year * 12 + (g || G).month;
     if (p.postStartAbs == null) p.postStartAbs = abs - (p.tenureInLevel || 0); /* 老存档迁移 */
     return Math.max(0, abs - p.postStartAbs);
   }
-  function tenureText() {
-    const m = postMonths(), y = Math.floor(m / 12), r = m % 12;
+  function tenureText(g) {
+    const m = postMonths(g), y = Math.floor(m / 12), r = m % 12;
     return '任现职' + (y > 0 ? y + '年' + (r ? r + '个月' : '') : m + '个月');
   }
   window.__tenureText = tenureText; window.__postMonths = postMonths;
@@ -19498,7 +19498,7 @@ function seededRand(str) {
           ${row('姓名', (p.name || '—') + '（' + lvName + '）')}
           ${row('职务', p.title || (pos.title || '—'))}
           ${row('单位', where + ' · ' + orgTxt)}
-          ${row('任现职', (window.__tenureText ? __tenureText() : '任现职' + (p.tenureInLevel || 0) + '个月') + ' · 累计履职 ' + (save.monthsWorked != null ? save.monthsWorked : (p.tenure || 0)) + ' 个月')}
+          ${row('任现职', (window.__tenureText ? __tenureText(save) : '任现职' + (p.tenureInLevel || 0) + '个月') + ' · 累计履职 ' + (save.monthsWorked != null ? save.monthsWorked : (p.tenure || 0)) + ' 个月')}
           ${row('游戏日期', (save.year || 2024) + '年' + (save.month || 1) + '月' + (save.day || 1) + '日')}
           ${row('任务进度', taskDone + ' / ' + taskTotal + ' 项完成（' + taskPct + '%）')}
           ${projectCount ? row('招商投产', projectCount + ' 个项目') : ''}
