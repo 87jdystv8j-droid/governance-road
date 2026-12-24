@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>《仕途》官网 · 岗位生涯政务模拟策略游戏</title>
+<meta name="description" content="《仕途》是一款网页版岗位生涯政务模拟策略游戏：一张任免文件，一条从科员到正部级的路。真实全国区划、真实岗位权责、组织程序与考核，没有一键升官。浏览器打开即玩，无需下载客户端。">
+<meta property="og:title" content="《仕途》官网 · 岗位生涯政务模拟策略游戏">
+<meta property="og:description" content="一张任免文件，一条从科员到正部级的路。用有限的行动点办事、担责、接受考核，在组织程序里争取下一次任用。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/hero-bg.webp">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<!--
+  自动更新：易变内容（数据条计数、区划基准、资料片状态、更新日志、公告、玩家群号、
+  游戏入口、版本号）运行时读取同仓库根目录 ../version.json 渲染，游戏大更新只改那一处。
+  fetch 失败（本地 file 打开/离线）时用脚本内 DEFAULTS 兜底，与 version.json 当前值一致。
+  静态 HTML 内保留兜底文案，SEO 与无 JS 时可读。
+-->
+<style>
+:root{
+  --bg:#F4F1EC; --bg-elevated:#EFE9DF; --card:#FFFDF8; --border:#E7E0D4;
+  --text:#2F2A33; --muted:#8A827B; --primary:#6D5BD6; --primary-dark:#5747B8;
+  --primary-soft:#F0EDFF; --primary-border:#D8D0FF;
+  --radius:14px; --shadow-sm:0 1px 3px rgba(60,50,30,.07),0 4px 14px rgba(60,50,30,.05);
+  --shadow-md:0 6px 24px rgba(60,50,30,.14),0 2px 6px rgba(60,50,30,.08);
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --serif:"Songti SC","STSong","SimSun","Noto Serif SC",serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.7;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+section{scroll-margin-top:60px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+/* 导航 */
+header{position:sticky;top:0;z-index:50;height:60px;background:rgba(244,241,236,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.nav{max-width:1120px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:.14em}
+.brand img{width:34px;height:34px;border-radius:10px}
+.nav-links{display:flex;gap:26px;margin:0 auto;font-size:15px}
+.nav-links a{color:var(--text);opacity:.85;padding:6px 2px}
+.nav-links a:hover{color:var(--primary);opacity:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:transform .15s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-nav{padding:8px 20px;font-size:15px;margin-left:auto}
+.btn-lg{padding:14px 34px;font-size:17px}
+.btn-ghost{background:rgba(255,253,248,.85);border-color:var(--border);color:var(--text)}
+.btn-ghost:hover{border-color:var(--primary-border);color:var(--primary)}
+.burger{display:none;margin-left:auto;width:44px;height:44px;border:1px solid var(--border);border-radius:12px;background:var(--card);cursor:pointer;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.burger span{display:block;width:20px;height:2px;background:var(--text);border-radius:2px}
+.drawer{display:none;position:sticky;top:60px;z-index:49;background:rgba(255,253,248,.97);border-bottom:1px solid var(--border);padding:10px 20px 16px}
+.drawer.open{display:block}
+.drawer a{display:block;padding:12px 4px;font-size:16px;border-bottom:1px solid var(--border)}
+.drawer a:last-child{border-bottom:0}
+/* Hero */
+.hero{position:relative;overflow:hidden;background:var(--bg)}
+.hero::before{content:"";position:absolute;inset:0;background:url(assets/hero-bg.webp) right center/cover no-repeat;filter:blur(1.5px) saturate(.92)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(244,241,236,.985) 34%,rgba(244,241,236,.92) 58%,rgba(244,241,236,.55) 100%)}
+.hero-inner,.hero .databar{position:relative;z-index:1}
+.hero-inner{max-width:1120px;margin:0 auto;padding:110px 20px 96px}
+.hero-copy{max-width:640px}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);box-shadow:var(--shadow-sm)}
+.dot{width:8px;height:8px;border-radius:50%;background:#3FA46A;animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(63,164,106,.45)}50%{opacity:.65;box-shadow:0 0 0 6px rgba(63,164,106,0)}}
+.hero h1{font-family:var(--serif);font-size:62px;letter-spacing:.12em;line-height:1.15;margin:22px 0 10px;font-weight:700}
+.hero .subtitle{font-size:20px;font-weight:600;color:var(--primary)}
+.hero .tagline{font-family:var(--serif);font-size:22px;margin:16px 0 10px}
+.hero .lead{font-size:16px;color:#5A5348;max-width:560px}
+.hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin:30px 0 18px}
+.hero-tags{font-size:13px;color:var(--muted);letter-spacing:.04em}
+.databar{background:var(--card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.databar .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding-top:22px;padding-bottom:8px}
+.data-cell{text-align:center;padding:0 8px 14px}
+.data-cell+.data-cell{border-left:1px solid var(--border)}
+.data-num{font-size:26px;font-weight:800;color:var(--primary);line-height:1.25}
+.data-label{font-size:13px;color:var(--muted)}
+.data-note{text-align:center;font-size:12px;color:var(--muted);padding:0 20px 14px}
+/* 通用区块 */
+.section{padding:76px 0}
+.section.alt{background:var(--bg-elevated)}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.22em;color:var(--primary);margin-bottom:10px}
+.section h2{font-size:32px;line-height:1.3;margin-bottom:12px}
+.section .sub{color:#5A5348;font-size:16px;max-width:760px}
+figure.shot{margin:26px 0}
+figure.shot img{border-radius:var(--radius);box-shadow:var(--shadow-md);width:100%}
+figure.shot figcaption{font-size:13px;color:var(--muted);margin-top:10px;text-align:center}
+.intro-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+.intro-grid figure.shot{margin:0}
+.intro-grid figure.shot img{max-height:640px;object-fit:cover;object-position:top}
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px}
+.pillar{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:18px}
+.pillar b{display:block;font-size:16px;margin-bottom:6px}
+.pillar p{font-size:14px;color:#5A5348}
+/* 玩法卡 */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+.card{background:#fffdf8;border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-sm);padding:22px}
+.card .icon{width:42px;height:42px;border-radius:12px;background:var(--primary-soft);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.card .icon svg{width:22px;height:22px;stroke:var(--primary);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card h3{font-size:18px;margin-bottom:6px}
+.card p{font-size:14.5px;color:#5A5348}
+.shot-row{grid-column:1/-1}
+/* 教程 */
+.tut{display:grid;grid-template-columns:220px 1fr;gap:44px;margin-top:36px;align-items:start}
+.tut-nav{position:sticky;top:84px;display:flex;flex-direction:column;gap:2px}
+.tut-nav a{padding:9px 14px;border-radius:10px;font-size:14.5px;color:#5A5348;border-left:3px solid transparent}
+.tut-nav a:hover{background:var(--card)}
+.tut-nav a.active{background:var(--primary-soft);color:var(--primary);font-weight:700;border-left-color:var(--primary)}
+.tut article{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:30px 32px;margin-bottom:20px;scroll-margin-top:76px}
+.tut .num{font-family:var(--serif);font-size:40px;font-weight:700;color:var(--primary-border);line-height:1}
+.tut h3{font-size:22px;margin:8px 0 12px}
+.tut p,.tut li{font-size:15px;color:#453F38}
+.tut ul,.tut ol{padding-left:22px;margin:10px 0}
+.tut li{margin:5px 0}
+.tut figure.shot img{max-height:560px;object-fit:cover;object-position:top}
+.warnbox{background:#FBF3E4;border:1px solid #EBD9AE;border-left:5px solid #D9A441;border-radius:12px;padding:16px 18px;margin:16px 0}
+.warnbox b{color:#8A6420}
+code.btnname{background:var(--primary-soft);color:var(--primary-dark);border:1px solid var(--primary-border);border-radius:7px;padding:1px 8px;font-family:var(--font);font-size:13.5px;font-weight:600;white-space:nowrap}
+/* 资料片 */
+.dlc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+.dlc-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:26px;position:relative}
+.status{position:absolute;top:20px;right:20px;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 12px}
+.status.merge{background:#FBF3E4;color:#8A6420;border:1px solid #EBD9AE}
+.status.dev{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary-border)}
+.dlc-card h3{font-size:20px;margin-bottom:10px;padding-right:96px}
+.dlc-card p,.dlc-card li{font-size:14.5px;color:#5A5348}
+.dlc-card ul{padding-left:20px;margin-top:8px}
+.changelog{margin-top:26px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:24px 26px;scroll-margin-top:76px}
+.changelog h3{font-size:18px;margin-bottom:10px}
+.changelog li{font-size:14.5px;color:#5A5348;margin:6px 0 6px 20px}
+/* 开玩 */
+.play-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+.play-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:28px}
+.play-card h3{font-size:20px;margin-bottom:10px}
+.play-card p,.play-card li{font-size:14.5px;color:#5A5348}
+.play-card ul{padding-left:20px;margin:8px 0}
+.play-card .btn{margin-top:16px}
+.grayline{text-align:center;color:var(--muted);font-size:14px;margin-top:26px}
+.player-entry{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-size:14.5px;cursor:pointer;box-shadow:var(--shadow-sm)}
+.chip:hover{border-color:var(--primary-border);color:var(--primary)}
+/* 声明 */
+.disclaimer-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:28px 32px;margin-top:30px}
+.disclaimer-box li{font-size:15px;color:#453F38;margin:9px 0 9px 22px}
+.fixed-line{text-align:center;font-weight:700;margin-top:24px;font-size:15px}
+/* 页脚 */
+footer{background:#2F2A33;color:#D8D2C8;padding:56px 0 0}
+.foot-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:40px}
+footer h4{color:#fff;font-size:16px;margin-bottom:14px}
+footer p,footer a{font-size:14px;color:#B9B2A6}
+footer a{display:block;padding:4px 0;cursor:pointer}
+footer a:hover{color:#fff}
+.foot-brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:18px;letter-spacing:.14em;margin-bottom:12px}
+.foot-brand img{width:34px;height:34px;border-radius:10px}
+.foot-bottom{border-top:1px solid rgba(255,255,255,.14);margin-top:40px;padding:18px 20px;text-align:center;font-size:13px;color:#9A938A}
+.announce{display:none;background:var(--primary-soft);border-bottom:1px solid var(--primary-border);color:var(--primary-dark);font-size:14px;text-align:center;padding:9px 20px}
+.announce.show{display:block}
+.status.open{background:#E7F3EC;color:#2E7D4F;border:1px solid #BFE0CC}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);background:#2F2A33;color:#fff;padding:11px 22px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;box-shadow:var(--shadow-md)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:860px){
+  .nav-links{display:none}
+  .btn-nav{display:none}
+  .burger{display:flex}
+  .hero-inner{padding:64px 20px 56px}
+  .hero::after{background:linear-gradient(180deg,rgba(244,241,236,.97) 46%,rgba(244,241,236,.88) 100%)}
+  .hero h1{font-size:46px}
+  .hero .tagline{font-size:19px}
+  .databar .wrap{grid-template-columns:1fr 1fr;gap:6px 0}
+  .data-cell:nth-child(3){border-left:0}
+  .section{padding:52px 0}
+  .section h2{font-size:26px}
+  .intro-grid,.cards,.dlc-grid,.play-grid,.foot-grid{grid-template-columns:1fr}
+  .pillars{grid-template-columns:1fr}
+  .tut{grid-template-columns:1fr;gap:18px}
+  .tut-nav{position:sticky;top:60px;z-index:40;flex-direction:row;overflow-x:auto;background:rgba(244,241,236,.94);backdrop-filter:blur(10px);padding:10px 2px;scrollbar-width:none}
+  .tut-nav::-webkit-scrollbar{display:none}
+  .tut-nav a{white-space:nowrap;border-left:0;border:1px solid var(--border);background:var(--card)}
+  .tut-nav a.active{border-color:var(--primary-border)}
+  .tut article{padding:24px 20px;scroll-margin-top:128px}
+  .intro-grid figure.shot img{max-height:520px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <a class="brand" href="#top"><img src="assets/logo.webp" alt="仕途图标" width="34" height="34">仕途</a>
+    <nav class="nav-links">
+      <a href="#intro">游戏介绍</a>
+      <a href="#gameplay">核心玩法</a>
+      <a href="#tutorial">新手教程</a>
+      <a href="#dlc">资料片</a>
+      <a href="#play">网页版开玩</a>
+    </nav>
+    <a class="btn btn-primary btn-nav" data-game-link href="../">开始游戏</a>
+    <button class="burger" id="burger" aria-label="打开导航菜单" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</header>
+<div class="drawer" id="drawer">
+  <a href="#intro">游戏介绍</a>
+  <a href="#gameplay">核心玩法</a>
+  <a href="#tutorial">新手教程</a>
+  <a href="#dlc">资料片</a>
+  <a href="#play">网页版开玩</a>
+  <a data-game-link href="../">开始游戏</a>
+</div>
+
+<div class="announce" id="announce" role="status"></div>
+
+<section class="hero" id="top">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <span class="badge"><span class="dot"></span>网页版公测中</span>
+      <h1>《仕途》</h1>
+      <p class="subtitle">岗位生涯 · 政务模拟策略游戏</p>
+      <p class="tagline">一张任免文件，一条从科员到正部级的路。</p>
+      <p class="lead">用有限的行动点办事、担责、接受考核，在组织程序里争取下一次任用。真实全国区划，真实岗位权责，没有一键升官。</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" data-game-link href="../">立即开玩</a>
+        <a class="btn btn-ghost btn-lg" href="#tutorial">新手教程</a>
+      </div>
+      <p class="hero-tags">网页即开即玩 · 无需下载 · 存档在本地浏览器</p>
+    </div>
+  </div>
+  <div class="databar">
+    <div class="wrap">
+      <div class="data-cell"><div class="data-num" data-v="counts.province">34</div><div class="data-label">个省级区划</div></div>
+      <div class="data-cell"><div class="data-num" data-v="counts.county">2846</div><div class="data-label">个县级单位</div></div>
+      <div class="data-cell"><div class="data-num" data-v="counts.openingPosts">154</div><div class="data-label">个开局可选岗位（当前版本）</div></div>
+      <div class="data-cell"><div class="data-num" data-v="counts.ladderEnd">正部级</div><div class="data-label">为生涯终点</div></div>
+    </div>
+    <p class="data-note"><span data-v="dataBasis">区划数据基准：2024年12月</span>。当前版本 <span data-v="version">2026.12.24合并包</span>，岗位数量随版本更新，以游戏内当前版本为准。</p>
+  </div>
+</section>
+
+<section class="section" id="intro">
+  <div class="wrap">
+    <p class="kicker">游戏介绍</p>
+    <h2>你不是在点升级，你是在一个岗位上履职</h2>
+    <div class="intro-grid">
+      <div>
+        <p class="sub">《仕途》让你从一名新录用科员开始，在真实的全国行政区划里选一个具体岗位报到：公安局指挥中心的接处警调度民警、组织部的干部工作科员、财政局预算股的经办人……每个岗位有自己的办件、考核指标、专属风险和晋升去向。</p>
+        <p class="sub" style="margin-top:14px">每周6点行动点，办不完就是办不完。提拔要同时满足职数空缺、任职年限、考核结果和组织程序；岗位给你多大的权限，你就只能签多大的字。从科员一路走到正部级，靠的不是刷任务，而是把每一任都干到能通过考察。</p>
+        <div class="pillars">
+          <div class="pillar"><b>岗位决定玩法</b><p><span data-v="counts.openingPosts">154</span>个开局可选岗位（当前版本），按业务单元分办件池，公安的案子不会派给财政的人。</p></div>
+          <div class="pillar"><b>程序决定任用</b><p>空缺、推荐、考察、公示、任免文件，一步不少；没有空缺，政绩再好也只能等。</p></div>
+          <div class="pillar"><b>区划决定舞台</b><p><span data-v="counts.province">34</span>个省级区划、<span data-v="counts.county">2846</span>个县级单位，自治州是州、县级市是县级，标签由区划代码推导。</p></div>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="assets/shot-task-mobile.webp" alt="游戏任务页：顶部身份栏、本周必办与推进一周按钮" loading="lazy" width="780" height="1688">
+        <figcaption>手机端任务页实拍：身份栏写清你是谁、任现职多久；本周必办单独列出，处理完才能安心点「推进一周」。</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="gameplay">
+  <div class="wrap">
+    <p class="kicker">核心玩法</p>
+    <h2>八大系统，环环相扣</h2>
+    <p class="sub">岗位给你权限，权限给你选择，选择给你结果。</p>
+    <div class="cards">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>岗位与权责</h3>
+        <p>科员签不了局长的字。建设权限与岗位职责分离，越权操作会灰显并说明原因。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+        <h3>行动点办事</h3>
+        <p>每周6点行动点，办事、走访、协调、写材料都要花点，做不完就是做不完，推进一周后逾期后果照单结算。</p>
+      </div>
+      <figure class="shot shot-row">
+        <img src="assets/shot-gov-desk.webp" alt="政务办公页：本业务线专属办件列表" loading="lazy" width="1200" height="750">
+        <figcaption>政务办公实拍（桌面端）：当前岗位无建设权限就明说无建设权限；办件按业务线专属派发，每件花行动点、看材料、选办理方式。</figcaption>
+      </figure>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg></div>
+        <h3>组织人事</h3>
+        <p>职数、任免程序、空缺岗位、干部级别四件事同时成立。提拔不靠刷任务，靠职数和程序。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div>
+        <h3>考核与考察</h3>
+        <p>材料质量、考察分、廉洁情况分别记分，年度考核决定你还能不能留在这个位置。</p>
+      </div>
+      <figure class="shot shot-row">
+        <img src="assets/shot-org-desk.webp" alt="组织架构页：整行领导卡显示级别、职务与分工" loading="lazy" width="1200" height="750">
+        <figcaption>组织架构实拍（桌面端）：班子成员整行成卡，级别、主职、兼任、分工一目了然；点任意一人打开人物卡。</figcaption>
+      </figure>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg></div>
+        <h3>全国区划</h3>
+        <p>省级到县级真实区划，界面层级标签由区划代码推导，自治州不再被当成市。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></div>
+        <h3>政府网站与公文</h3>
+        <p>政务公开、红头文件、公示公告，文号、发文机关、发布日期必须自洽。</p>
+      </div>
+      <figure class="shot shot-row">
+        <img src="assets/shot-govweb-desk.webp" alt="游戏内政府网站：门户首页、通知公告与领导之窗" loading="lazy" width="1200" height="750">
+        <figcaption>政府网站实拍（桌面端）：省、市、区县三级门户可切换，通知公告、任前公示、领导之窗与组织架构同一批人。</figcaption>
+      </figure>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.6.2 4.6 1.7 5.3 4.8"/></svg></div>
+        <h3>人物关系</h3>
+        <p>上级、班子、下属、亲属各是一条线。每个人都能点开人物卡，直接领导写清楚是谁。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M3 12h3M18 12h3M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/><circle cx="12" cy="12" r="3.2"/></svg></div>
+        <h3>廉洁与追责</h3>
+        <p>送礼请托有违纪风险，越界决策进责任档案，多年后仍可能被倒查。</p>
+      </div>
+      <figure class="shot shot-row">
+        <img src="assets/shot-vacancy.webp" alt="组织架构中的空缺岗位卡与主持工作说明" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+        <figcaption>空缺岗位实拍（手机端）：空缺是岗位状态不是人物——写清空缺时间、原因和由谁主持工作，补位走程序，不是谁先点谁先得。</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="tutorial">
+  <div class="wrap">
+    <p class="kicker">新手教程</p>
+    <h2>从报到那天起，九件事先弄清</h2>
+    <p class="sub">下面出现的按钮名与游戏内文案完全一致，照着点不会迷路。</p>
+    <div class="tut">
+      <nav class="tut-nav" id="tutNav">
+        <a href="#tut-1">01 入职与选岗</a>
+        <a href="#tut-2">02 主界面一览</a>
+        <a href="#tut-3">03 行动点与办事</a>
+        <a href="#tut-4">04 岗位权责边界</a>
+        <a href="#tut-5">05 组织人事与职数</a>
+        <a href="#tut-6">06 考核与考察</a>
+        <a href="#tut-7">07 人物关系与家庭</a>
+        <a href="#tut-8">08 廉洁与追责</a>
+        <a href="#tut-9">09 开局建议</a>
+      </nav>
+      <div>
+        <article id="tut-1">
+          <div class="num">01</div>
+          <h3>入职与选岗</h3>
+          <p>第一次进入先输入卡密点<code class="btnname">激活并开始</code>；用过本机记住的卡密时，可点<code class="btnname">恢复上次卡密</code>自动填回，再手动确认激活。随后进入「入仕登记」，五步依次是：基础信息、个人形象、语言经历、背景能力、确认入仕。年龄与学历联动，民族身份不加考察分，语言经历要如实确认——普通话需勾选确认才能进入下一步。</p>
+          <p>点<code class="btnname">确认入仕 · 去选岗位</code>后进入选岗页：先选省份、地市、区县，再在<span data-v="counts.openingPosts">154</span>个开局可选岗位（当前版本）里挑。每个岗位卡写清业务线、权限、职责、考核指标、专属风险与晋升去向；法检审判、检察业务岗需法学背景，不符合的会标「不可报（资格不符）」。选中后点底部<code class="btnname">就任「……」</code>，在确认弹窗核对业务线与权限，再点<code class="btnname">确认就任</code>报到，任免文件随即送达。</p>
+          <figure class="shot">
+            <img src="assets/shot-jobs-desk.webp" alt="选择开局岗位页：省份地市区县与岗位卡" loading="lazy" width="1200" height="750">
+            <figcaption>选岗页实拍（桌面端）：省—市—区县三级选定后，岗位按机构与业务单元展开，权限与考核写在卡面上，选之前就知道要干什么。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-2">
+          <div class="num">02</div>
+          <h3>主界面一览</h3>
+          <p>进游戏后先认三处：</p>
+          <ul>
+            <li><b>顶部身份栏</b>：头像、姓名、年龄、任现职月数、当前职务；下方一行是「行动点 6/6」和游戏日期。点身份栏打开自己的完整人物卡。</li>
+            <li><b>五项底栏</b>：任务、政务、组织架构、人生、更多。市场、排行、动态、政府网站、人物关系都在「更多」里。</li>
+            <li><b>底部数据条</b>：本人办件、任务进度、材料质量、考察记录、廉洁情况，只显示与你岗位权限相称的数据；科员看不到全市财政，财政岗才看财政数。</li>
+          </ul>
+          <figure class="shot">
+            <img src="assets/shot-identity.webp" alt="顶部身份栏特写：姓名年龄任现职月数职务与行动点" loading="lazy" width="780" height="278">
+            <figcaption>身份栏特写（手机端实拍裁切）：你是谁、多少岁、任现职几个月、职务是什么、还剩几点行动点，一眼看清。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-3">
+          <div class="num">03</div>
+          <h3>行动点与办事</h3>
+          <p>每周6点行动点，这是你一周全部的工作时间。任务页顶部是「本周必办」，每周1—2件岗位紧急事项，与普通任务分开；下面是本岗位的「岗位办件」，点<code class="btnname">查看办理</code>看事项、来文与材料，在2—3种办理方式里选一种，结果当场落数值：材料质量、考察记录、风险都会动。</p>
+          <p>必办没处理完就点<code class="btnname">推进一周</code>，游戏会先拦下你，逐件列出缺的是哪几件，你可以选择亲自办理、合法移交、请示延期、集体研究、按权限上报、加班处理，或明确决定承担后果——不会死档，但逾期后果立即结算并记入履职记录。无风险的常规事务可用<code class="btnname">批量处理常规事务</code>，重要办件必须单独处理，批量也可能被退回。</p>
+          <figure class="shot">
+            <img src="assets/shot-must.webp" alt="推进一周前的本周必办未处理拦截弹窗" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+            <figcaption>必办拦截实拍（手机端）：没处理完就推进，游戏逐件告诉你缺什么、逾期扣什么，不让你糊里糊涂过一周。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-4">
+          <div class="num">04</div>
+          <h3>岗位权责边界</h3>
+          <div class="warnbox">
+            <b>先记住这一条：权限跟着岗位走，不跟着职级走。</b>
+            <p style="margin-top:6px">地方主官能决策建设，发改岗位只能立项审批，自然资源、住建、财政只办各自环节；公安、组织、纪检等岗位没有建设权限，地图上不会出现建设按钮，发现问题只能移交线索、联合检查或提出意见。按钮灰显或不出现不是 bug，是你的岗位签不了这个字。</p>
+          </div>
+          <p>判断一个操作能不能做，看三处：政务页顶部写明的当前岗位与权限（如「无建设权限」）；岗位卡上的岗位类型与权限说明；组织架构里点开岗位看任职资格。越权硬办会进责任档案，事后倒查不看你当时多着急。</p>
+          <figure class="shot">
+            <img src="assets/shot-permission.webp" alt="选岗页权限说明：建设与采购权限按岗位不看职级" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+            <figcaption>权限说明实拍（手机端选岗页）：建设与采购权限按岗位不看职级，选岗时就写在明处；科员也有自己的权限边界，点不了的按钮会告诉你为什么。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-5">
+          <div class="num">05</div>
+          <h3>组织人事与职数</h3>
+          <p>提拔不是任务奖励。组织任用要同时成立四件事：有职数空缺、你符合资格（任职年限、岗位经历、专业背景、廉洁情况）、走完推荐考察公示程序、任免机关作出决定。没有空缺时，任务做得再满也只能积累履职记录，等下一次动议。</p>
+          <p>组织架构里的「空缺」卡是岗位状态：写清空缺起始、原因、由谁主持工作、任职资格与补位程序，它不是一个叫「空缺」的人。轮到组织提出安排时，通常只给1—3个符合资格的去向，有时只有一个组织安排；你能表达意愿、接受或放弃，不能像点菜一样自选岗位。破格提拔是稀有事件，必须有具体依据并走完程序，不越两级，也不能连续破格。</p>
+          <figure class="shot">
+            <img src="assets/shot-vacancy.webp" alt="空缺岗位卡：空缺时间原因与主持工作人" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+            <figcaption>空缺卡实拍（手机端）：县人大常委会副主任空缺、原任退休、由谁主持工作一目了然——先有空缺，才谈得上补位。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-6">
+          <div class="num">06</div>
+          <h3>考核与考察</h3>
+          <p>三本账分开记：<b>材料质量</b>看你办件的规范程度，退回补正、超期办案都会扣；<b>考察记录</b>看组织对你的综合评价，任务完成、指标达成、群众评价、廉洁情况共同决定；<b>廉洁情况</b>只看纪律边界，越界一次记一次，不会因为政绩好就自动洗掉。</p>
+          <p>年度考核分优秀、称职、基本称职、不称职。政绩差可能降职，一般可能平级交流；政绩好但与直接领导关系紧张，也可能被安排到实际职责减少的岗位——游戏会把级别、岗位性质、职责变化逐项解读给你看，不只甩一个结论。考核指标在政务页顶部按岗位写明权重，开局先看清自己这摊活到底考什么。</p>
+          <figure class="shot">
+            <img src="assets/shot-life-mobile.webp" alt="人生页个人档案：考察绩效廉洁三项数值" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+            <figcaption>个人档案实拍（手机端）：考察、绩效、廉洁三项分开记，履职纪事逐条留档，晋升考察时翻的就是这本账。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-7">
+          <div class="num">07</div>
+          <h3>人物关系与家庭</h3>
+          <p>关系分四条线：直接领导与分管领导、班子同事、下属（有管理职责后才有）、亲属。科员阶段没有下属，亲属永远不算你的下属，安排亲属是违纪路径不是玩法。沟通要选具体的人、谈具体的事，结果是拿到线索、补齐材料、部门会签或化解误会；同一对象反复沟通有冷却，工作好感不直接等于提拔。</p>
+          <p>婚恋在「人生」页的「感情与家庭」：可以与组织架构里的真实人物或相亲候选发展，同一人物全程同一档案。门槛写明在界面上：信任达到30解锁日常互动，感情达到40可尝试表白，恋爱满4周且感情70、信任50可求婚；登记结婚须双方达到法定年龄（男22岁、女20岁）。婚后自动做任职回避核查，直接上下级、敏感岗位同机关等情形会由组织调整分工或岗位。</p>
+          <figure class="shot">
+            <img src="assets/shot-person.webp" alt="人物卡：主职务兼任职务个人级别与关系感情" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+            <figcaption>人物卡实拍（手机端）：主职、兼任、个人级别、领导关系、婚姻状态同卡呈现，点谁看谁，不串人。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-8">
+          <div class="num">08</div>
+          <h3>廉洁与追责</h3>
+          <p>这一节只作警示，不构成攻略。游戏里的送礼请托、跑官要官、安排亲属、越权决策、公车私用、借企业车辆与豪车等路径，全部按违纪处理：没有正收益，只有线索留痕、廉洁扣分、约谈核查、处分与任用冻结，严重时导向失败结局。拒绝请托会记入廉洁记录，这是唯一「划算」的选择。</p>
+          <p>责任档案长期有效：任内越界签的字、批的项目，调离多年后仍可能被倒查。看到「决定 · 承担后果」这类按钮时先想清楚——它不是捷径，是把后果写进自己档案的签字。</p>
+          <figure class="shot">
+            <img src="assets/shot-comm.webp" alt="沟通与联系界面：选人选事与纪律边界说明" loading="lazy" width="780" height="1688" style="max-height:620px;object-fit:cover;object-position:top">
+            <figcaption>沟通界面实拍（手机端）：界面明说工作好感不直接等于提拔、送礼不是晋升通道——正常联系围绕具体工作，结果落到办件上。</figcaption>
+          </figure>
+        </article>
+
+        <article id="tut-9">
+          <div class="num">09</div>
+          <h3>开局建议</h3>
+          <ol>
+            <li>选岗先看权限与考核指标，再看含权量；无建设权限的岗位别惦记盖楼，把本业务线办件做扎实。</li>
+            <li>每周先处理「本周必办」，再排普通办件；行动点留1点给突发，不要周一就花光。</li>
+            <li>材料质量优先于速度：退回补正扣的分，比晚一周办完多得多。</li>
+            <li>沟通选具体的人、谈具体的事，优先补材料、要会签；无效社交不花行动点。</li>
+            <li>别越级汇报、别越权签字；拿不准的事项用「请示延期」或「按权限上报」，不要硬办。</li>
+            <li>盯住组织架构的「岗位动态」：空缺出现在哪里，你的资格还差什么，提前一年补经历。</li>
+            <li>廉洁账一笔都不要欠；请托当场拒绝，拒绝本身就是考察加分项。</li>
+            <li>存档与卡密绑定在本机浏览器，不要清理浏览器数据，不要在聊天软件内置浏览器里激活。</li>
+          </ol>
+          <figure class="shot">
+            <img src="assets/shot-entry-desk.webp" alt="入仕登记五步：基础信息填写页" loading="lazy" width="1200" height="750">
+            <figcaption>入仕登记实拍（桌面端）：五步填完直接入仕，不考试；学历、专业、语言经历会影响可选岗位与办件选项，开局认真填。</figcaption>
+          </figure>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="dlc">
+  <div class="wrap">
+    <p class="kicker">资料片 / 路线图</p>
+    <h2>正在做的，和已经能玩的，分开说</h2>
+    <p class="sub">官网不比游戏超前：没合并验收完的内容不写成能玩，开发中的不写体验入口。</p>
+    <div class="dlc-grid">
+      <div class="dlc-card">
+        <span class="status merge" data-v-status="division">合并验收中</span>
+        <h3>全国区划与岗位业务线</h3>
+        <p>权威区划表（<span data-v="counts.province">34</span>个省级、333个地级、<span data-v="counts.county">2846</span>个县级，<span data-v="dataBasis">区划数据基准：2024年12月</span>）与干部级别双字段已经建成，层级标签、政府网站站名、面包屑全部由区划代码推导；岗位业务线与人物关系、履历、空缺卡等修复正在同一合并包里验收。</p>
+        <ul>
+          <li>自治州、盟、地区独立走州级口径，领导称谓随建制变化</li>
+          <li>直辖市辖区、副省级市辖区、地级市辖区三档级别分开配置</li>
+          <li>本卡状态以右上角标签为准，随游戏版本同步更新</li>
+        </ul>
+      </div>
+      <div class="dlc-card">
+        <span class="status dev">开发中</span>
+        <h3>家庭与代际 · 地图辖区仪表盘</h3>
+        <ul>
+          <li>结婚系统<span data-v-status="marriage">已上线</span>：恋爱、求婚、登记、任职回避核查</li>
+          <li>生育与子女接续<span data-v-status="family">开发中</span>：子女成长与代际接续尚未开放</li>
+          <li>地图辖区仪表盘<span data-v-status="mapDashboard">开发中</span>：按岗位权限分图层看辖区，不越权操作</li>
+        </ul>
+        <p style="margin-top:10px">开发中内容以实际上线版本为准，进度在玩家群同步。</p>
+      </div>
+    </div>
+    <div class="changelog" id="changelog">
+      <h3>更新日志</h3>
+      <ul id="changelogList">
+        <li>当前线上版：首页精简与固定身份栏、组织架构整行领导卡与筛选、卡密本机记忆与恢复、婚恋人物身份一致性修复。</li>
+        <li>此前版本：154个开局可选岗位按业务单元扩充、岗位空缺与补位程序、每周必办、入仕登记五步、激活防烧卡（聊天软件内置浏览器提醒）。</li>
+        <li>合并验收中：全国区划双字段、人物关系独立页、履历倒推生成、空缺岗位卡、婚恋候选年龄分布、政府网站公文规则。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="play">
+  <div class="wrap">
+    <p class="kicker">网页版开玩</p>
+    <h2>网页即开即玩，无需下载</h2>
+    <p class="sub">目前仅提供网页版，浏览器打开即玩，无需下载客户端。</p>
+    <div class="play-grid">
+      <div class="play-card">
+        <h3>立即开玩</h3>
+        <p>支持 Chrome / Edge / Safari 最新版，建议竖屏手机或桌面浏览器。首次进入需输入卡密，购卡请进玩家群私聊群主。</p>
+        <ul>
+          <li>不要在 QQ / 微信内置浏览器里输入卡密，先复制链接到 Safari、夸克或系统浏览器打开</li>
+          <li>激活后勾选「记住卡密（本机）」，下次可用「恢复上次卡密」填回</li>
+          <li>不要清理浏览器数据，存档与卡密绑定都在本机</li>
+        </ul>
+        <a class="btn btn-primary btn-lg" data-game-link href="../">开始游戏</a>
+      </div>
+      <div class="play-card">
+        <h3>存档与卡密</h3>
+        <p>存档保存在本地浏览器，清理浏览器数据或更换设备会丢失；同一张卡密绑定首次激活的浏览器，换浏览器会显示已被使用。</p>
+        <ul>
+          <li>卡密为访问凭证，请自行保管，客服不代输、不回收转售</li>
+          <li>换手机或换浏览器前，先进玩家群联系群主处理</li>
+          <li>游戏更新后刷新页面即可，存档在本机不受影响</li>
+        </ul>
+        <a class="btn btn-ghost btn-lg" href="#tutorial">先看新手教程</a>
+      </div>
+    </div>
+    <p class="grayline">目前仅提供网页版，浏览器打开即玩，无需下载客户端。</p>
+    <div class="player-entry">
+      <button class="chip" data-copy-group type="button">玩家群 <span data-v-group>1124586331</span>（点击复制）</button>
+      <a class="chip" href="#changelog">更新日志</a>
+      <a class="chip" href="#disclaimer">内容声明</a>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="disclaimer">
+  <div class="wrap">
+    <p class="kicker">内容声明</p>
+    <h2>虚构创作，理性娱乐</h2>
+    <div class="disclaimer-box">
+      <ul>
+        <li>本游戏为虚构创作，所有人物、机构、公文、事件均为游戏内容，不映射任何现实地区、单位与个人。</li>
+        <li>游戏机制仅供娱乐，不构成任何现实建议。</li>
+        <li>游戏内违规路径必导向失败结局，仅作风险警示，不提供任何操作指引。</li>
+        <li>倡导依法履职、廉洁自律、长期主义；请理性娱乐、适度游戏。</li>
+      </ul>
+    </div>
+    <p class="fixed-line">本页面为虚构游戏官网，所有内容均为虚构创作。</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="foot-brand"><img src="assets/logo.webp" alt="仕途图标" width="34" height="34">仕途</div>
+        <p>岗位生涯 · 政务模拟策略游戏。一张任免文件，一条从科员到正部级的路。网页版公测中，浏览器打开即玩。</p>
+      </div>
+      <div>
+        <h4>站内导航</h4>
+        <a href="#intro">游戏介绍</a>
+        <a href="#gameplay">核心玩法</a>
+        <a href="#tutorial">新手教程</a>
+        <a href="#dlc">资料片</a>
+        <a href="#play">网页版开玩</a>
+      </div>
+      <div>
+        <h4>玩家入口</h4>
+        <a data-copy-group>玩家群 <span data-v-group>1124586331</span>（点击复制）</a>
+        <a href="#changelog">更新日志</a>
+        <a href="#disclaimer">内容声明</a>
+        <a data-game-link href="../">开始游戏</a>
+      </div>
+    </div>
+  </div>
+  <div class="foot-bottom">© 《仕途》虚构游戏官网 · 本页面为虚构游戏官网，所有内容均为虚构创作 · <span data-v="dataBasis">区划数据基准：2024年12月</span> · 当前版本 <span data-v="version">2026.12.24合并包</span>（<span data-v="updatedAt">2026-12-25</span> 更新）</div>
+</footer>
+
+<div class="toast" id="toast">已复制玩家群号</div>
+
+<script>
+/* 自动更新：易变内容读同仓库根目录 ../version.json；失败用 DEFAULTS 兜底（与 version.json 当前值一致）。
+   游戏大更新只改仓库根 version.json 一处：版本号/计数/状态/日志/公告/群号/入口，官网自动跟随。 */
+var DEFAULTS = {
+  version: '2026.12.24合并包', updatedAt: '2026-12-25',
+  counts: { province: 34, county: 2846, openingPosts: 154, ladderEnd: '正部级' },
+  dataBasis: '区划数据基准：2024年12月',
+  status: { division: '合并验收中', marriage: '已上线', family: '开发中', mapDashboard: '开发中' },
+  announcement: '',
+  changelog: [
+    { date: '2026-12-24', title: '当前线上版', points: ['首页精简与固定身份栏','组织架构整行领导卡与筛选','卡密本机记忆与恢复','婚恋人物身份一致性修复'] },
+    { date: '2026-12-24', title: '岗位与程序扩充', points: ['154个开局可选岗位按业务单元扩充','岗位空缺与补位程序','每周必办','入仕登记五步','激活防烧卡（聊天软件内置浏览器提醒）'] },
+    { date: '2026-12-25', title: '合并验收中', points: ['全国区划双字段','人物关系独立页','履历倒推生成','空缺岗位卡','婚恋候选年龄分布','政府网站公文规则'] }
+  ],
+  links: { game: '../', group: '1124586331' }
+};
+var CONFIG = { gameUrl: DEFAULTS.links.game, group: DEFAULTS.links.group };
+function pick(obj, path){
+  var cur = obj, parts = path.split('.');
+  for (var i = 0; i < parts.length; i++) { if (cur == null) return undefined; cur = cur[parts[i]]; }
+  return cur;
+}
+function applyVersion(v){
+  if (!v || typeof v !== 'object') return;
+  var merged = {
+    version: v.version || DEFAULTS.version,
+    updatedAt: v.updatedAt || DEFAULTS.updatedAt,
+    counts: Object.assign({}, DEFAULTS.counts, v.counts || {}),
+    dataBasis: v.dataBasis || DEFAULTS.dataBasis,
+    status: Object.assign({}, DEFAULTS.status, v.status || {}),
+    announcement: (typeof v.announcement === 'string') ? v.announcement : DEFAULTS.announcement,
+    changelog: (Array.isArray(v.changelog) && v.changelog.length) ? v.changelog : DEFAULTS.changelog,
+    links: Object.assign({}, DEFAULTS.links, v.links || {})
+  };
+  CONFIG.gameUrl = merged.links.game; CONFIG.group = String(merged.links.group);
+  document.querySelectorAll('[data-game-link]').forEach(function(a){ a.href = CONFIG.gameUrl; });
+  document.querySelectorAll('[data-v]').forEach(function(el){
+    var val = pick(merged, el.getAttribute('data-v'));
+    if (val !== undefined && val !== null && val !== '') el.textContent = String(val);
+  });
+  document.querySelectorAll('[data-v-group]').forEach(function(el){ el.textContent = CONFIG.group; });
+  var statusClass = { '已开放': 'open', '已上线': 'open', '合并验收中': 'merge', '开发中': 'dev' };
+  document.querySelectorAll('[data-v-status]').forEach(function(el){
+    var st = merged.status[el.getAttribute('data-v-status')];
+    if (!st) return;
+    el.textContent = st;
+    if (el.classList.contains('status')) {
+      el.classList.remove('open','merge','dev');
+      el.classList.add(statusClass[st] || 'dev');
+    }
+  });
+  var ann = document.getElementById('announce');
+  if (ann) {
+    if (merged.announcement) { ann.textContent = merged.announcement; ann.classList.add('show'); }
+    else { ann.textContent = ''; ann.classList.remove('show'); }
+  }
+  var list = document.getElementById('changelogList');
+  if (list && merged.changelog.length) {
+    list.textContent = '';
+    merged.changelog.slice(0, 5).forEach(function(item){
+      var li = document.createElement('li');
+      var head = [item.date, item.title].filter(Boolean).join(' · ');
+      var pts = Array.isArray(item.points) ? item.points.join('；') : (item.points || '');
+      li.textContent = head + (pts ? '：' + pts : '');
+      list.appendChild(li);
+    });
+  }
+}
+applyVersion(DEFAULTS);
+if (window.fetch && /^https?:$/.test(location.protocol)) {
+  fetch('../version.json', { cache: 'no-cache' })
+    .then(function(r){ if (!r.ok) throw new Error('version.json ' + r.status); return r.json(); })
+    .then(applyVersion)
+    .catch(function(){ /* 兜底已渲染，静默保留 DEFAULTS */ });
+}
+
+var burger = document.getElementById('burger'), drawer = document.getElementById('drawer');
+burger.addEventListener('click', function(){
+  var open = drawer.classList.toggle('open');
+  burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+drawer.querySelectorAll('a').forEach(function(a){
+  a.addEventListener('click', function(){ drawer.classList.remove('open'); burger.setAttribute('aria-expanded','false'); });
+});
+
+var toast = document.getElementById('toast'), toastTimer = null;
+function showToast(msg){
+  toast.textContent = msg; toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2200);
+}
+document.querySelectorAll('[data-copy-group]').forEach(function(el){
+  el.addEventListener('click', function(){
+    var done = function(){ showToast('已复制玩家群号 ' + CONFIG.group); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(CONFIG.group).then(done, function(){ showToast('玩家群号 ' + CONFIG.group); });
+    } else { showToast('玩家群号 ' + CONFIG.group); }
+  });
+});
+
+/* 教程目录当前项高亮：按滚动位置取最后一篇已越过判定线的文章 */
+var tutLinks = Array.prototype.slice.call(document.querySelectorAll('#tutNav a'));
+var tutArticles = Array.prototype.slice.call(document.querySelectorAll('.tut article'));
+function tutSpy(){
+  var line = window.scrollY + 220, current = tutArticles[0];
+  tutArticles.forEach(function(el){ if (el.offsetTop <= line) current = el; });
+  tutLinks.forEach(function(a){
+    var on = current && a.getAttribute('href') === '#' + current.id;
+    a.classList.toggle('active', !!on);
+    if (on && window.innerWidth <= 860) {
+      var nav = document.getElementById('tutNav');
+      nav.scrollTo({left: a.offsetLeft - 16, behavior:'smooth'});
+    }
+  });
+}
+var tutTick = false;
+window.addEventListener('scroll', function(){
+  if (!tutTick) { tutTick = true; requestAnimationFrame(function(){ tutSpy(); tutTick = false; }); }
+}, {passive:true});
+tutSpy();
+</script>
+</body>
+</html>
