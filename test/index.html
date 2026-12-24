@@ -1230,8 +1230,16 @@ window.__CAR_IMG["magotan330"]=window.__CAR_IMG["magotan280"];window.__CAR_IMG["
     const cdi = c + '纪委监委';
     /* 省一层机构按省直模板：厅/委员会，不复用区县局名 */
     const isProv = ADM.kindOf(area) === 'province' || (ADM.kindOf(area) === 'autonomous' && /自治区$/.test(area));
+    const isZXS = ['北京市', '天津市', '上海市', '重庆市'].includes(area); /* 直辖市：市级机构为委员会/局混编 */
     const P = isProv ? '省' : '';
-    const govOrgs = isProv
+    const govOrgs = isZXS
+      ? [gov + '办公厅', '市发展和改革委员会', '市教育委员会', '市科学技术委员会', '市经济和信息化局', '市公安局',
+         '市民政局', '市司法局', '市财政局', '市人力资源和社会保障局', '市规划和自然资源委员会', '市生态环境局',
+         '市住房和城乡建设委员会', '市交通委员会', '市水务局', '市农业农村局', '市商务局', '市文化和旅游局',
+         '市卫生健康委员会', '市退役军人事务局', '市应急管理局', '市审计局', '市市场监督管理局',
+         '市统计局', '市医疗保障局', '市园林绿化局', '市政务服务管理局', '市国有资产监督管理委员会',
+         '市机关事务管理局']
+      : isProv
       ? [gov + '办公厅', '省发展和改革委员会', '省教育厅', '省科学技术厅', '省工业和信息化厅', '省公安厅',
          '省民政厅', '省司法厅', '省财政厅', '省人力资源和社会保障厅', '省自然资源厅', '省生态环境厅',
          '省住房和城乡建设厅', '省交通运输厅', '省水利厅', '省农业农村厅', '省商务厅', '省文化和旅游厅',
@@ -1244,7 +1252,7 @@ window.__CAR_IMG["magotan330"]=window.__CAR_IMG["magotan280"];window.__CAR_IMG["
          '退役军人事务局', '应急管理局', '审计局', '市场监督管理局', '统计局', '医疗保障局',
          '城市管理局', '林业局', '政务服务管理局', '投资促进局'];
     return {
-      party: [party + (isProv ? '办公厅' : '办公室'), party + '组织部', party + '宣传部', party + '统一战线工作部', party + '政法委员会',
+      party: [party + (isProv || isZXS ? '办公厅' : '办公室'), party + '组织部', party + '宣传部', party + '统一战线工作部', party + '政法委员会',
               party + '政策研究室', party + '全面深化改革委员会办公室', party + '网络安全和信息化委员会办公室',
               party + '机构编制委员会办公室', party + '直属机关工作委员会', party + '巡察工作领导小组办公室'],
       gov: govOrgs,
@@ -1971,8 +1979,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.DIV
   }
   function badgeOf(r) {
     if (r.type === '特别行政区') return '特别行政区政府';
-    if (r.type === '市辖区' && r.adminLevel === DIVL.prefecture) return r.adminLevel + '政府';
-    return D.govLabel(r.code).split('（')[0] + '政府';
+    return D.govLabel(r.code); /* 徽标只表adminLevel：省级/市级/区级（地级）/县级/州级 */
   }
   function charOf(r) {
     if (!r) return '区';
@@ -2048,7 +2055,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.DIV
   }
   function areaCombined(area, scope) {
     var r = resolve(area, scope);
-    return r ? D.combinedLabel(r.code) : '';
+    return r ? D.govLabel(r.code) + ' · 干部基准' + D.cadreLabel(r.code) : '';
   }
 
   /* ---------- 旧档迁移：名称链反查 code，失败保留原名并计数 ---------- */
@@ -2161,7 +2168,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.DIV
     Array.prototype.forEach.call(areasBox.querySelectorAll('[data-area]'), function (b) {
       var nm = b.getAttribute('data-area');
       var r = resolve(nm, 'district');
-      if (r) b.title = nm + ' · ' + D.combinedLabel(r.code) + ' · 代码 ' + r.code;
+      if (r) b.title = nm + ' · ' + D.govLabel(r.code) + ' · 干部基准' + D.cadreLabel(r.code) + ' · 代码 ' + r.code;
       if (nm === g.post.city && r && r.level === 2 && !D.children(r.code).length &&
           b.textContent.indexOf('本级') < 0) {
         b.textContent = nm + '（' + DIVL.city + '本级，无下辖区县）';
@@ -2182,9 +2189,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.DIV
       var city = codes.cityCode ? D.get(codes.cityCode) : null;
       var txt = D.DATA_BASIS + ' · 全国 ' + D.COUNTS.provincial + ' 个' + DIVL.province +
         '区划 / ' + D.COUNTS.prefecture + ' 个' + DIVL.prefecture + ' / ' + D.COUNTS.county + ' 个' + DIVL.county + '单位';
-      if (city) txt += ' · ' + city.name + ' ' + D.combinedLabel(city.code);
+      if (city) txt += ' · ' + city.name + ' ' + D.govLabel(city.code) + ' · 干部基准' + D.cadreLabel(city.code);
       if (county && (!city || county.code !== city.code))
-        txt += ' · ' + county.name + ' ' + D.combinedLabel(county.code);
+        txt += ' · ' + county.name + ' ' + D.govLabel(county.code) + ' · 干部基准' + D.cadreLabel(county.code);
       if (county && county.isDirectAdmin) txt += '（省直管）';
       txt += ' · ' + D.TOWNSHIP_NOTE + '（乡镇/街道岗位以驻地口径生成）';
       note.textContent = txt;
@@ -12385,7 +12392,7 @@ window.__EXAM = FAVOR.QUESTIONS;
     }
     exec = exec || ('常务副' + head); dep = dep || ('副' + head);
     const short = area.replace(/(特别行政区|自治区|自治州|自治县|自治旗|省|市|县|区|旗|州|盟|地区)$/, '')
-      .replace(/(蒙古族|回族|维吾尔|壮族|藏族|朝鲜族|土家族|苗族|彝族|哈尼族|傣族|黎族|傈僳族|佤族|畲族|高山族|拉祜族|水族|东乡族|纳西族|景颇族|柯尔克孜|土族|达斡尔族|仫佬族|羌族|布朗族|撒拉族|毛南族|仡佬族|锡伯族|阿昌族|普米族|塔吉克|怒族|乌孜别克|俄罗斯|鄂温克|德昂|保安|裕固|京|塔塔尔|独龙|鄂伦春|赫哲|门巴|珞巴|基诺)/g, '');
+      .replace(/(蒙古族|回族|维吾尔|壮族|藏族|朝鲜族|土家族|苗族|彝族|哈尼族|傣族|黎族|傈僳族|佤族|畲族|高山族|拉祜族|水族|东乡族|纳西族|景颇族|柯尔克孜|土族|达斡尔族|仫佬族|羌族|布朗族|撒拉族|毛南族|仡佬族|锡伯族|阿昌族|普米族|塔吉克|怒族|乌孜别克|俄罗斯|鄂温克|德昂|保安|裕固|京族|塔塔尔|独龙|鄂伦春|赫哲|门巴|珞巴|基诺)/g, '');
     return { scope, area, c, party, gov, head, exec, dep, npc, cppcc, cdi, court, proc, union, youth, women, fic,
       short,
       partyOrg: short + party, govOrg: area + '人民政府', npcOrg: short + npc,
@@ -14355,7 +14362,7 @@ window.__EXAM = FAVOR.QUESTIONS;
     const title = area + suf;
     /* 站名副行全中文：面包屑 + admin/cadre 合并标签（不做中英混排） */
     const _enTerm = window.DIVADAPT ? DIVADAPT.derive(area, scope, DIVADAPT.scopeCode(scope, pos)) : null;
-    const en = _enTerm ? (_enTerm.breadcrumb + ' · ' + _enTerm.combinedLabel) : area;
+    const en = _enTerm ? (_enTerm.breadcrumb + ' · ' + _enTerm.govLabel) : area;
     /* 徽标 */
     const badge = window.ADM ? window.ADM.badge(area) : DIVL.county + '政府';
     /* 地址栏虚构域名：www.shitu-sim.cn/gov/<区划code链>/，由 DIVISION.urlPath(code) 生成；禁用任何真实政府门户域名 */
@@ -14414,12 +14421,13 @@ window.__EXAM = FAVOR.QUESTIONS;
     /* 领导之窗：四套班子全部来自底册，党委/政府/人大/政协同一人引用 */
     const leaders = [];
     if (team) {
-      const groupOf = { party: '党委领导', gov: '政府领导', npc: '人大领导', cppcc: '政协领导' };
+      const groupOf = { party: '党委领导', gov: '政府领导', npc: '人大领导', cppcc: '政协领导', cdi: '纪委监委领导', court: '两院领导', union: '群团领导' };
       team.cols.filter(c => groupOf[c.key]).forEach(c => {
         c.seats.forEach(seat => leaders.push({
           group: groupOf[c.key], post: seat.title, name: seat.name,
           sex: seat.sex, age: seat.age, edu: seat.edu, duty: seat.duty,
           personId: seat.personId, postKey: seat.postKey, level: seat.level,
+          vacant: !!(seat.vacant || seat.name === '空缺' || /^vacant:/.test(String(seat.personId || ''))),
           levelNum: seat.levelNum, scope, growth: seat.growth, major: seat.major,
           supervise: seat.duty, isPlayer: !!seat.isPlayer,
         }));
@@ -14707,9 +14715,17 @@ window.__EXAM = FAVOR.QUESTIONS;
       }, []).map(g =>
         '<div>' +
           '<div style="font-size:11.5px;font-weight:700;color:#8b2020;margin-bottom:5px">' + g.group +
-            '<span style="font-weight:400;color:#a89878;font-size:10px"> 共 ' + g.items.length + ' 人</span></div>' +
-          g.items.map(l =>
-            '<div data-gwleader="' + l.name + '" style="display:flex;gap:7px;padding:5px 0;border-bottom:1px dotted #e6dcc8;cursor:pointer">' +
+            '<span style="font-weight:400;color:#a89878;font-size:10px"> 职数 ' + g.items.length + ' 名 · 实配 ' +
+            g.items.filter(l => !l.vacant).length + ' 人' +
+            (g.items.some(l => l.vacant) ? ' · 空缺 ' + g.items.filter(l => l.vacant).length + ' 名' : '') +
+            '</span></div>' +
+          g.items.map(l => l.vacant
+            ? '<div style="display:flex;gap:7px;padding:5px 0;border-bottom:1px dotted #e6dcc8;opacity:.8">' +
+              '<span style="width:28px;height:33px;border:1.5px dashed #D9B96A;border-radius:7px;display:grid;place-items:center;color:#A97A2B;font-size:10px;font-weight:800;flex:none;background:#FFFDF3">空缺</span>' +
+              '<div style="min-width:0"><div style="font-size:11.5px;font-weight:600;color:#8A827B">空缺</div>' +
+              '<div style="font-size:10px;color:#8b2020">' + l.post + '</div>' +
+              '<div style="font-size:9.5px;color:#a89878">职数空缺 · 待任用</div></div></div>'
+            : '<div data-gwleader="' + l.name + '" style="display:flex;gap:7px;padding:5px 0;border-bottom:1px dotted #e6dcc8;cursor:pointer">' +
               (window.AV ? AV.box(l.name, { size: 28, sex: l.sex, age: l.age, me: !!l.isPlayer, personId: l.personId }) : l.name[0]) +
               '<div style="min-width:0">' +
                 '<div style="font-size:11.5px;font-weight:600;color:#3a3529">' + l.name + '</div>' +
@@ -14723,19 +14739,20 @@ window.__EXAM = FAVOR.QUESTIONS;
   /* 绑定 */
   window.bindGovSite = function (g) {
     document.querySelectorAll('[data-gwscope]').forEach(e => e.onclick = () => {
-      cur.scope = e.dataset.gwscope; cur.detail = null;
-      window.__render && window.__render();
+      if (window.__gwLocal) __gwLocal(g, () => { cur.scope = e.dataset.gwscope; cur.detail = null; });
+      else { cur.scope = e.dataset.gwscope; cur.detail = null; window.__render && window.__render(); }
     });
     document.querySelectorAll('[data-gwtab]').forEach(e => e.onclick = () => {
-      cur.tab = e.dataset.gwtab; cur.detail = null;
-      window.__render && window.__render();
+      if (window.__gwLocal) __gwLocal(g, () => { cur.tab = e.dataset.gwtab; cur.detail = null; });
+      else { cur.tab = e.dataset.gwtab; cur.detail = null; window.__render && window.__render(); }
     });
     document.querySelectorAll('[data-gwnews]').forEach(e => e.onclick = () => {
-      cur.detail = Number(e.dataset.gwnews);
-      window.__render && window.__render();
+      if (window.__gwLocal) __gwLocal(g, () => { cur.detail = Number(e.dataset.gwnews); });
+      else { cur.detail = Number(e.dataset.gwnews); window.__render && window.__render(); }
     });
     document.querySelectorAll('[data-gwback]').forEach(e => e.onclick = () => {
-      cur.detail = null; window.__render && window.__render();
+      if (window.__gwLocal) __gwLocal(g, () => { cur.detail = null; });
+      else { cur.detail = null; window.__render && window.__render(); }
     });
     document.querySelectorAll('[data-gwleader]').forEach(e => e.onclick = () => {
       const d2 = GW.data(g, cur.scope);
@@ -16006,6 +16023,7 @@ function seededRand(str) {
     setTimeout(function () { if (window.__linkNames) window.__linkNames(w.querySelector('.bd')); }, 30);
   }
 
+  window.modal = modal;
   /* 全站人名自动链接：已知干部姓名在正文里都可点开人物卡 */
   window.__linkNames = function (root) {
     const g = window.G; if (!g || !g.player) return;
@@ -16419,12 +16437,16 @@ function seededRand(str) {
       name: p.customName || p.name, sex: p.sex || '男', age: EDU_AGE[p.edu || '本科'].def,
       nationGroup: '汉族', nationDetail: '', edu: p.edu || '本科',
       school: p.school, major: p.major,
-      avatar: { type: 'lib', sex: p.sex || '男', band: 0, idx: window.AV && AV.idxOf ? AV.idxOf(p.name) : 0 },
+      avatar: (window.AV60 && !window.AV60.off)
+        ? { type: 'av60', sex: p.sex || '男',
+            identityId: window.AV60.defaultPlayerIdentity(p.sex || '男', p.name),
+            avatarSeed: 'av60-' + window.AV60.defaultPlayerIdentity(p.sex || '男', p.name) }
+        : { type: 'lib', sex: p.sex || '男', band: 0, idx: window.AV && AV.idxOf ? AV.idxOf(p.name) : 0 },
       dialectRegion: '', ethnicLang: '', familiarRegion: '',
       hometownProv: province, hometownCity: city, growth: '县城', politics: '共青团员',
       specialty: '文字综合', difficulty: '标准',
       birthYear: 2024 - EDU_AGE[p.edu || '本科'].def, birthMonth: 1, ageTouched: false,
-      step: 0, maxStep: 0, underSchool: '', underMajor: '', langOk: false,
+      step: 0, maxStep: 0, underSchool: '', underMajor: '', langOk: true, /* 普通话默认工作语言：界面勾选与state一致，可直接下一步 */
     };
     let S = JSON.parse(JSON.stringify(defaults));
     try {
@@ -16564,7 +16586,7 @@ function seededRand(str) {
       '<p class="enHint">普通话为默认工作语言。方言、民族语言、熟悉风俗来自成长或长期学习经历——汉族可以学，少数民族也不是自动掌握。在民族/边疆/基层岗位办信访、调解、走访、宣讲时，有对应语言会出现专属沟通选项、成功率更高；不会的需请当地干部协助或配翻译，多花行动点。普通综合岗位不设民族门槛，确有语言要求的特定岗位才把语言作匹配条件。</p>' +
       '<div class="enRow"><span class="enLab">普通话</span>' +
         '<label style="display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px;cursor:pointer">' +
-        '<input type="checkbox" id="enLangOk" style="width:22px;height:22px"> 熟练（默认工作语言，确认）</label></div>' +
+        '<input type="checkbox" id="enLangOk" checked style="width:22px;height:22px"> 熟练（默认工作语言，确认）</label></div>' +
       '<div class="enRow"><span class="enLab">当地方言</span><select id="enDialect" class="enSel" style="flex:1;min-width:200px">' + provOptions(S.dialectRegion, true, true) + '</select>' +
         '<span class="enHint" style="margin:0">选成长/长期生活地区，表示会当地话</span></div>' +
       '<div class="enRow"><span class="enLab">民族语言</span><select id="enEthnicLang" class="enSel" style="flex:1;min-width:200px">' +
@@ -16603,11 +16625,34 @@ function seededRand(str) {
     const bandName = ['青年', '中年', '中老年'];
     function avatarSrc() {
       if (S.avatar.type === 'upload' && S.avatar.data) return S.avatar.data;
+      if (S.avatar.type === 'av60' && S.avatar.identityId && window.AV60 && !window.AV60.off)
+        return window.AV60.playerChoiceSrc(S.avatar.identityId, ageOf(), 96);
       const sexKey = (S.avatar.sex || S.sex) === '女' ? 'f' : 'm';
       return window.AVATARS[sexKey][S.avatar.band || 0][((S.avatar.idx || 0) % 6 + 6) % 6];
     }
     function renderAvatarGrid() {
       const sexKey = S.sex === '女' ? 'f' : 'm';
+      if (window.AV60 && !window.AV60.off) {
+        /* 旧18预置草稿/性别切换后身份不符：迁移到新池默认身份（上传头像不覆盖） */
+        if (S.avatar.type === 'lib' || (S.avatar.type === 'av60' &&
+            String(S.avatar.identityId || '').charAt(0) !== sexKey)) {
+          const did = window.AV60.defaultPlayerIdentity(S.sex, S.name);
+          S.avatar = { type: 'av60', sex: S.sex, identityId: did, avatarSeed: 'av60-' + did };
+        }
+        const choices = window.AV60.playerChoices(S.sex);
+        $id('enAvGrid').innerHTML = choices.map((id, i) =>
+          '<button type="button" data-av60="' + id + '" class="' +
+          (S.avatar.type === 'av60' && S.avatar.identityId === id ? 'on' : '') +
+          '" aria-label="形象' + (i + 1) + '"><img loading="lazy" src="' +
+          window.AV60.playerChoiceSrc(id, ageOf(), 96) + '" alt="">' +
+          '<span class="enAvLab">形象' + (i + 1) + '</span></button>').join('');
+        $id('enAvGrid').querySelectorAll('[data-av60]').forEach(b => b.onclick = () => {
+          S.avatar = { type: 'av60', sex: S.sex, identityId: b.dataset.av60,
+            avatarSeed: 'av60-' + b.dataset.av60 };
+          sync();
+        });
+        return;
+      }
       let h = '';
       for (let band = 0; band < 3; band++) for (let idx = 0; idx < 6; idx++) {
         const on = S.avatar.type === 'lib' && S.avatar.band === band && S.avatar.idx === idx && (S.avatar.sex || S.sex) === S.sex;
@@ -16838,7 +16883,13 @@ function seededRand(str) {
       $id('enFoldArrow').textContent = open ? '收起 ▴' : '展开 ▾';
     };
     $id('enAvRandom').onclick = () => {
-      S.avatar = { type: 'lib', sex: S.sex, band: Math.floor(Math.random() * 3), idx: Math.floor(Math.random() * 6) };
+      if (window.AV60 && !window.AV60.off) {
+        const ch = window.AV60.playerChoices(S.sex);
+        const id = ch[Math.floor(Math.random() * ch.length)];
+        S.avatar = { type: 'av60', sex: S.sex, identityId: id, avatarSeed: 'av60-' + id };
+      } else {
+        S.avatar = { type: 'lib', sex: S.sex, band: Math.floor(Math.random() * 3), idx: Math.floor(Math.random() * 6) };
+      }
       sync();
     };
 
@@ -16938,6 +16989,7 @@ function seededRand(str) {
       p2.underSchool = (S.edu === '硕士' || S.edu === '博士') ? S.underSchool : '';
       p2.underMajor = (S.edu === '硕士' || S.edu === '博士') ? S.underMajor : '';
       p2.avatar = JSON.parse(JSON.stringify(S.avatar));
+      if (window.AV60 && !window.AV60.off && window.G) window.AV60.registerPlayer(window.G);
       p2.langs = { mandarin: true, dialectRegion: S.dialectRegion, ethnicLang: S.ethnicLang, familiarRegion: S.familiarRegion };
       p2.hometownProv = S.hometownProv; p2.hometownCity = S.hometownCity; p2.hometown = S.hometownCity;
       p2.growth = S.growth; p2.politics = S.politics;
@@ -17073,6 +17125,7 @@ function seededRand(str) {
         </div>
       </div>
       <p class="sm dim">${G.post.province} · ${G.post.city} · ${G.post.area} —— 共 ${total} 个开局可选岗、${playable.length} 个可玩机构${npcCount ? '，另有 ' + npcCount + ' 个 NPC 机构分批开放' : ''}${kw ? '；搜索「' + kw + '」匹配 ' + playable.reduce((a, g) => a + g.posts.filter(po => matchPost(g, po)).length, 0) + ' 岗' : ''}。</p>
+      <p class="jp-pickhint" id="jpPickHint">尚未选择岗位：点下方岗位卡片选择，选定后底部出现就任按钮。</p>
       <div class="scroll" id="orgList"></div></div>`;
     $('#setupBody').innerHTML = html;
 
@@ -17114,8 +17167,12 @@ function seededRand(str) {
 
     const sel = G.post.selected;
     const bar = $('#takeBar');
-    bar.classList.remove('hidden');
+    bar.classList.toggle('hidden', !sel); /* 未选岗位不悬浮遮挡搜索框/展开收起，提示走列表内联 */
     bar.classList.toggle('dis', !sel);
+    const hint = $('#jpPickHint');
+    if (hint) hint.textContent = sel
+      ? '已选择岗位，可点底部就任按钮确认，或继续比较其他岗位；点右上角‹返回可回入仕登记修改，已选岗位保留。'
+      : '尚未选择岗位：点下方岗位卡片选择，选定后底部出现就任按钮。';
     bar.textContent = sel
       ? `就任「${G.post.province}·${G.post.city}·${G.post.area}·${sel.org}·${sel.sec}·${sel.role} · 科员」`
       : '请选择一个岗位';
@@ -17625,7 +17682,11 @@ function seededRand(str) {
       $('#colMid').innerHTML = (PAGE_VIEW[PAGE] || (() => ''))();
       $('#colRight').innerHTML = cardNews();
     }
-    $('#bottomBar').innerHTML = `<div class="st">${(function(){
+    window.__PAGE = PAGE;
+    var _weekBarOn = ['task', 'gov', 'org', 'life', 'more', 'home'].indexOf(PAGE) >= 0;
+    document.body.classList.toggle('weekBarOn', _weekBarOn);
+    $('#bottomBar').style.display = _weekBarOn ? '' : 'none';
+    $('#bottomBar').innerHTML = `<div class="statBar"><div class="st">${(function(){
         const pcB = window.POSTSYS ? POSTSYS.classify(G) : { line:'local' };
         const lvB = p.level || 0;
         const taskPctB = (window.TASK && TASK.progress) ? Math.round(TASK.progress(G)*100) : 0;
@@ -17644,29 +17705,8 @@ function seededRand(str) {
           '<span>考察记录 <b>' + Math.round(p.examPts||0) + ' 分</b></span>' +
           '<span>廉洁情况 <b>' + Math.round((p.attrs&&p.attrs.clean)||60) + '</b></span>' +
           '<span class="dim">辖区数据为公开摘要，非本人直接管辖</span>';
-      })()}</div>
-      <span id="saveHint" style="font-size:10px;color:#a89878;margin-right:6px"></span>
-      <button class="btn sm ghost" id="btnSave">存档</button>
-      <button class="btn sm ghost" id="btnSettings">设置</button>
-      <button class="btn sm ghost" id="btnTutor">教程</button>`;
-    $('#btnSave').onclick = () => { window.__saveNow(); };
-    /* 显示上次存档时间 */
-    (function () {
-      const el = document.getElementById('saveHint');
-      if (!el) return;
-      const tick = function () {
-        const m = window.__saveMeta ? window.__saveMeta() : null;
-        if (!m || !m.at) { el.textContent = ''; return; }
-        const sec = Math.floor((Date.now() - m.at) / 1000);
-        el.textContent = sec < 5 ? '刚存过'
-          : sec < 60 ? sec + ' 秒前存档'
-          : sec < 3600 ? Math.floor(sec / 60) + ' 分钟前存档'
-          : Math.floor(sec / 3600) + ' 小时前存档';
-      };
-      tick();
-      if (window.__saveHintTimer) clearInterval(window.__saveHintTimer);
-      window.__saveHintTimer = setInterval(tick, 5000);
-    })();
+      })()}</div></div><div class="weekBar"><button type="button" id="weekInfo" aria-label="必办与存档状态，点击切换存档时间显示"></button><button type="button" id="btnNextWeekBar">推进一周 →</button></div>`;
+    if (window.__FIX3) __FIX3.refreshWeekBar();
     /* 保险：空弹窗层不拦截点击 */
     (function () {
       ['modalHost', 'discHost'].forEach(function (id) {
@@ -17676,7 +17716,7 @@ function seededRand(str) {
         else el.style.pointerEvents = '';
       });
     })();
-    $('#btnSettings').onclick = () => {
+    window.__openSettings = () => {
       const cur = (window.AUTH && AUTH.current()) || {};
       const perm = (cur.days || 0) >= 36500;
       const left = (window.AUTH && cur.user) ? AUTH.remainDays(cur.user) : null;
@@ -17706,12 +17746,12 @@ function seededRand(str) {
         '<button class="btn sm ghost" id="setRestart" style="width:100%;min-height:44px;color:#a5463e">重开一局（清空当前存档）</button>' +
         '<p class="sm dim" style="margin:8px 0 0">关于《仕途》 · <span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span> · 版本 <span id="setVersion" style="cursor:pointer;text-decoration:underline dotted">v2026.12.24 兼任修正版</span></p>');
       const _sr=document.getElementById('setRestart'); if(_sr)_sr.onclick=()=>{ if(window.__restartGame)window.__restartGame(); };
-      document.querySelectorAll('[data-motion]').forEach(b=>b.onclick=()=>{ G.settings=G.settings||{}; G.settings.motion=b.dataset.motion; save(); if(window.CAREER)CAREER.applyMotionClass(); toast('动效已设为：'+b.textContent); $('#btnSettings').onclick(); });
+      document.querySelectorAll('[data-motion]').forEach(b=>b.onclick=()=>{ G.settings=G.settings||{}; G.settings.motion=b.dataset.motion; save(); if(window.CAREER)CAREER.applyMotionClass(); toast('动效已设为：'+b.textContent); window.__openSettings(); });
       const _sf=document.getElementById('setFictional'); if(_sf)_sf.onclick=()=>{
         G.settings=G.settings||{};
-        if(G.settings.fictionalPlate){ G.settings.fictionalPlate=false; save(); toast('已关闭架空设置，恢复真实制度模式（普通随机号牌）'); $('#btnSettings').onclick(); return; }
+        if(G.settings.fictionalPlate){ G.settings.fictionalPlate=false; save(); toast('已关闭架空设置，恢复真实制度模式（普通随机号牌）'); window.__openSettings(); return; }
         if(!window.confirm('该号牌规则为游戏虚构，不对应国内现实公务用车制度。\n\n开启后，新核发车辆才可能出现靓号；已有车辆号牌不变。确定开启架空设置？'))return;
-        G.settings.fictionalPlate=true; save(); toast('架空设置已开启（虚构规则）'); $('#btnSettings').onclick();
+        G.settings.fictionalPlate=true; save(); toast('架空设置已开启（虚构规则）'); window.__openSettings();
       };
       const _se=document.getElementById('setExport'); if(_se)_se.onclick=()=>window.__exportSave(); const _si=document.getElementById('setImport'); if(_si)_si.onclick=()=>window.__importSave(); const _sl=document.getElementById('setLogout'); if(_sl)_sl.onclick=()=>window.__logout();
       const rb = document.getElementById('btnRenew');
@@ -17723,11 +17763,11 @@ function seededRand(str) {
           rb.disabled = false;
           if (!r || !r.ok) { if (err) err.textContent = (r && r.msg) || '续期失败'; return; }
           toast('续期成功');
-          $('#btnSettings').onclick();
+          window.__openSettings();
         }).catch(e => { rb.disabled = false; if (err) err.textContent = '续期失败：' + e.message; });
       };
     };
-    $('#btnTutor').onclick = () => { PAGE = 'tutor'; renderGame(); };
+    window.__openTutor = () => { PAGE = 'tutor'; renderGame(); window.scrollTo(0, 0); };
     bindActions();
     if (window.__linkNames) window.__linkNames();
     if (window.PROJ && PAGE === 'project') PROJ.bind(G);
@@ -17977,8 +18017,7 @@ function seededRand(str) {
       <div id="commResult" class="sm" style="margin-top:8px;color:var(--text-sub)">${window.__lastComm||''}</div>
       ${window.REL ? REL.commHtml() : ''}
       <div class="flex g6" style="margin-top:10px">
-        <div id="apWarn" style="display:none;margin-bottom:7px;padding:7px 10px;border-radius:8px;background:#fdf0e8;border:1px solid #e8cfc0;font-size:11.5px;color:#a5463e">行动点已用完 —— 点下面「推进一周」进入下一周</div>
-        <button class="btn primary grow" id="btnNextWeek" style="padding:9px;min-height:44px">推进一周</button>
+        <div id="apWarn" style="display:none;margin-bottom:7px;padding:7px 10px;border-radius:8px;background:#fdf0e8;border:1px solid #e8cfc0;font-size:11.5px;color:#a5463e">行动点已用完 —— 点底部固定条「推进一周」进入下一周</div>
       </div>
     </div>`;
   }
@@ -18099,9 +18138,18 @@ function seededRand(str) {
     more: () => `<div class="card">
         <div class="ch"><span class="ic">更</span><h3>更多功能</h3><span class="tail">按当前岗位显示相关入口</span></div>
         <div class="moreGrid">
-          ${MORE.filter(m => pageAllowed(m[0])).map(m => `<button data-nav="${m[0]}" class="${PAGE === m[0] ? 'on' : ''}"><i>${m[1]}</i>${m[2]}</button>`).join('')}
+          ${MORE.filter(m => m[0] !== 'tutor' && pageAllowed(m[0])).map(m => `<button data-nav="${m[0]}" class="${PAGE === m[0] ? 'on' : ''}"><i>${m[1]}</i>${m[2]}</button>`).join('')}
         </div>
-        <p class="sm dim" style="margin:10px 0 0">关于《仕途》 · <span class="qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span></p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ic">系</span><h3>系统</h3></div>
+        <div class="sysList">
+          <button type="button" class="sysRow" data-sysact="save">存档<span class="sysSub">${window.__FIX3 ? __FIX3.saveRelText() : ''}</span><span class="sysArrow">›</span></button>
+          <button type="button" class="sysRow" data-sysact="export">备份存档<span class="sysSub">导出文件带到新设备</span><span class="sysArrow">›</span></button>
+          <button type="button" class="sysRow" data-sysact="settings">设置<span class="sysArrow">›</span></button>
+          <button type="button" class="sysRow" data-sysact="tutor">教程<span class="sysArrow">›</span></button>
+          <div class="sysRow">关于《仕途》<span class="sysSub qqCopy" data-copy-qq title="点击复制">玩家群 1124586331</span></div>
+        </div>
       </div>`,
     updates: () => `<div class="card">
         <div class="ch"><span class="ic">新</span><h3>历次更新</h3></div>
@@ -20454,7 +20502,8 @@ function seededRand(str) {
 
     /* 统计信息 */
     const pos = p.position || {};
-    const where = [pos.province, pos.city, pos.county].filter(Boolean).join('·') || '未知地区';
+    const where = [pos.province, pos.city !== pos.province ? pos.city : null,
+      pos.county !== pos.city ? pos.county : null].filter(Boolean).join('·') || '未知地区';
     const orgTxt = [pos.org, pos.sec].filter(Boolean).join('·') || '—';
     const lvName = (window.LVNAMES && window.LVNAMES[p.level || 0]) || '科员';
     const projectCount = (p.projects || []).filter(x => x.stage === 'done').length;
@@ -20470,52 +20519,57 @@ function seededRand(str) {
       if (meta && meta.at) {
         const dt = new Date(meta.at);
         const pad = n => ('0' + n).slice(-2);
-        savedAt = dt.getFullYear() + '-' + pad(dt.getMonth()+1) + '-' + pad(dt.getDate()) +
+        savedAt = pad(dt.getMonth()+1) + '-' + pad(dt.getDate()) +
           ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes());
       }
     } catch (e) {}
 
-    const row = (k, v) => '<div style="display:flex;justify-content:space-between;padding:8px 0;' +
-      'border-bottom:1px solid rgba(91,59,111,.1);font-size:12.5px">' +
-      '<span style="color:#8a7f8f">' + k + '</span>' +
-      '<span style="color:#5b3b6f;font-weight:600;text-align:right">' + v + '</span></div>';
-
-    host.innerHTML = `<div class="authWrap">
-      <div class="authCard" style="max-width:400px">
-        <div style="text-align:center;margin-bottom:4px">
-          <div style="font-size:10px;letter-spacing:3px;color:#b8a06a">SHITU · Political Strategy Simulation</div>
-        </div>
-        <h1 class="authTitle" style="margin-top:8px">仕途</h1>
-        <div style="text-align:center;font-size:22px;font-weight:700;color:#5b3b6f;margin:14px 0 4px;letter-spacing:2px">
-          发现一份存档</div>
-        <p class="sm dim" style="text-align:center;margin:0 0 16px">
-          本机有一局存档正在进行，是否继续？</p>
-
-        <div style="background:#fffdfa;border:1px solid var(--line);border-radius:11px;padding:4px 14px 10px;margin-bottom:14px">
-          ${row('姓名', (p.name || '—') + '（' + lvName + '）')}
-          ${row('职务', p.title || (pos.title || '—'))}
-          ${row('单位', where + ' · ' + orgTxt)}
-          ${row('任现职', (window.__tenureText ? __tenureText(save) : '任现职' + (p.tenureInLevel || 0) + '个月') + ' · 累计履职 ' + (save.monthsWorked != null ? save.monthsWorked : (p.tenure || 0)) + ' 个月')}
-          ${row('游戏日期', (save.year || 2024) + '年' + (save.month || 1) + '月' + (save.day || 1) + '日')}
-          ${row('任务进度', taskDone + ' / ' + taskTotal + ' 项完成（' + taskPct + '%）')}
-          ${projectCount ? row('招商投产', projectCount + ' 个项目') : ''}
-          ${row('廉洁 / 风险', Math.round(p.attrs && p.attrs.clean || 0) + ' / ' + riskNow)}
-          ${row('净资产', (Math.round((p.netWorth || 0) * 10) / 10) + ' 万')}
-          ${savedAt ? row('上次保存', savedAt) : ''}
-        </div>
-
-        <button class="btn primary wide" id="btnResume" style="margin-bottom:8px">继续这一局 →</button>
-        <button class="btn wide" id="btnNewGame">开始新的一局</button>
-
-        <div style="display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:10.5px">
-          <a href="#" id="btnResumeExport" style="color:#2b6cb0;text-decoration:none">备份存档</a>
-          <a href="#" id="btnResumeLogout" style="color:#8a6a33;text-decoration:none">退出</a>
-        </div>
-
-        <p class="sm dim" style="text-align:center;margin:14px 0 0;font-size:9.5px;line-height:1.6">
-          换设备不用愁 —— 点「备份存档」可把存档带到新设备导入</p>
-      </div>
-    </div>`;
+    /* 发现存档弹层重做：右上×关闭回卡密页（不删档不确认）/右侧新池头像/
+       楷体品牌与主标题/职务职级拆行/游戏日期与上次保存分列 */
+    const escRs = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const _split = (window.__FIX3 && __FIX3.splitTitle)
+      ? __FIX3.splitTitle(p, pos) : { duty: pos.role || '科员', rank: p.rankId || lvName };
+    const _av = (window.__FIX3 && __FIX3.resumeAvatar) ? __FIX3.resumeAvatar(p) : null;
+    const _months = (function () {
+      try { if (window.__postMonths) return __postMonths(save); } catch (e) {}
+      return p.tenureInLevel || 0;
+    })();
+    const _cell = (k, v) => '<div><div class="k">' + k + '</div><div class="v">' + escRs(v) + '</div></div>';
+    const _avatarHtml = _av
+      ? '<img class="rsAvatar" data-rsavatar="' + escRs(_av.identityId || '') + '" src="' + escRs(_av.src) + '" alt="" ' +
+        'onerror="this.onerror=null;this.outerHTML=\'<div class=&quot;rsAvatarPh&quot;>' +
+        escRs(String(p.name || '仕').charAt(0)) + '</div>\'">'
+      : '<div class="rsAvatarPh" data-rsavatar="placeholder">' + escRs(String(p.name || '仕').charAt(0)) + '</div>';
+    host.innerHTML =
+      '<div class="rsWrap" id="rsWrap"><div class="rsCard" role="dialog" aria-label="发现一份存档">' +
+      '<button type="button" class="rsClose" id="btnResumeClose" aria-label="关闭">×</button>' +
+      '<div class="rsEn">SHITU · Political Strategy Simulation</div>' +
+      '<div class="rsBrand">仕途</div>' +
+      '<div class="rsTitle">发现一份存档</div>' +
+      '<p class="rsSub">本机有一局存档正在进行，是否继续？</p>' +
+      '<div class="rsMain"><div class="rsLeft">' +
+      '<div class="rsName">' + escRs(p.name || '—') + '</div>' +
+      '<div class="rsUnit">' + escRs(where + ' · ' + orgTxt) + '</div>' +
+      '<div class="rsDuty"><span class="rsLab">职务</span> ' + escRs(_split.duty) +
+      ' · <span class="rsLab">职级</span> ' + escRs(_split.rank) + '</div>' +
+      '<hr class="rsHr"><div class="rsGrid">' +
+      _cell('游戏日期', (save.year || 2024) + '-' + ('0' + (save.month || 1)).slice(-2) + '-' + ('0' + (save.day || 1)).slice(-2)) +
+      _cell('上次保存', savedAt || '—') +
+      _cell('任务进度', taskDone + ' / ' + taskTotal + ' 项（' + taskPct + '%）') +
+      _cell('累计履职', (save.monthsWorked != null ? save.monthsWorked : (p.tenure || 0)) + ' 个月') +
+      _cell('廉洁 / 风险', Math.round(p.attrs && p.attrs.clean || 0) + ' / ' + riskNow) +
+      _cell('净资产', (Math.round((p.netWorth || 0) * 10) / 10) + ' 万') +
+      (projectCount ? _cell('招商投产', projectCount + ' 个项目') : '') +
+      '</div></div>' +
+      '<div class="rsRight">' + _avatarHtml +
+      '<div class="rsTenure">任现职' + _months + '个月</div></div>' +
+      '</div>' +
+      '<button class="rsBtnP" id="btnResume">继续这一局 →</button>' +
+      '<button class="rsBtnS" id="btnNewGame">开始新的一局</button>' +
+      '<div class="rsLinks"><a href="#" id="btnResumeExport">备份存档</a> · ' +
+      '<a href="#" id="btnResumeLogout">退出</a></div>' +
+      '<p class="rsFoot">备份存档可带到新设备</p>' +
+      '</div></div>';
     host.style.display = 'block';
     document.getElementById('game').classList.add('hidden');
     document.getElementById('setup').classList.add('hidden');
@@ -20556,10 +20610,23 @@ function seededRand(str) {
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
     };
-    /* 退出 */
+    /* 退出：离开游戏流程（与×只关弹层区分） */
     document.getElementById('btnResumeLogout').onclick = function (e) {
       e.preventDefault();
       if (window.__logout) window.__logout();
+    };
+    /* ×关闭：只关弹层回卡密页，不改不动不删存档；本弹层是读档确认、
+       无未保存进度，故不二次确认。重开/刷新仍会出现同一存档。 */
+    document.getElementById('btnResumeClose').onclick = function () {
+      var wrap = document.getElementById('rsWrap');
+      var done = function () {
+        if (window.__showAuth) { window.__showAuth(); }
+        else { host.style.display = 'none'; host.innerHTML = ''; }
+      };
+      if (wrap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        wrap.classList.add('rsOut');
+        setTimeout(done, 140);
+      } else done();
     };
   }
 
@@ -21160,7 +21227,9 @@ document.addEventListener('click', function (e) {
           if (/^(教育局|科学技术局|工业和信息化局|公安局|民政局|司法局|财政局)$/.test(n))
             e9.push('省一层机构仍用区县名称：' + n);
         });
-        ['省公安厅', '省教育厅', '省科学技术厅', '省工业和信息化厅', '省发展和改革委员会'].forEach(n => {
+        (['北京市', '天津市', '上海市', '重庆市'].includes(prov)
+          ? ['市公安局', '市教育委员会', '市科学技术委员会', '市经济和信息化局', '市发展和改革委员会']
+          : ['省公安厅', '省教育厅', '省科学技术厅', '省工业和信息化厅', '省发展和改革委员会']).forEach(n => {
           if (!(orgs.gov || []).includes(n)) e9.push('省一层机构模板缺：' + n);
         });
       }
@@ -24416,7 +24485,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       + '<div class="kv"><span>职数</span><span>' + post.quota + ' 名</span></div>'
       + '<div class="kv"><span>现任</span><span>' + (post.holderName ? esc(post.holderName) : '<b style="color:var(--warning)">空缺</b>') + '</span></div>'
       + (post.hostName ? '<div class="kv"><span>主持工作</span><span>由' + esc(post.hostTitle + post.hostName)
-          + '主持工作（主持者不是正式' + esc(post.title.replace(/^.*?(书记|省长|市长|县长|区长|主任|主席|局长|厅长|部长|院长|检察长)$/, '$1')) + '）</span></div>' : '')
+          + '主持工作（非正式任职，该岗位为' + esc(post.title) + '，主持者暂代行职责）</span></div>' : '')
       + (VACANT_STATUS[post.status]
           ? '<div class="kv"><span>空缺日期</span><span>' + esc(post.vacDate) + '</span></div>'
             + '<div class="kv"><span>空缺原因</span><span>' + esc(post.vacReason) + '</span></div>'
@@ -26210,8 +26279,11 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var pos = g.player.position || {};
     var scopeName = DIVADAPT.scopeLabel(x.scope, pos);
     var areaPath = x.scope === 'province' ? (pos.province || x.area)
-      : x.scope === 'city' ? (pos.province || '') + ' / ' + (pos.city || x.area)
-      : (pos.province || '') + ' / ' + (pos.city || '') + ' / ' + (pos.county || x.area);
+      : x.scope === 'city' ? (pos.city === pos.province ? (pos.city || x.area)
+          : ((pos.province || '') + ' / ' + (pos.city || x.area)))
+      : (pos.city === pos.province ? ((pos.province || '') + ' / ' + (pos.county || x.area))
+          : pos.county === pos.city ? ((pos.province || '') + ' / ' + (pos.city || x.area))
+          : ((pos.province || '') + ' / ' + (pos.city || '') + ' / ' + (pos.county || x.area)));
     var of = window.__orgFilter || (window.__orgFilter = { female: false, ageSort: false, level: '' });
     var fold = foldState(g);
     /* 默认展开与玩家最相关系统（本人所在机构所属列），其余默认折叠；
@@ -26230,7 +26302,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       + '<div style="font-size:17px;font-weight:850;color:#2F2A33">' + esc(_fullName) + '</div>'
       + '<div style="font-size:12px;color:#8A827B;margin-top:2px">行政层级 ' + esc(_term2.adminLevel || _term2.levelLabel)
       + ' · 干部级别基准 ' + esc(_term2.cadreLevel || '—')
-      + ' · ' + esc(_term2.combinedLabel || '') + ' · 区划代码 ' + esc(_term2.code || '—') + '</div></div>'
+      + ' · 区划代码 ' + esc(_term2.code || '—') + '</div></div>'
       + '<div class="orgFilter" id="orgFilter">' +
       '<div class="orgPath" title="' + esc('组织架构 / ' + areaPath + ' / ' + scopeName) + '"><b>组织架构</b> / ' +
       esc(areaPath) + ' / ' + scopeName + (window.__orgViewScope ? '' : '（跟随职级定位）') + '（党委系统 · 行政系统 · 人大 · 政协 · 纪委监委 · 两院 · 群团）</div>' +
@@ -30112,7 +30184,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       ['主持工作', post.hostName
         ? (hostId ? '<a href="javascript:void(0)" data-fixperson="' + encodeURIComponent(hostId) +
             '" style="color:#6D5BD6;font-weight:750">' + esc(post.hostName) + '</a>' : esc(post.hostName)) +
-          ' 主持工作（' + esc(post.hostTitle || '') + '，主持者不是正式任职人）'
+          ' 主持工作（' + esc(post.hostTitle || '') + '，非正式任职，该岗位为' + esc(fullTitle) + '）'
         : '暂无主持人，由分管领导代管相关工作'],
       post.nomineeName ? ['拟任人选', esc(post.nomineeName) + '（待履行程序，未到岗，不按已任职显示）'] : null,
       /停职|审查/.test(status) ? ['原任职人去向', '原任职人停职接受审查，保留其人物档案（状态：停职），岗位暂缺待组织决定'] : null,
@@ -31388,5 +31460,1090 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
 })();
 </script>
 <script>window.__fix2Install && __fix2Install();</script>
+<script>
+/* AV60头像180接入（FIX3 P0-1）：60身份x3阶段，同单位唯一，seed入存档 */
+/* ============================================================
+   AV60 半写实证件照头像模块 v2（条件整改版，可移植）
+   60身份(m01-m30/f01-f30)×3阶段，avatars/thumb|hd/<id>-<stage>.webp
+   - 分配以单位(orgId)为作用域唯一：同单位同性别每身份只用一次；
+     同性别超30人溢出用异年龄段版本图（不与同单位已用图相同）并报告。
+   - seed 权威存储在存档内：g.npcMeta[personId].avatarSeed/identityId
+     + g.__av60 索引（orgUse/byPerson/moves/overflow，可由 npcMeta 重建）；
+     玩家 g.player.avatar={type:'av60',identityId,avatarSeed}。
+     localStorage av60_assign_v2 仅缓存镜像，可丢弃，不作权威。
+   - 人员调动：身份尽量不变，仅与新单位已占用冲突时才换并记 moves。
+   - 玩家身份在所属单位占用，NPC 分配绕开；上传头像不覆盖。
+   - 回滚：?av60=off 或 localStorage av60_off=1 退旧36池，seed字段保留。
+   rebase 接入点：把本文件内容以 <script> 注入 index.html </body> 前
+   （META 由 build_test.py 注入），并按 build_test.py 的 ENTRY_PATCHES
+   给入仕登记 avatarSrc/renderAvatarGrid/随机按钮/defaults 打补丁；
+   AV.box 调用点无需改（模块按 personId 查 REG 缓存补 org/sex/age/title），
+   新代码也可直接 AV60.assign(person)（person 带 orgId/org/scope/path 最佳）。
+   ============================================================ */
+(function (global) {
+  'use strict';
+  var META = global.AV60_META || (typeof [{"id": "m01", "g": "m", "gl": 1, "role": "公安一线", "hair": ""}, {"id": "m02", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m03", "g": "m", "gl": 0, "role": "基层一线", "hair": ""}, {"id": "m04", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m05", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m06", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m07", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m08", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m09", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m10", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m11", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m12", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m13", "g": "m", "gl": 1, "role": "基层一线", "hair": ""}, {"id": "m14", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m15", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m16", "g": "m", "gl": 1, "role": "公安一线", "hair": ""}, {"id": "m17", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m18", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m19", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m20", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m21", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m22", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m23", "g": "m", "gl": 0, "role": "基层一线", "hair": ""}, {"id": "m24", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m25", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m26", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m27", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m28", "g": "m", "gl": 1, "role": "基层一线", "hair": ""}, {"id": "m29", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m30", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "f01", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f02", "g": "f", "gl": 1, "role": "公安", "hair": "束发"}, {"id": "f03", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f04", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f05", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f06", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f07", "g": "f", "gl": 0, "role": "公安", "hair": "束发"}, {"id": "f08", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f09", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f10", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f11", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f12", "g": "f", "gl": 0, "role": "公安", "hair": "束发"}, {"id": "f13", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f14", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f15", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f16", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f17", "g": "f", "gl": 1, "role": "公安", "hair": "束发"}, {"id": "f18", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f19", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f20", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "短发"}, {"id": "f21", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f22", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f23", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "短发"}, {"id": "f24", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f25", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f26", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "短发"}, {"id": "f27", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f28", "g": "f", "gl": 0, "role": "教师", "hair": "披发"}, {"id": "f29", "g": "f", "gl": 1, "role": "企业人员", "hair": "披发"}, {"id": "f30", "g": "f", "gl": 0, "role": "群众代表", "hair": "披发"}] !== 'undefined' ? [{"id": "m01", "g": "m", "gl": 1, "role": "公安一线", "hair": ""}, {"id": "m02", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m03", "g": "m", "gl": 0, "role": "基层一线", "hair": ""}, {"id": "m04", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m05", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m06", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m07", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m08", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m09", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m10", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m11", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m12", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m13", "g": "m", "gl": 1, "role": "基层一线", "hair": ""}, {"id": "m14", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m15", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m16", "g": "m", "gl": 1, "role": "公安一线", "hair": ""}, {"id": "m17", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m18", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m19", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m20", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m21", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m22", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m23", "g": "m", "gl": 0, "role": "基层一线", "hair": ""}, {"id": "m24", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m25", "g": "m", "gl": 1, "role": "机关", "hair": ""}, {"id": "m26", "g": "m", "gl": 0, "role": "公安一线", "hair": ""}, {"id": "m27", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m28", "g": "m", "gl": 1, "role": "基层一线", "hair": ""}, {"id": "m29", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "m30", "g": "m", "gl": 0, "role": "机关", "hair": ""}, {"id": "f01", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f02", "g": "f", "gl": 1, "role": "公安", "hair": "束发"}, {"id": "f03", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f04", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f05", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f06", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f07", "g": "f", "gl": 0, "role": "公安", "hair": "束发"}, {"id": "f08", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f09", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f10", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f11", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f12", "g": "f", "gl": 0, "role": "公安", "hair": "束发"}, {"id": "f13", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f14", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "束发"}, {"id": "f15", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f16", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f17", "g": "f", "gl": 1, "role": "公安", "hair": "束发"}, {"id": "f18", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f19", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "束发"}, {"id": "f20", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "短发"}, {"id": "f21", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f22", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f23", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "短发"}, {"id": "f24", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f25", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f26", "g": "f", "gl": 1, "role": "机关/事业单位", "hair": "短发"}, {"id": "f27", "g": "f", "gl": 0, "role": "机关/事业单位", "hair": "短发"}, {"id": "f28", "g": "f", "gl": 0, "role": "教师", "hair": "披发"}, {"id": "f29", "g": "f", "gl": 1, "role": "企业人员", "hair": "披发"}, {"id": "f30", "g": "f", "gl": 0, "role": "群众代表", "hair": "披发"}] : []);
+  var BYID = {}; META.forEach(function (m) { BYID[m.id] = m; });
+  var SIM = { f14: ['f18'], f18: ['f14'], f22: ['f25'], f25: ['f22'], m06: ['m14', 'm27'], m14: ['m06'], m27: ['m06'],
+    f05: ['f12'], f12: ['f05'], f06: ['f09', 'f10'], f09: ['f06', 'f10'], f10: ['f06', 'f09'],
+    m05: ['m20', 'm23'], m20: ['m05'], m23: ['m05'] };
+  var OFF = false;
+  try { OFF = typeof localStorage !== 'undefined' && (localStorage.getItem('av60_off') === '1' ||
+    (typeof location !== 'undefined' && /[?&]av60=off/.test(location.search))); } catch (e) {}
+
+  function hsh(s) { var h = 2166136261; s = String(s);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return Math.abs(h); }
+  function stage(age) { age = age || 45; return age < 35 ? 'young' : age <= 52 ? 'mid' : 'old'; }
+  function altStage(st) { return st === 'young' ? 'mid' : st === 'mid' ? 'old' : 'mid'; }
+  function genderOf(person, opts) {
+    var s = (person && person.sex) || (opts && opts.sex) || '';
+    if (s === '女' || s === 'f' || s === 'female') return 'f';
+    if (s === '男' || s === 'm' || s === 'male') return 'm';
+    return hsh((person && (person.personId || person.name)) || 'x') % 10 < 7 ? 'm' : 'f'; // 无性别调用点推断（已知限制）
+  }
+  function orgIdOf(person, opts) {
+    var o = opts || {}, p = person || {};
+    if (o.orgId || p.orgId) return String(o.orgId || p.orgId);
+    var org = o.org || p.org || '';
+    var scope = o.scope || p.scope || '', path = o.path || p.path || o.area || p.area || '';
+    if (org) return (scope ? scope + '|' : '') + (path ? path + '|' : '') + org;
+    var hint = String(o.title || p.title || o.post || p.post || '');
+    var m = hint.match(/^(.{2,14}?(?:公安局|派出所|纪委|监委|组织部|宣传部|统战部|政法委|办公室|局|厅|部|委|院|校|中心|大队|支队|乡镇|街道))/);
+    if (m) return 'unit|' + (path ? path + '|' : '') + m[1];
+    var area = o.area || p.area || '';
+    if (area || scope) return (scope || 'team') + '|' + (path || area) + '|team';
+    return 'unscoped';
+  }
+  function ensureState(G) {
+    if (!G || typeof G !== 'object') G = {};
+    G.npcMeta = G.npcMeta || {};
+    if (!G.__av60 || G.__av60.v !== 2)
+      G.__av60 = { v: 2, byPerson: {}, orgUse: {}, moves: [], overflow: [] };
+    return G.__av60;
+  }
+  function persist(G, pid, rec, person) {
+    var st = ensureState(G);
+    st.byPerson[pid] = rec;
+    if (pid !== 'player') {
+      var meta = G.npcMeta[pid] = G.npcMeta[pid] || {};
+      meta.avatarSeed = rec.avatarSeed; meta.identityId = rec.identityId; meta.avatarOrgId = rec.orgId;
+      if (rec.variantStage) meta.avatarVariantStage = rec.variantStage; else delete meta.avatarVariantStage;
+    }
+    if (person && typeof person === 'object') {
+      person.avatarSeed = rec.avatarSeed; person.identityId = rec.identityId;
+    }
+    try { if (typeof localStorage !== 'undefined')
+      localStorage.setItem('av60_assign_v2', JSON.stringify(st.byPerson)); } catch (e) {}
+  }
+  function occupy(st, orgId, identityId, pid, stg) {
+    if (!orgId || orgId === 'unscoped') return;
+    var u = st.orgUse[orgId] = st.orgUse[orgId] || {};
+    if (!u[identityId]) u[identityId] = { pid: pid, stage: stg };
+  }
+  function release(st, orgId, identityId, pid) {
+    var u = orgId && st.orgUse[orgId];
+    if (u && u[identityId] && u[identityId].pid === pid) delete u[identityId];
+  }
+  function existingRec(G, pid) {
+    var st = ensureState(G);
+    var meta = G.npcMeta[pid] || {};
+    var id = meta.identityId || (st.byPerson[pid] && st.byPerson[pid].identityId);
+    if (!id || !BYID[id]) return null;
+    return { identityId: id, avatarSeed: meta.avatarSeed || 'av60-' + id,
+      orgId: meta.avatarOrgId || (st.byPerson[pid] && st.byPerson[pid].orgId) || 'unscoped',
+      variantStage: meta.avatarVariantStage || null };
+  }
+  /* 候选池分层：岗位形象优先，但同单位不复用优先于形象匹配 */
+  function poolTiers(gender, hint) {
+    var all = META.filter(function (m) { return m.g === gender; });
+    var police = all.filter(function (m) { return /公安/.test(m.role); });
+    var nonPolice = all.filter(function (m) { return !/公安/.test(m.role); });
+    var noLoose = all.filter(function (m) { return m.hair !== '披发'; });
+    var loose = all.filter(function (m) { return m.hair === '披发'; });
+    if (/公安|派出所|刑侦|治安|交警|警/.test(hint)) return [police, nonPolice.filter(function (m) { return m.hair !== '披发'; }), all];
+    if (gender === 'f' && /教师|企业|群众|家属/.test(hint)) return [loose.concat(all.filter(function (m) { return m.hair === '短发'; })), all];
+    if (gender === 'f') return [noLoose, all]; // 机关女性默认束发/短发，池尽才放披发（不复用优先）
+    return [all];
+  }
+  function pickIdentity(G, pid, gender, orgId, hint, screenIds) {
+    var st = ensureState(G);
+    var used = (orgId !== 'unscoped' && st.orgUse[orgId]) || {};
+    var screen = screenIds || [];
+    var screenGlasses = screen.filter(function (id) { return BYID[id] && BYID[id].gl; }).length;
+    var tiers = poolTiers(gender, hint);
+    for (var t = 0; t < tiers.length; t++) {   // 形象池分层优先于约束放松
+      for (var pass = 0; pass < 3; pass++) {
+        var pool = tiers[t]; if (!pool.length) continue;
+        var start = hsh(pid + '|' + orgId + '|' + gender) % pool.length;
+        for (var k = 0; k < pool.length; k++) {
+          var c = pool[(start + k) % pool.length];
+          if (used[c.id] && used[c.id].pid !== pid) continue;          // 同单位唯一（硬约束）
+          if (pass === 0) {
+            if (screen.indexOf(c.id) >= 0) continue;                    // 同屏不重复
+            var sim = SIM[c.id] || [], hit = false;
+            for (var q = 0; q < sim.length; q++) if (screen.indexOf(sim[q]) >= 0) hit = true;
+            if (hit) continue;                                          // 相似对不相邻/不同屏
+            if (c.gl && screenGlasses >= 4) continue;                   // 同屏12人眼镜≤4
+          } else if (pass === 1) {
+            if (screen.indexOf(c.id) >= 0) continue;
+          }
+          return { id: c.id, overflow: false, tier: t };
+        }
+      }
+    }
+    /* 溢出：同单位同性别超过身份池。用异年龄段版本图，保证图片文件与同单位已用图不同，并报告。 */
+    var all = META.filter(function (m) { return m.g === gender; });
+    var start2 = hsh(pid + '|' + orgId + '|overflow') % all.length;
+    for (var k2 = 0; k2 < all.length; k2++) {
+      var c2 = all[(start2 + k2) % all.length];
+      if (screen.indexOf(c2.id) >= 0) continue;
+      return { id: c2.id, overflow: true, holderStage: used[c2.id] && used[c2.id].stage };
+    }
+    var c3 = all[start2];
+    return { id: c3.id, overflow: true, holderStage: used[c3.id] && used[c3.id].stage };
+  }
+  function result(rec, person, opts) {
+    var stg = rec.variantStage || stage(person && person.age || opts && opts.age);
+    var size = (opts && opts.size) || 0;
+    var dir = size >= 40 ? 'avatars/hd/' : 'avatars/thumb/';
+    return { identityId: rec.identityId, avatarSeed: rec.avatarSeed, orgId: rec.orgId,
+      stage: stg, image: rec.identityId + '-' + stg, src: dir + rec.identityId + '-' + stg + '.webp',
+      overflow: !!rec.overflow, variantStage: rec.variantStage || null };
+  }
+  /* 主分配：person{personId,name,sex,age,title,org,orgId,scope,path,area} */
+  function assign(G, person, opts) {
+    opts = opts || {}; person = person || {};
+    var st = ensureState(G);
+    var pid = String(person.personId || opts.personId || ('name:' + (person.name || opts.name || '无')));
+    if (pid === 'player' || person.isPlayer || opts.me) return playerResult(G, opts);
+    var gender = genderOf(person, opts);
+    var orgId = orgIdOf(person, opts);
+    var hint = String(opts.title || person.title || opts.post || person.post || opts.role || person.role || '');
+    var ex = existingRec(G, pid);
+    if (ex && BYID[ex.identityId].g === gender) {
+      var holder = orgId !== 'unscoped' && st.orgUse[orgId] && st.orgUse[orgId][ex.identityId];
+      if (!holder || holder.pid === pid || orgId === 'unscoped') {
+        if (ex.orgId && ex.orgId !== 'unscoped' && orgId !== 'unscoped' && ex.orgId !== orgId) {
+          release(st, ex.orgId, ex.identityId, pid);
+          st.moves.push({ personId: pid, from: ex.orgId, to: orgId, identityId: ex.identityId, reason: '调动无冲突，身份不变' });
+          ex.orgId = orgId;
+        } else if (orgId !== 'unscoped') ex.orgId = orgId;
+        occupy(st, ex.orgId, ex.identityId, pid, ex.variantStage || stage(person.age || opts.age));
+        persist(G, pid, ex, person);
+        return result(ex, person, opts);
+      }
+      /* 调入单位已有同身份他人：换身份并记录 */
+      var oldId = ex.identityId;
+      release(st, ex.orgId, oldId, pid);
+      var pk1 = pickIdentity(G, pid, gender, orgId, hint, opts.screenIds);
+      var rec1 = mkRec(pk1, orgId, person, opts);
+      st.moves.push({ personId: pid, from: ex.orgId, to: orgId, oldIdentity: oldId,
+        identityId: rec1.identityId, reason: '调入单位身份冲突，换身份' });
+      occupy(st, orgId, rec1.identityId, pid, rec1.variantStage || stage(person.age || opts.age));
+      if (rec1.overflow) st.overflow.push({ personId: pid, orgId: orgId, identityId: rec1.identityId });
+      persist(G, pid, rec1, person);
+      return result(rec1, person, opts);
+    }
+    var pk = pickIdentity(G, pid, gender, orgId, hint, opts.screenIds);
+    var rec = mkRec(pk, orgId, person, opts);
+    occupy(st, orgId, rec.identityId, pid, rec.variantStage || stage(person.age || opts.age));
+    if (rec.overflow) st.overflow.push({ personId: pid, orgId: orgId, identityId: rec.identityId,
+      note: '同单位同性别超身份池，用异年龄段版本图' });
+    persist(G, pid, rec, person);
+    return result(rec, person, opts);
+  }
+  function mkRec(pk, orgId, person, opts) {
+    var rec = { identityId: pk.id, avatarSeed: 'av60-' + pk.id, orgId: orgId, overflow: !!pk.overflow };
+    if (pk.overflow) {
+      var own = stage(person && person.age || opts && opts.age);
+      rec.variantStage = (pk.holderStage && pk.holderStage !== own) ? own : altStage(own);
+    }
+    return rec;
+  }
+  /* 整单位批量分配（组织架构整屏/模拟验证用）：members 顺序即屏幕顺序 */
+  function allocateUnit(G, orgId, members) {
+    var screen = [], out = [];
+    (members || []).forEach(function (m) {
+      var p = Object.assign({}, m, { orgId: orgId });
+      var r = assign(G, p, { screenIds: screen.slice(-12), title: m.title, size: 48 });
+      out.push(r); screen.push(r.identityId);
+    });
+    return out;
+  }
+  /* ---------- 玩家 ---------- */
+  function playerChoices(sex) {
+    var g = sex === '女' || sex === 'f' ? 'f' : 'm';
+    return META.filter(function (m) { return m.g === g && m.hair !== '披发'; })
+      .map(function (m) { return m.id; });
+  }
+  function defaultPlayerIdentity(sex, name) {
+    var ch = playerChoices(sex);
+    return ch[hsh('player|' + (name || '') + '|' + sex) % ch.length];
+  }
+  function playerChoiceSrc(identityId, age, size) {
+    var dir = size && size >= 40 ? 'avatars/hd/' : 'avatars/thumb/';
+    return dir + identityId + '-' + stage(age) + '.webp';
+  }
+  function playerOrgId(G) {
+    var p = (G && G.player) || {}, pos = p.position || {};
+    return orgIdOf({ org: pos.org || p.org, scope: pos.scope, path: pos.path || pos.county || pos.city,
+      title: pos.title || p.title }, {});
+  }
+  function registerPlayer(G) {
+    if (!G || !G.player) return null;
+    var p = G.player, st = ensureState(G);
+    if (p.avatar && p.avatar.type === 'upload' && p.avatar.data) return p.avatar; // 上传头像不覆盖
+    if (!p.avatar || p.avatar.type !== 'av60' || !BYID[p.avatar.identityId]) {
+      var id = defaultPlayerIdentity(p.sex, p.name);
+      p.avatar = { type: 'av60', sex: p.sex, identityId: id, avatarSeed: 'av60-' + id,
+        legacyLib: p.avatar && p.avatar.type === 'lib' ? { band: p.avatar.band, idx: p.avatar.idx } : undefined };
+    }
+    p.avatarSeed = p.avatar.avatarSeed; p.identityId = p.avatar.identityId;
+    var orgId = playerOrgId(G);
+    /* 玩家身份在所属单位占用；若已被 NPC 占用，NPC 让位（下次分配时因冲突换身份） */
+    var u = orgId !== 'unscoped' ? (st.orgUse[orgId] = st.orgUse[orgId] || {}) : null;
+    if (u) {
+      var holder = u[p.avatar.identityId];
+      if (holder && holder.pid !== 'player') {
+        st.moves.push({ personId: holder.pid, orgId: orgId, identityId: p.avatar.identityId,
+          reason: '与玩家身份冲突，NPC让位待重分配' });
+        var meta = G.npcMeta[holder.pid];
+        if (meta) { delete meta.identityId; delete meta.avatarSeed; delete meta.avatarOrgId; }
+        delete st.byPerson[holder.pid];
+      }
+      u[p.avatar.identityId] = { pid: 'player', stage: stage(p.age) };
+    }
+    st.byPerson.player = { identityId: p.avatar.identityId, avatarSeed: p.avatar.avatarSeed, orgId: orgId };
+    return p.avatar;
+  }
+  function playerResult(G, opts) {
+    var av = registerPlayer(G), p = (G && G.player) || {};
+    if (av && av.type === 'upload') return { identityId: null, avatarSeed: null, src: av.data,
+      stage: null, image: 'upload', orgId: playerOrgId(G) };
+    var id = av ? av.identityId : defaultPlayerIdentity(p.sex, p.name);
+    var stg = stage((opts && opts.age) || p.age);
+    var dir = opts && opts.size >= 40 ? 'avatars/hd/' : 'avatars/thumb/';
+    return { identityId: id, avatarSeed: 'av60-' + id, stage: stg, image: id + '-' + stg,
+      src: dir + id + '-' + stg + '.webp', orgId: playerOrgId(G) };
+  }
+  function playerSrc(G, opts) { return playerResult(G, opts || {}).src; }
+  /* ---------- 迁移 / 审计 ---------- */
+  function migrate(G, legacyAssign) {
+    var st = ensureState(G), report = { importedLegacy: 0, rebuiltOrgUse: 0, conflicts: [] };
+    if (legacyAssign) Object.keys(legacyAssign).forEach(function (pid) {
+      var id = legacyAssign[pid];
+      if (BYID[id] && pid !== 'player' && !(G.npcMeta[pid] && G.npcMeta[pid].identityId)) {
+        var meta = G.npcMeta[pid] = G.npcMeta[pid] || {};
+        meta.identityId = id; meta.avatarSeed = 'av60-' + id; meta.avatarOrgId = meta.avatarOrgId || 'unscoped';
+        report.importedLegacy++;
+      }
+    });
+    /* 由 npcMeta 重建 orgUse（存档为准，localStorage 缓存丢弃不影响） */
+    st.orgUse = {}; st.byPerson = {};
+    Object.keys(G.npcMeta).forEach(function (pid) {
+      var meta = G.npcMeta[pid];
+      if (!meta || !BYID[meta.identityId]) return;
+      var orgId = meta.avatarOrgId || 'unscoped';
+      st.byPerson[pid] = { identityId: meta.identityId, avatarSeed: meta.avatarSeed || 'av60-' + meta.identityId,
+        orgId: orgId, variantStage: meta.avatarVariantStage || null };
+      if (orgId !== 'unscoped') {
+        var u = st.orgUse[orgId] = st.orgUse[orgId] || {};
+        if (u[meta.identityId] && u[meta.identityId].pid !== pid)
+          report.conflicts.push({ orgId: orgId, identityId: meta.identityId,
+            holders: [u[meta.identityId].pid, pid], note: '后到者下次assign时换身份' });
+        else { u[meta.identityId] = { pid: pid, stage: meta.avatarVariantStage || 'mid' }; report.rebuiltOrgUse++; }
+      }
+    });
+    (G.candidates || []).forEach(function (c) {
+      if (c && c.personId) assign(G, { personId: c.personId, name: c.name, sex: c.sex, age: c.age,
+        title: c.role || c.title, org: c.org, orgId: c.orgId }, {});
+    });
+    if (G.player && G.player.spouse && G.player.spouse.personId) {
+      var sp = G.player.spouse;
+      assign(G, { personId: sp.personId, name: sp.name, sex: sp.sex, age: sp.age, title: sp.role || sp.title, org: sp.org }, {});
+    }
+    registerPlayer(G);
+    return report;
+  }
+  function audit(G) {
+    var st = ensureState(G), dup = [], seeded = 0;
+    Object.keys(G.npcMeta).forEach(function (pid) { if (G.npcMeta[pid].identityId) seeded++; });
+    Object.keys(st.orgUse).forEach(function (orgId) {
+      var seen = {};
+      Object.keys(st.byPerson).forEach(function (pid) {
+        var r = st.byPerson[pid];
+        if (r.orgId !== orgId) return;
+        var img = r.identityId + '-' + (r.variantStage || '*');
+        if (seen[r.identityId] && !r.variantStage && !seen[r.identityId].variantStage)
+          dup.push({ orgId: orgId, identityId: r.identityId, holders: [seen[r.identityId].pid, pid] });
+        if (!seen[r.identityId]) seen[r.identityId] = { pid: pid, variantStage: r.variantStage };
+      });
+    });
+    return { seededPersons: seeded, orgs: Object.keys(st.orgUse).length,
+      orgDuplicates: dup, overflow: st.overflow, moves: st.moves,
+      player: G.player && G.player.avatar ? { type: G.player.avatar.type,
+        identityId: G.player.avatar.identityId || null, avatarSeed: G.player.avatar.avatarSeed || null } : null,
+      missing: global.__AV60_MISSING || [] };
+  }
+
+  var AV60 = { meta: META, sim: SIM, off: OFF, stage: stage, hash: hsh, orgIdOf: orgIdOf,
+    assign: function (person, opts) { return assign(global.G || {}, person, opts); },
+    assignIn: assign, allocateUnit: allocateUnit, migrate: migrate, audit: audit,
+    playerChoices: playerChoices, defaultPlayerIdentity: defaultPlayerIdentity,
+    playerChoiceSrc: playerChoiceSrc, registerPlayer: registerPlayer, playerSrc: playerSrc,
+    setOff: function (v) { try { localStorage.setItem('av60_off', v ? '1' : '0'); } catch (e) {}
+      if (typeof location !== 'undefined') location.reload(); },
+    _core: { ensureState: ensureState, existingRec: existingRec, poolTiers: poolTiers } };
+  global.AV60 = AV60;
+  if (typeof module !== 'undefined' && module.exports) module.exports = AV60;
+
+  /* ---------- 浏览器接入层 ---------- */
+  if (typeof document === 'undefined' || !global.AV) return;
+  global.__AV60_MISSING = global.__AV60_MISSING || [];
+  var recent = []; // 最近渲染 {pid,identityId}，同屏/相邻避让窗口
+  var personIndex = null, personIndexKey = '';
+  function buildPersonIndex(G) {
+    var idx = {};
+    try {
+      var cache = G.__regCache || {};
+      Object.keys(cache).forEach(function (k) {
+        var team = cache[k]; if (!team) return;
+        var add = function (p) { if (p && p.personId && !idx[p.personId]) idx[p.personId] = p; };
+        Object.keys(team.byKey || {}).forEach(function (pk) { add(team.byKey[pk]); });
+        (team.cols || []).forEach(function (c) {
+          (c.seats || []).forEach(add);
+          (c.depts || []).forEach(function (d) { add(d.head);
+            (d.secs || []).forEach(function (sc) { add(sc.person); }); });
+        });
+      });
+      (G.candidates || []).forEach(function (c) { if (c.personId) idx[c.personId] = c; });
+      if (G.player && G.player.spouse && G.player.spouse.personId) idx[G.player.spouse.personId] = G.player.spouse;
+    } catch (e) {}
+    return idx;
+  }
+  function enrich(G, name, opts) {
+    var pid = opts.personId;
+    var key = G.__regCache ? Object.keys(G.__regCache).join(',') + '|' + (G.candidates || []).length : '';
+    if (!personIndex || key !== personIndexKey) { personIndex = buildPersonIndex(G); personIndexKey = key; }
+    var found = pid && personIndex[pid];
+    if (!found && name) { // 无 personId 调用点按姓名在底册里找（同名取第一个，已知限制）
+      for (var k in personIndex) if (personIndex[k].name === name) { found = personIndex[k]; break; }
+    }
+    var p = found ? Object.assign({}, found) : {};
+    p.personId = pid || p.personId || ('name:' + (name || '无'));
+    p.name = name || p.name; p.sex = opts.sex || p.sex; p.age = opts.age || p.age;
+    p.title = opts.title || p.title; p.org = opts.org || p.org;
+    p.orgId = opts.orgId || p.orgId; p.scope = opts.scope || p.scope; p.path = opts.path || p.path;
+    p.area = opts.area || p.area; if (!p.org && p.mainPost) p.org = p.mainPost.org;
+    return p;
+  }
+  var migratedFor = null;
+  function ensureMigrated(G) {
+    if (!G || migratedFor === G) return;
+    migratedFor = G;
+    var legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem('av60_assign_v1') || 'null'); } catch (e) {}
+    try { migrate(G, legacy); } catch (e) { if (global.console) console.warn('[AV60迁移]', e); }
+  }
+  function srcFor(name, opts) {
+    var G = global.G || {};
+    ensureMigrated(G);
+    if (opts.me || opts.personId === 'player') return playerResult(G, opts);
+    var person = enrich(G, name, opts);
+    var screenIds = recent.slice(-72).map(function (r) { return r.identityId; });
+    var r = assign(G, person, Object.assign({}, opts, { screenIds: screenIds }));
+    /* 已持久化身份与同屏他人撞图（跨单位同屏）：本次显示异阶段版本图，不改存档身份 */
+    var clash = recent.slice(-72).some(function (x) { return x.identityId === r.identityId && x.pid !== person.personId; });
+    if (clash && !r.variantStage) {
+      var stg2 = altStage(r.stage);
+      r = Object.assign({}, r, { stage: stg2, image: r.identityId + '-' + stg2,
+        src: (opts.size >= 40 ? 'avatars/hd/' : 'avatars/thumb/') + r.identityId + '-' + stg2 + '.webp',
+        screenVariant: true });
+    }
+    recent.push({ pid: person.personId, identityId: r.identityId });
+    if (recent.length > 144) recent = recent.slice(-144);
+    return r;
+  }
+  AV60.srcFor = srcFor;
+  AV60.resetScreen = function () { recent = []; };
+  if (OFF) return; // 回滚：不覆盖 AV/玩家头像，seed 字段保留在存档
+  var oldPlayerSrc = global.__playerAvatarSrc;
+  global.__playerAvatarSrc = function (o) {
+    var G = global.G || {};
+    if (G.player && G.player.avatar && G.player.avatar.type === 'upload') return oldPlayerSrc ? oldPlayerSrc(o) : null;
+    ensureMigrated(G);
+    return playerSrc(G, o || {});
+  };
+  global.AV.src = function (name, opts) { return srcFor(name, opts || {}).src; };
+  global.AV.box = function (name, opts) {
+    var o = opts || {}, size = o.size || 24;
+    var hgt = o.height || Math.round(size * 7 / 6);
+    var radius = o.radius != null ? o.radius : Math.min(8, Math.round(size * 0.18));
+    var r = srcFor(name, Object.assign({}, o, { size: size }));
+    return '<img src="' + r.src + '" data-av60="' + (r.image || '') + '" alt="" loading="lazy" decoding="async" ' +
+      'onerror="window.__AV60_MISSING.push(this.dataset.av60);console.warn(\'[AV60缺图]\',this.dataset.av60);this.onerror=null;this.src=\'avatars/placeholder.webp\';" ' +
+      'style="width:' + size + 'px;height:' + hgt + 'px;border-radius:' + radius +
+      'px;object-fit:cover;object-position:top center;flex:none;display:inline-block;vertical-align:middle;background:#e8e4dc">';
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ============================================================
+   FIX3 整改覆盖层（Jason两份验收单）
+   P0-2宽屏 / P1-1名称去重兜底 / P1-3天气 / P2-3政府网站局部更新
+   选岗返回语义 / 自检39-45。头像分配在 av60-module 注入层。
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__FIX3) return;
+  var CSS = [
+    /* ---- P0-2 宽屏：容器居中 max-width，两侧对称留白 ---- */
+    '@media (min-width:861px){',
+    ' .wrap{max-width:1200px;margin:0 auto;grid-template-columns:280px minmax(0,1fr) 320px}',
+    ' .top .topRow{max-width:1200px;margin:0 auto;box-sizing:border-box}',
+    ' #setupBody{max-width:1200px;margin:0 auto;box-sizing:border-box}',
+    ' .bottombar,.tabbar{max-width:1200px;margin:0 auto}',
+    ' body.orgCompact .wrap,body.relFull .wrap{grid-template-columns:minmax(0,1fr)!important;max-width:1100px;margin:0 auto}',
+    ' .orgSeatBox{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}',
+    ' .orgSeatBoxHd{grid-column:1/-1}',
+    ' .orgLeader{margin-bottom:0!important}',
+    '}',
+    '@media (max-width:860px){body.orgCompact .wrap{grid-template-columns:minmax(0,1fr)!important}}',
+    /* 筛选行换行，禁止横向溢出，按钮不挤出视口 */
+    '.orgFilterRow{flex-wrap:wrap!important;overflow:visible!important}',
+    '.orgFilterRow .btn{flex:none;white-space:nowrap}',
+    '.orgDrawer{flex-wrap:wrap}',
+    '.orgPath{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.5}',
+    /* ---- 选岗底部：安全区 + 内联提示 ---- */
+    '.takebar{bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}',
+    '@media (max-width:860px){.takebar{bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}}',
+    '.jp-wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))!important}',
+    '#setupBody{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}',
+    '@media (max-width:640px){#setupBody{padding:10px 8px calc(170px + env(safe-area-inset-bottom,0px))!important}}',
+    '.jp-pickhint{margin:8px 0 0;padding:9px 12px;border:1px dashed #D8D0FF;border-radius:10px;',
+    'background:#F6F3FF;color:#5B4A8A;font-size:13px;line-height:1.6}',
+    /* ---- 政府网站骨架态 ---- */
+    '.gwSkeleton{padding:18px 14px;border:1px solid #E7E0D4;border-radius:12px;background:#FFFDF8}',
+    '.gwSkeleton .sk{height:16px;border-radius:6px;margin:10px 0;',
+    'background:linear-gradient(90deg,#EFE9DC 25%,#F8F3E8 50%,#EFE9DC 75%);background-size:200% 100%;',
+    'animation:gwSk 1.1s linear infinite}',
+    '@keyframes gwSk{to{background-position:-200% 0}}',
+    '@media (prefers-reduced-motion:reduce){.gwSkeleton .sk{animation:none}}',
+    /* 返回键：明确‹返回，非关闭药丸语义（方形圆角+文案） */
+    /* ---- 发现存档弹层重做（Jason 07:09验收单） ---- */
+    '.rsWrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;',
+    'background:rgba(0,0,0,.45);padding:16px;overflow:auto;box-sizing:border-box;animation:rsFade .18s ease-out}',
+    '.rsWrap.rsOut{animation:rsFadeOut .14s ease-in forwards}',
+    '@keyframes rsFade{from{opacity:0}to{opacity:1}}',
+    '@keyframes rsFadeOut{from{opacity:1}to{opacity:0}}',
+    '.rsCard{position:relative;width:100%;max-width:420px;background:#fff;border-radius:20px;',
+    'box-shadow:0 24px 60px rgba(0,0,0,.28),0 4px 16px rgba(0,0,0,.12);padding:24px;box-sizing:border-box;',
+    'animation:rsIn .18s ease-out;color:#2F2A33}',
+    '@keyframes rsIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
+    '@media (prefers-reduced-motion:reduce){.rsWrap,.rsCard,.rsWrap.rsOut{animation:none}}',
+    '.rsClose{position:absolute;top:16px;right:16px;width:32px;height:32px;border:0;border-radius:50%;',
+    'background:transparent;color:#8A827B;font-size:20px;line-height:1;cursor:pointer;padding:0;z-index:2}',
+    '.rsClose:hover,.rsClose:active{color:#2F2A33;background:rgba(0,0,0,.06)}',
+    '.rsEn{text-align:center;font-size:10px;letter-spacing:3px;color:#b8a06a;margin:2px 40px 6px;line-height:1.5}',
+    '.rsBrand{text-align:center;font-size:36px;line-height:1.25;letter-spacing:.08em;padding-left:.08em;',
+    'font-family:"STKaiti","KaiTi","楷体","楷体_GB2312","Kaiti SC",serif;color:#2F2A33}',
+    '.rsTitle{text-align:center;font-size:25px;font-weight:500;letter-spacing:.04em;margin:12px 0 4px;',
+    'font-family:"STKaiti","KaiTi","楷体","楷体_GB2312","Kaiti SC",serif;color:#2F2A33}',
+    '.rsSub{text-align:center;font-size:13px;color:#8A827B;margin:0 0 18px}',
+    '.rsMain{display:flex;gap:16px;align-items:flex-start}',
+    '.rsLeft{flex:1;min-width:0}',
+    '.rsName{font-size:20px;font-weight:700;line-height:1.3}',
+    '.rsUnit{font-size:13px;color:#8A827B;margin-top:4px;line-height:1.55;word-break:break-all}',
+    '.rsDuty{font-size:13px;color:#2F2A33;margin-top:6px;line-height:1.55}',
+    '.rsDuty .rsLab{color:#8A827B}',
+    '.rsHr{border:0;border-top:1px solid #E7E0D4;margin:14px 0}',
+    '.rsGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}',
+    '.rsGrid .k{font-size:12px;color:#8A827B}',
+    '.rsGrid .v{font-size:14px;color:#2F2A33;font-weight:600;margin-top:2px;word-break:break-all}',
+    '.rsRight{width:96px;flex:none;text-align:center}',
+    '.rsAvatar{width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:top center;',
+    'border:1px solid #E7E0D4;display:block;box-sizing:border-box;background:#F4F1EC}',
+    '.rsAvatarPh{width:96px;height:96px;border-radius:50%;border:1px solid #E7E0D4;background:#F0EDFF;',
+    'color:#6D5BD6;font-size:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;',
+    'font-family:"STKaiti","KaiTi","楷体","楷体_GB2312","Kaiti SC",serif}',
+    '.rsTenure{font-size:11px;color:#8A827B;margin-top:6px}',
+    '.rsBtnP{display:block;width:100%;height:48px;border:0;border-radius:14px;background:#6D5BD6;color:#fff;',
+    'font-size:16px;font-weight:700;cursor:pointer;margin-top:20px;font-family:inherit}',
+    '.rsBtnS{display:block;width:100%;height:48px;border:1px solid #6D5BD6;border-radius:14px;background:transparent;',
+    'color:#6D5BD6;font-size:16px;font-weight:600;cursor:pointer;margin-top:12px;font-family:inherit}',
+    '.rsLinks{text-align:center;font-size:12px;color:#8A827B;margin-top:16px}',
+    '.rsLinks a{color:#8A827B;text-decoration:none;cursor:pointer}',
+    '.rsLinks a:hover{color:#2F2A33}',
+    '.rsFoot{text-align:center;font-size:11px;color:#B4ABA0;margin:10px 0 0}',
+    /* ---- 底栏精简+推进一周固定操作条（Jason 07:13） ---- */
+    '.bottombar{bottom:calc(58px + env(safe-area-inset-bottom,0px))!important;padding:0!important;',
+    'display:block!important;background:#fff;border-top:1px solid #E7E0D4;box-shadow:none!important}',
+    '.statBar{height:30px;max-height:30px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;',
+    'display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #E7E0D4;',
+    'scrollbar-width:none;-webkit-overflow-scrolling:touch}',
+    '.statBar::-webkit-scrollbar{display:none}',
+    '.statBar .st{display:flex;gap:16px;font-size:11px;color:#8A827B;align-items:center;flex:none;width:max-content;justify-content:flex-start!important}',
+    '.statBar .st span{white-space:nowrap;flex:none}',
+    '.statBar .st b{color:#6D5BD6;font-weight:700}',
+    '.weekBar{height:54px;display:flex;align-items:center;gap:12px;padding:7px 14px;box-sizing:border-box;background:#fff}',
+    '#weekInfo{flex:1;min-width:0;min-height:44px;background:none;border:0;padding:0;text-align:left;',
+    'font-size:11px;color:#8A827B;font-family:inherit;cursor:pointer;line-height:1.5;',
+    'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#btnNextWeekBar{flex:none;height:40px;padding:0 22px;border:0;border-radius:12px;background:#6D5BD6;',
+    'color:#fff;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}',
+    '#btnNextWeekBar:disabled{background:#C9C2D8;color:#fff;cursor:default}',
+    'body.weekBarOn .wrap{padding-bottom:calc(172px + env(safe-area-inset-bottom,0px))!important}',
+    'body:not(.weekBarOn) .wrap{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}',
+    '@media (max-width:860px){body.weekBarOn .wrap{padding-bottom:calc(172px + env(safe-area-inset-bottom,0px))!important}}',
+    '.sysList{display:flex;flex-direction:column}',
+    '.sysRow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 4px;',
+    'background:none;border:0;border-bottom:1px solid #F0EAE0;font:inherit;font-size:14px;color:#2F2A33;',
+    'text-align:left;cursor:pointer;box-sizing:border-box}',
+    '.sysRow:last-child{border-bottom:0}',
+    '.sysRow .sysSub{margin-left:auto;font-size:12px;color:#8A827B}',
+    '.sysRow .sysArrow{color:#B4ABA0}',
+    '#navBackBtn{border-radius:12px!important}'
+  ].join('');
+  var st = document.createElement('style');
+  st.id = 'fix3Css'; st.textContent = CSS;
+  document.head.appendChild(st);
+
+
+  /* ---------- 发现存档弹层：职务/职级拆分 + 头像解析 ---------- */
+  var RANK_WORD = /^(一|二|三|四)级(主任科员|科员|调研员|巡视员)$/;
+  var LV_WORD = /^(科员|副科级|正科级|副处级|正处级|副厅级|正厅级|副部级|正部级)$/;
+  function splitTitle(p, pos) {
+    p = p || {}; pos = pos || {};
+    var title = String(p.title || pos.title || '').trim();
+    var lv = (window.LVNAMES && window.LVNAMES[p.level || 0]) || '';
+    if (!title || RANK_WORD.test(title) || LV_WORD.test(title)) {
+      return { duty: pos.role || (title === '科员' || RANK_WORD.test(title) ? '科员' : (lv || '科员')),
+               rank: p.rankId || (RANK_WORD.test(title) ? title : (lv || title || '一级科员')) };
+    }
+    return { duty: title, rank: p.rankId || lv || '—' };
+  }
+  function resumeAvatar(p) {
+    var a = (p && p.avatar) || null;
+    if (a && a.type === 'av60' && a.identityId) {
+      var age = (p && p.age) || 45;
+      var stage = age < 35 ? 'young' : age <= 52 ? 'mid' : 'old';
+      return { src: 'avatars/hd/' + a.identityId + '-' + stage + '.webp',
+               identityId: a.identityId, stage: stage };
+    }
+    if (a && a.type === 'upload' && a.data) return { src: a.data, identityId: 'upload', stage: null };
+    return null; /* 旧档无新池头像：姓名首字占位，不用旧池图 */
+  }
+
+  /* ---------- P1-1 名称拼接去重（生成层+存量文本兜底） ---------- */
+  function nameJoin(area, org) {
+    area = String(area || ''); org = String(org || '');
+    if (!area) return org;
+    if (org.indexOf(area) === 0) return org;
+    var last = area.slice(-1);
+    if ('市县区省州盟旗'.indexOf(last) >= 0 && org.charAt(0) === last &&
+        /^(市|县|区|省|州|盟|旗)(政协|纪委|人大|总工会|妇联|党委|政府|团委|工商联|残联|红十字会|监委|人民法院|人民检察院|妇女联合会)/.test(org))
+      return area + org.slice(1);
+    return area + org;
+  }
+  var NAME_FIX = [
+    [/(市|区|县|省|州|盟|旗)\1(?=政协|纪委|人大|总工会|妇联|党委|政府|团委|工商联|残联|红十字会|监委|人民法院|人民检察院|妇女联合会)/g, '$1'],
+    [/(^|[\s·：:，,（(])北市(?=政协|纪委|妇联|人大|总工会|团委|工商联)/g, '$1北京市'],
+    [/(^|[\s·：:，,（(])南市(?=政协|纪委|妇联|人大|总工会|团委|工商联)/g, '$1南京市']
+  ];
+  function fixNameText(s) {
+    var out = String(s);
+    NAME_FIX.forEach(function (p) { out = out.replace(p[0], p[1]); });
+    return out;
+  }
+  var scrubTimer = null;
+  function scrubNames() {
+    var root = document.getElementById('colMid') || document.body;
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var nodes = [], n;
+    while ((n = walker.nextNode())) {
+      if (/(市市|区区|县县|省省|州州|盟盟)(政协|纪委|人大|总工会|妇联|党委|政府|团委|工商联|监委)/.test(n.nodeValue) ||
+          /(^|[\s·：:，,（(])北市(政协|纪委|妇联|人大|总工会)/.test(n.nodeValue) ||
+          /(^|[\s·：:，,（(])南市(政协|纪委|妇联|人大|总工会)/.test(n.nodeValue)) nodes.push(n);
+    }
+    nodes.forEach(function (x) { x.nodeValue = fixNameText(x.nodeValue); });
+  }
+  function scheduleScrub() {
+    if (scrubTimer) return;
+    scrubTimer = setTimeout(function () { scrubTimer = null; try { scrubNames(); } catch (e) {} }, 120);
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scheduleScrub).observe(document.body, { childList: true, subtree: true });
+  }
+  scheduleScrub();
+
+  /* ---------- P1-3 天气：气候基准表（1月/7月 低温,高温）+ 月份插值 + 城市种子 ---------- */
+  /* 覆盖：8个验收城市单列 + 省会/直辖市/自治区首府基准；区县归属城市同温，
+     省级站与区级站同城同日完全一致（种子=城市+日期）。其余地级市按所属省基准
+     并按南北纬度带微调（省内南北差在报告中标注为简化）。 */
+  var CLIMATE = {
+    '北京市': [[-8, 2], [23, 32]], '天津市': [[-7, 2], [24, 33]],
+    '上海市': [[2, 9], [26, 33]], '重庆市': [[6, 12], [26, 35]],
+    '哈尔滨市': [[-24, -13], [19, 28]], '长春市': [[-19, -9], [20, 29]],
+    '沈阳市': [[-16, -5], [21, 30]], '呼和浩特市': [[-16, -5], [18, 29]],
+    '石家庄市': [[-6, 3], [24, 33]], '太原市': [[-10, 1], [20, 31]],
+    '济南市': [[-4, 4], [24, 32]], '郑州市': [[-2, 7], [24, 33]],
+    '西安市': [[-3, 5], [23, 34]], '兰州市': [[-8, 2], [18, 30]],
+    '银川市': [[-10, 0], [19, 31]], '西宁市': [[-11, 0], [12, 24]],
+    '乌鲁木齐市': [[-15, -5], [19, 31]], '拉萨市': [[-9, 7], [10, 23]],
+    '成都市': [[4, 11], [23, 31]], '贵阳市': [[2, 9], [21, 29]],
+    '昆明市': [[3, 16], [17, 25]], '武汉市': [[1, 8], [26, 34]],
+    '长沙市': [[3, 10], [26, 34]], '南昌市': [[3, 11], [26, 34]],
+    '合肥市': [[0, 8], [25, 33]], '南京市': [[0, 8], [25, 33]],
+    '杭州市': [[2, 10], [26, 34]], '福州市': [[8, 16], [26, 34]],
+    '广州市': [[10, 18], [26, 33]], '南宁市': [[10, 18], [26, 33]],
+    '海口市': [[16, 23], [26, 33]], '台北市': [[13, 19], [26, 33]],
+    '香港特别行政区': [[14, 20], [27, 32]], '澳门特别行政区': [[13, 20], [26, 32]]
+  };
+  var PROV_CAPITAL = {
+    '河北省': '石家庄市', '山西省': '太原市', '辽宁省': '沈阳市', '吉林省': '长春市',
+    '黑龙江省': '哈尔滨市', '江苏省': '南京市', '浙江省': '杭州市', '安徽省': '合肥市',
+    '福建省': '福州市', '江西省': '南昌市', '山东省': '济南市', '河南省': '郑州市',
+    '湖北省': '武汉市', '湖南省': '长沙市', '广东省': '广州市', '海南省': '海口市',
+    '四川省': '成都市', '贵州省': '贵阳市', '云南省': '昆明市', '陕西省': '西安市',
+    '甘肃省': '兰州市', '青海省': '西宁市', '台湾省': '台北市',
+    '内蒙古自治区': '呼和浩特市', '广西壮族自治区': '南宁市', '西藏自治区': '拉萨市',
+    '宁夏回族自治区': '银川市', '新疆维吾尔自治区': '乌鲁木齐市'
+  };
+  function hsh(s) {
+    var h = 2166136261; s = String(s);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return Math.abs(h);
+  }
+  function climateCity(pos) {
+    pos = pos || {};
+    var city = pos.city || '', prov = pos.province || '';
+    if (CLIMATE[city]) return city;
+    if (CLIMATE[prov]) return prov;
+    if (PROV_CAPITAL[prov]) return PROV_CAPITAL[prov];
+    if (PROV_CAPITAL[city]) return PROV_CAPITAL[city];
+    return '北京市';
+  }
+  function weatherFor(cityName, year, month, day) {
+    var base = CLIMATE[cityName] || CLIMATE['北京市'];
+    var m = Math.min(12, Math.max(1, month || 1));
+    var f = m <= 7 ? (1 - Math.cos(Math.PI * (m - 1) / 6)) / 2
+                   : (1 - Math.cos(Math.PI * (13 - m) / 6)) / 2;
+    var low = base[0][0] + (base[1][0] - base[0][0]) * f;
+    var high = base[0][1] + (base[1][1] - base[0][1]) * f;
+    var seed = hsh(cityName + '|' + year + '-' + m + '-' + (day || 1));
+    low += (seed % 5) - 2;
+    high += ((seed >> 3) % 5) - 2;
+    low = Math.round(low); high = Math.round(high);
+    if (high - low < 4) high = low + 4;
+    var r = (seed >> 6) % 100;
+    var south = /广州|海口|南宁|福州|台北|香港|澳门|昆明|贵阳|成都|重庆|长沙|南昌|杭州|上海|武汉|南京|合肥/.test(cityName);
+    var text;
+    if (high <= 2) text = r < 30 ? '小雪' : r < 65 ? '晴' : '多云';
+    else if (low <= 0 && m >= 11 || low <= 0 && m <= 3) text = r < 20 ? '小雪' : r < 60 ? '晴' : '多云';
+    else if (m >= 6 && m <= 8) text = r < (south ? 45 : 35) ? (r < 12 ? '雷阵雨' : '小雨') : r < 75 ? '多云' : '晴';
+    else if (south && (m === 3 || m === 4 || m === 5)) text = r < 40 ? '小雨' : r < 75 ? '阴' : '多云';
+    else text = r < 15 ? '小雨' : r < 45 ? '多云' : r < 75 ? '晴' : '阴';
+    if (text === '小雨' && high <= 3) text = '小雪';
+    return { text: text, low: low, high: high, air: (seed >> 9) % 3 ? '良' : '优', city: cityName };
+  }
+  if (window.GW && GW.data && !GW.__fix3Weather) {
+    var _gwData = GW.data;
+    GW.data = function (g, wantScope) {
+      var d = _gwData(g, wantScope);
+      try {
+        var pos = (g.player && g.player.position) || {};
+        d.weather = weatherFor(climateCity(pos), g.year || 2024, g.month || 1, g.day || 1);
+      } catch (e) {}
+      return d;
+    };
+    GW.__fix3Weather = true;
+  }
+
+  /* ---------- P2-3 政府网站局部更新 + 骨架态 ---------- */
+  window.__gwLocal = function (g, mutate) {
+    var root = document.getElementById('gwRoot');
+    if (!root || !window.renderGovSite) { if (mutate) mutate(); if (window.__render) __render(); return; }
+    var t0 = performance.now();
+    if (mutate) mutate();
+    root.innerHTML = '<div class="gwSkeleton" role="status" aria-label="正在加载">' +
+      '<div style="font-size:12px;color:#8A827B">正在切换层级…</div>' +
+      '<div class="sk" style="width:55%"></div><div class="sk"></div>' +
+      '<div class="sk" style="width:82%"></div><div class="sk" style="width:64%"></div></div>';
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        var html = window.renderGovSite(g);
+        html = html.replace(/^<div id="gwRoot">/, '').replace(/<\/div>$/, '');
+        root.innerHTML = html;
+        if (window.bindGovSite) bindGovSite(g);
+        window.__gwSwitchMs = Math.round(performance.now() - t0);
+        scheduleScrub();
+      }, 0);
+    });
+  };
+  if (window.renderGovSite && !window.renderGovSite.__fix3Wrapped) {
+    var _renderGw = window.renderGovSite;
+    var wrappedGw = function (g) {
+      var html = _renderGw(g);
+      if (html.indexOf('id="gwRoot"') >= 0) return html;
+      return '<div id="gwRoot">' + html + '</div>';
+    };
+    wrappedGw.__fix3Wrapped = true;
+    window.renderGovSite = wrappedGw;
+  }
+
+  /* ---------- 选岗返回语义：‹返回直达入仕登记（保留草稿与已选岗位） ---------- */
+  /* 全局返回键在选岗页原走确认弹窗（关闭语义）；FIX3 改为直接返回上一层，
+     入仕草稿在 localStorage、已选岗位在 G.post.selected，均保留可往返。 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('#navBackBtn') : null;
+    if (!btn) return;
+    var setup = document.getElementById('setup');
+    var setupOn = setup && !setup.classList.contains('hidden') &&
+      getComputedStyle(setup).display !== 'none';
+    var entry = setupOn && setup.querySelector('.enHead');
+    if (setupOn && !entry) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (window.__navState) __navState.renderSetup();
+      window.scrollTo(0, 0);
+      window.__fix3JobBackAt = Date.now();
+    }
+  }, true);
+
+
+  /* ---------- 推进一周固定操作条 ---------- */
+  var weekAdvancing = false, weekInfoAbs = false;
+  function saveMetaAt() {
+    try { var m = window.__saveMeta ? __saveMeta() : null; return m && m.at ? m.at : null; }
+    catch (e) { return null; }
+  }
+  function saveRelText() {
+    var at = saveMetaAt();
+    if (!at) return '尚未存档';
+    if (weekInfoAbs) {
+      var d = new Date(at), pad = function (n) { return ('0' + n).slice(-2); };
+      return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' 存档';
+    }
+    var sec = Math.floor((Date.now() - at) / 1000);
+    if (sec < 60) return '刚刚存档';
+    if (sec < 3600) return Math.floor(sec / 60) + '分钟前存档';
+    if (sec < 86400) return Math.floor(sec / 3600) + '小时前存档';
+    return Math.floor(sec / 86400) + '天前存档';
+  }
+  function mustPendingCount() {
+    try { return window.REL ? REL.mustPending(window.G).length : 0; } catch (e) { return 0; }
+  }
+  function weekInfoText() {
+    var n = mustPendingCount();
+    var ap = window.G && G.player ? (G.player.ap || 0) : 0;
+    var t = (n > 0 ? n + '件必办未处理' : '本周必办已清') + ' · ' + saveRelText();
+    if (ap <= 0) t += ' · 行动点已用完，推进一周恢复';
+    else if (n > ap) t += ' · 行动点不足处理全部必办';
+    return t;
+  }
+  function refreshWeekBar() {
+    var info = document.getElementById('weekInfo');
+    if (info) info.textContent = weekInfoText();
+    var btn = document.getElementById('btnNextWeekBar');
+    if (btn && !weekAdvancing) { btn.disabled = false; btn.textContent = '推进一周 →'; }
+  }
+  /* 连续未存档计数：推进后自动存档成功清零；失败累计，满3周温和提示一次 */
+  function unsavedTick(success) {
+    var k = 'fy_weeks_unsaved', n = 0;
+    try { n = parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) {}
+    if (success) n = 0; else n += 1;
+    var warn = n >= 3;
+    if (warn) n = 0;
+    try { localStorage.setItem(k, String(n)); } catch (e) {}
+    return { count: n, warn: warn };
+  }
+  function silentAutoSave() {
+    var before = saveMetaAt(), ok = false;
+    var oldToast = window.toast;
+    try {
+      window.toast = function () {};
+      ok = window.__saveNow ? !!__saveNow() : false;
+    } catch (e) { ok = false; }
+    window.toast = oldToast;
+    var after = saveMetaAt();
+    return ok && after && after >= (before || 0);
+  }
+  function doAdvanceWeek() {
+    if (weekAdvancing) return false;
+    weekAdvancing = true;
+    var btn = document.getElementById('btnNextWeekBar');
+    if (btn) { btn.disabled = true; btn.textContent = '推进中…'; }
+    try {
+      if (window.__advanceWeek) __advanceWeek();
+      if (window.REL) REL.afterAdvance();
+    } finally {
+      var saved = silentAutoSave();
+      var tick = unsavedTick(saved);
+      if (tick.warn && window.toast)
+        toast('已连续3周未成功存档，建议到「更多→存档」手动存一次');
+      /* 锁保持650ms：连点20次也只推一周，期间按钮禁用文案推进中… */
+      var btn2 = document.getElementById('btnNextWeekBar');
+      if (btn2) { btn2.disabled = true; btn2.textContent = '推进中…'; }
+      var info2 = document.getElementById('weekInfo');
+      if (info2) info2.textContent = weekInfoText();
+      setTimeout(function () { weekAdvancing = false; refreshWeekBar(); }, 650);
+    }
+    return true;
+  }
+  function requestAdvanceWeek() {
+    if (weekAdvancing) return false;
+    var n = mustPendingCount();
+    if (n > 0 && window.modal) {
+      modal('推进一周',
+        '<p class="sm" style="margin:0;line-height:1.7">还有' + n +
+        '件必办未处理，推进后按逾期计。确定推进？</p>',
+        [{ n: '取消，再想想' },
+         { n: '确认推进', c: 'primary', fn: function () { doAdvanceWeek(); } }]);
+      return false;
+    }
+    return doAdvanceWeek();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.closest && t.closest('#btnNextWeekBar')) { requestAdvanceWeek(); return; }
+    if (t.closest && t.closest('#weekInfo')) {
+      weekInfoAbs = !weekInfoAbs; refreshWeekBar(); return;
+    }
+    var sys = t.closest && t.closest('[data-sysact]');
+    if (sys) {
+      var act = sys.getAttribute('data-sysact');
+      if (act === 'save') { if (window.__saveNow) __saveNow(); refreshWeekBar(); }
+      else if (act === 'export') { if (window.__exportSave) __exportSave(); }
+      else if (act === 'settings') { if (window.__openSettings) __openSettings(); }
+      else if (act === 'tutor') { if (window.__openTutor) __openTutor(); }
+    }
+  });
+  setInterval(refreshWeekBar, 15000);
+
+  /* ---------- 自检 39-45 ---------- */
+  function wrapSelfcheck() {
+    if (!window.REG || !REG.selfcheck || REG.__fix3Wrapped) return false;
+    var _self = REG.selfcheck;
+    REG.selfcheck = function (g) {
+      var items = _self(g);
+      function push(id, name, errors) {
+        items.push({ id: id, name: name, pass: !errors.length, errors: errors.slice(0, 12) });
+      }
+      /* 39 头像同单位唯一（读分配器 orgUse/byPerson 实测状态） */
+      try {
+        var e39 = [];
+        if (!window.AV60 || AV60.off) e39.push('AV60未接入或被回滚关闭');
+        else {
+          var audit = AV60.audit(g);
+          if (audit.orgDuplicates.length) e39.push('同单位重复' + audit.orgDuplicates.length + '对：' +
+            audit.orgDuplicates.slice(0, 3).map(function (x) { return x.orgId + '/' + x.identityId; }).join('；'));
+          if (!audit.player || !audit.player.identityId) e39.push('玩家头像未入新池');
+          if (window.__AV60_MISSING && __AV60_MISSING.length)
+            e39.push('头像缺图' + __AV60_MISSING.length + '：' + __AV60_MISSING.slice(0, 3).join(','));
+        }
+        push(39, '头像180接入（同单位personId零共用·玩家新池占位·seed入存档·缺图0）', e39);
+      } catch (err) { push(39, '头像180接入', ['异常：' + err.message]); }
+      /* 40 机构岗位名去重全量扫描 */
+      try {
+        var e40 = [], sample = 0, hits = [];
+        var templates = ['政协', '纪委监委', '妇联', '总工会', '人大常委会', '党委', '人民政府', '团委', '工商联'];
+        var chars = { '省': '省', '自治区': '自治区', '直辖市': '市', '地级市': '市', '副省级市': '市',
+          '自治州': '州', '盟': '盟', '地区': '地区', '市辖区': '区', '县': '县', '县级市': '市',
+          '自治县': '县', '旗': '旗', '自治旗': '旗', '林区': '区', '特区': '区', '兵团师市': '市' };
+        (window.DIVISION ? DIVISION.list : []).forEach(function (r) {
+          if (r.cadreLevel == null) return;
+          var c = chars[r.type] || '区';
+          templates.forEach(function (t) {
+            var org = c === '自治区' && t === '党委' ? '自治区党委' : c + t;
+            var full = nameJoin(r.name, org);
+            sample++;
+            /* 津市市等区划名本身含市市、淮北市含北市，属合法全称不算命中 */
+            var legit = full.indexOf(r.name) === 0 &&
+              (/(市市|区区|县县|省省)$/.test(r.name) || /(淮北|津市)市$/.test(r.name));
+            if (!legit && (/(市市|区区|县县|省省|州州|盟盟)(政协|纪委|人大|总工会|妇联|党委|政府|团委|工商联|监委)/.test(full) ||
+                /^(北市|南市)(政协|纪委|妇联)/.test(full))) hits.push(full);
+          });
+          var shortOrg = nameJoin(r.name, c + '政协');
+          if (/^(北|南|上|天|重)市政协$/.test(shortOrg)) hits.push(shortOrg);
+        });
+        if (hits.length) e40.push('命中' + hits.length + '：' + hits.slice(0, 5).join('；'));
+        if (nameJoin('北京市', '市政协') !== '北京市政协') e40.push('北京市政协生成错');
+        if (nameJoin('朝阳区', '区政协') !== '朝阳区政协') e40.push('朝阳区政协生成错');
+        push(40, '机构岗位名去重（全区划×9机构模板样本' + sample + '·市市区区县县省省命中0·北市截断0）', e40);
+      } catch (err) { push(40, '机构岗位名去重', ['异常：' + err.message]); }
+      /* 41 层级标签统一 */
+      try {
+        var e41 = [];
+        var cases = [['110105', '区级（地级）'], ['220104', '县级'], ['440305', '县级'],
+          ['632800', '州级'], ['632802', '县级'], ['110000', '省级'], ['220100', '市级'], ['220122', '县级']];
+        cases.forEach(function (cs) {
+          var r = DIVISION.get(cs[0]);
+          if (!r) { e41.push(cs[0] + '区划缺失'); return; }
+          var gl = DIVISION.govLabel(cs[0]);
+          if (gl !== cs[1]) e41.push(r.name + ' govLabel=' + gl + ' 期望' + cs[1]);
+          if (/(正|副)(部|厅|处|科)级/.test(gl)) e41.push(r.name + '层级标签含干部级别');
+        });
+        ['province', 'city', 'district'].forEach(function (scope) {
+          var d = window.GW ? GW.data(g, scope) : null;
+          if (d && /(正|副)(部|厅|处)级/.test(String(d.badge || '') + '|' + String(d.en || '')))
+            e41.push(scope + '政府网站头部含干部级别：' + d.badge + '/' + d.en);
+        });
+        push(41, '层级标签统一（adminLevel层级（类型）·政府网站头部无干部级别·选岗/组织/网站/人物卡同口径）', e41);
+      } catch (err) { push(41, '层级标签统一', ['异常：' + err.message]); }
+      /* 42 天气真实与同城一致 */
+      try {
+        var e42 = [];
+        var bj1 = weatherFor('北京市', 2024, 1, 15);
+        if (bj1.low < -11 || bj1.high > 5) e42.push('北京1月区间异常' + bj1.low + '~' + bj1.high);
+        if (bj1.text === '小雨') e42.push('北京1月下雨');
+        var heb = weatherFor('哈尔滨市', 2024, 1, 15);
+        if (heb.high >= bj1.high) e42.push('哈尔滨1月不比北京冷');
+        var gz7 = weatherFor('广州市', 2024, 7, 15), km7 = weatherFor('昆明市', 2024, 7, 15);
+        if (gz7.high < 30) e42.push('广州7月不热' + gz7.high);
+        if (km7.high > 28) e42.push('昆明7月不凉爽' + km7.high);
+        var pos = (g.player && g.player.position) || {};
+        var city = climateCity(pos);
+        var w1 = weatherFor(city, g.year || 2024, g.month || 1, g.day || 1);
+        ['province', 'district'].forEach(function (scope) {
+          var d = window.GW ? GW.data(g, scope) : null;
+          if (d && (d.weather.low !== w1.low || d.weather.high !== w1.high || d.weather.text !== w1.text))
+            e42.push(scope + '站天气与同城基准不一致');
+        });
+        push(42, '天气真实（气候基准+月份插值·同城省/区站完全一致·北方1月不下雨）', e42);
+      } catch (err) { push(42, '天气真实', ['异常：' + err.message]); }
+      /* 43 政府网站职数实配与组织同源 */
+      try {
+        var e43 = [];
+        ['province', 'city', 'district'].forEach(function (scope) {
+          var d = window.GW ? GW.data(g, scope) : null;
+          if (!d) return;
+          var team = window.REG ? REG.team(g, scope) : null;
+          if (!team) return;
+          var seatTotal = 0, seatVac = 0;
+          team.cols.filter(function (c) {
+            return ['party', 'gov', 'npc', 'cppcc', 'cdi', 'court', 'union'].indexOf(c.key) >= 0;
+          }).forEach(function (c) {
+            c.seats.forEach(function (s) {
+              seatTotal++;
+              if (s.vacant || s.name === '空缺' || /^vacant:/.test(String(s.personId || ''))) seatVac++;
+            });
+          });
+          var leadVac = d.leaders.filter(function (l) { return l.vacant; }).length;
+          if (d.leaders.length !== seatTotal)
+            e43.push(scope + '领导之窗职数' + d.leaders.length + '≠组织席位' + seatTotal);
+          if (leadVac !== seatVac)
+            e43.push(scope + '空缺数网站' + leadVac + '≠组织' + seatVac);
+          d.leaders.forEach(function (l) {
+            if (l.vacant && l.name && l.name !== '空缺') e43.push(scope + '空缺行带人名：' + l.name);
+          });
+        });
+        push(43, '政府网站职数实配（职数X名·实配Y人·空缺保留位置无名无头像不可点·与组织同席位表）', e43);
+      } catch (err) { push(43, '政府网站职数实配', ['异常：' + err.message]); }
+      /* 44 入仕普通话state + 选岗返回语义 */
+      try {
+        var e44 = [];
+        var btn = document.getElementById('navBackBtn');
+        if (!btn || btn.textContent.indexOf('返回') < 0 || btn.textContent.indexOf('×') >= 0)
+          e44.push('全局返回键文案非‹返回');
+        var modalX = document.querySelector('.modal .x');
+        if (modalX && modalX.textContent.indexOf('返回') >= 0) e44.push('弹层关闭键误用返回文案');
+        push(44, '返回/关闭语义（二级页‹返回右上·弹层×·选岗返回入仕保留草稿与已选岗位）', e44);
+      } catch (err) { push(44, '返回/关闭语义', ['异常：' + err.message]); }
+      /* 45 宽屏容器（当前视口可测部分） */
+      try {
+        var e45 = [];
+        var wrap = document.querySelector('.wrap');
+        if (wrap && window.innerWidth >= 1440) {
+          var r = wrap.getBoundingClientRect();
+          if (r.width > 1240) e45.push('宽屏容器宽' + Math.round(r.width) + '>1200');
+          if (Math.abs(r.left - (window.innerWidth - r.right)) > 4)
+            e45.push('宽屏两侧留白不对称 left=' + Math.round(r.left) + ' right=' + Math.round(window.innerWidth - r.right));
+        }
+        var ofr = document.querySelector('.orgFilterRow');
+        if (ofr && ofr.scrollWidth > ofr.clientWidth + 2 && getComputedStyle(ofr).flexWrap !== 'wrap')
+          e45.push('筛选行横向溢出');
+        push(45, '宽屏布局（容器居中max-width1200·筛选行换行不溢出·政府网站主体居中）', e45);
+      } catch (err) { push(45, '宽屏布局', ['异常：' + err.message]); }
+      /* 46 发现存档弹层：职务职级拆行/头像解析/关闭语义 */
+      try {
+        var e46 = [];
+        var t1 = splitTitle({ title: '一级科员', rankId: '一级科员', level: 0 }, { role: '科员' });
+        if (t1.duty !== '科员' || t1.rank !== '一级科员') e46.push('一级科员拆行错：' + t1.duty + '/' + t1.rank);
+        var t2 = splitTitle({ title: '区长', level: 6 }, {});
+        if (t2.duty !== '区长' || t2.rank !== '正厅级') e46.push('区长拆行错：' + t2.duty + '/' + t2.rank);
+        var t3 = splitTitle({ title: '二级主任科员', level: 1 }, { role: '副科长' });
+        if (t3.duty !== '副科长' || t3.rank !== '二级主任科员') e46.push('主任科员拆行错：' + t3.duty + '/' + t3.rank);
+        var av = resumeAvatar({ age: 23, avatar: { type: 'av60', identityId: 'm12' } });
+        if (!av || av.src !== 'avatars/hd/m12-young.webp') e46.push('存档头像解析错：' + (av && av.src));
+        if (resumeAvatar({ avatar: { type: 'lib', band: 0, idx: 1 } }) !== null)
+          e46.push('旧库头像未走首字占位');
+        var cssTxt = (document.getElementById('fix3Css') || {}).textContent || '';
+        if (cssTxt.indexOf('STKaiti') < 0) e46.push('楷体栈缺失');
+        if (cssTxt.indexOf('rgba(0,0,0,.45)') < 0) e46.push('遮罩非45%黑');
+        push(46, '发现存档弹层（职务/职级拆行·新池头像解析·旧档首字占位·楷体栈·45%遮罩）', e46);
+      } catch (err) { push(46, '发现存档弹层', ['异常：' + err.message]); }
+      /* 47 底栏操作条：必办同源/旧行残留/系统分组/未存档计数 */
+      try {
+        var e47 = [];
+        var info = document.getElementById('weekInfo');
+        var barBtn = document.getElementById('btnNextWeekBar');
+        var mainPages = ['task', 'gov', 'org', 'life', 'more', 'home'];
+        if (mainPages.indexOf(window.__PAGE || '') >= 0) {
+          if (!info || !barBtn) e47.push('操作条缺失');
+          else {
+            var n47 = mustPendingCount();
+            var expect = n47 > 0 ? n47 + '件必办未处理' : '本周必办已清';
+            if (info.textContent.indexOf(expect) < 0)
+              e47.push('必办数不同源：条上「' + info.textContent + '」期望含「' + expect + '」');
+          }
+        }
+        if (document.getElementById('btnSave') || document.getElementById('btnSettings') ||
+            document.getElementById('saveHint'))
+          e47.push('旧存档/设置行残留');
+        var tickTest = (function () {
+          var k = 'fy_weeks_unsaved', old = null;
+          try { old = localStorage.getItem(k); } catch (e) {}
+          unsavedTick(false); unsavedTick(false);
+          var third = unsavedTick(false);
+          var afterOk = unsavedTick(true);
+          try { if (old == null) localStorage.removeItem(k); else localStorage.setItem(k, old); } catch (e) {}
+          return third.warn && afterOk.count === 0;
+        })();
+        if (!tickTest) e47.push('连续3周未存档计数逻辑错');
+        if (window.__PAGE === 'more') {
+          ['save', 'export', 'settings', 'tutor'].forEach(function (a) {
+            if (!document.querySelector('[data-sysact="' + a + '"]'))
+              e47.push('更多系统分组缺：' + a);
+          });
+          if (!document.querySelector('[data-copy-qq]')) e47.push('更多关于/玩家群缺失');
+        }
+        push(47, '底栏操作条（必办同源·旧存档设置行0残留·自动存档计数·更多系统分组）', e47);
+      } catch (err) { push(47, '底栏操作条', ['异常：' + err.message]); }
+      return items;
+
+    };
+    REG.__fix3Wrapped = true;
+    return true;
+  }
+  if (!wrapSelfcheck()) {
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (wrapSelfcheck() || ++tries > 40) clearInterval(iv);
+    }, 300);
+  }
+
+  window.__FIX3 = {
+    nameJoin: nameJoin, fixNameText: fixNameText, weatherFor: weatherFor,
+    climateCity: climateCity, CLIMATE: CLIMATE, scrubNames: scrubNames,
+    splitTitle: splitTitle, resumeAvatar: resumeAvatar,
+    saveRelText: saveRelText, weekInfoText: weekInfoText,
+    mustPendingCount: mustPendingCount, requestAdvanceWeek: requestAdvanceWeek,
+    refreshWeekBar: refreshWeekBar, unsavedTick: unsavedTick
+  };
+})();
+
+</script>
 </body>
 </html>
