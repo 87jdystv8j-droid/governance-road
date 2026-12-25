@@ -3,19 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>/* ===== 构建开关配置（同源唯一差异点） =====
+   正式候选默认 internal=false：内部UI零渲染、内部逻辑不执行。
+   内部构建由 patch-test-internal.py 只替换下面配置对象数行生成，
+   构建号/口令哈希/到期时间具体值不进正式候选源码。 */
+/*BUILD_CONFIG_START*/
+window.BUILD_CONFIG = {
+  internal: true,
+  buildId: '20261225-fix3d',
+  pwHash: 'fa325ad6adcdb91380ca1656a113f425b76c65c27855e2c38239aa2c12955582',
+  pwDate: '2026-12-25',
+  expiresAt: '2026-12-25T04:50:55Z'
+};
+/*BUILD_CONFIG_END*/
+</script>
 
-<script>/* ===== 内部测试版注入层（仅test构建，正式版无此代码） ===== */
+<script>/* ===== 内部构建逻辑（同源BUILD_CONFIG.internal门控，正式模式不执行） ===== */
 (function () {
   'use strict';
-  var EXPIRES_ISO = '2026-12-25T03:49:33Z';
+  if (!window.BUILD_CONFIG || !window.BUILD_CONFIG.internal) return;
+  var EXPIRES_ISO = window.BUILD_CONFIG.expiresAt;
   var EXPIRES_AT = Date.parse(EXPIRES_ISO);
   window.__TEST_INTERNAL__ = true;
   window.__TEST_EXPIRES_ISO__ = EXPIRES_ISO;
   window.__TEST_EXPIRES_AT__ = EXPIRES_AT;
   window.__TEST_REDEEM_FETCH_COUNT__ = 0;
-  window.__TEST_BUILD_ID__ = '20261225-fix3c';
-  window.__TEST_PW_HASH__ = 'dfa137b664321436a18a82b993f8fac63981a67af01cea6254a0d38d6e02bbd5';
-  window.__TEST_PW_DATE__ = '2026-12-25';
+  window.__TEST_BUILD_ID__ = window.BUILD_CONFIG.buildId;
+  window.__TEST_PW_HASH__ = window.BUILD_CONFIG.pwHash;
+  window.__TEST_PW_DATE__ = window.BUILD_CONFIG.pwDate;
   window.__TEST_EXPIRED__ = !isFinite(EXPIRES_AT) || Date.now() >= EXPIRES_AT;
   window.__TEST_LOCK__ = window.__TEST_EXPIRED__ ? 'closed' : null;
 
@@ -25,12 +40,30 @@
   /* ---- 存储隔离：全部键加 test_ 前缀，不读不写正式版键 ---- */
   var rawGet = Storage.prototype.getItem, rawSet = Storage.prototype.setItem,
       rawRemove = Storage.prototype.removeItem, rawKey = Storage.prototype.key;
+  var rawLengthDesc = Object.getOwnPropertyDescriptor(Storage.prototype, 'length');
   var LS = window.localStorage;
+  function rawLength() {
+    try { return rawLengthDesc && rawLengthDesc.get ? rawLengthDesc.get.call(LS) : LS.length; }
+    catch (e) { return 0; }
+  }
   function rawKeys() {
     var ks = [];
-    try { for (var i = 0; i < LS.length; i++) { var k = rawKey.call(LS, i); if (k) ks.push(k); } } catch (e) {}
+    try { for (var i = 0; i < rawLength(); i++) { var k = rawKey.call(LS, i); if (k) ks.push(k); } } catch (e) {}
     return ks;
   }
+  /* 持久化申请：请浏览器承诺不自动清理本站数据（无痕/内置浏览器通常拒绝，
+     LATE层据此明示警告，不再静默丢档）。存档本体仍写 localStorage。 */
+  window.__TEST_STORAGE_PERSISTED__ = null;
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(function (ok) {
+        window.__TEST_STORAGE_PERSISTED__ = !!ok;
+      }).catch(function () { window.__TEST_STORAGE_PERSISTED__ = false; });
+      if (navigator.storage.persisted) navigator.storage.persisted().then(function (ok) {
+        if (window.__TEST_STORAGE_PERSISTED__ == null) window.__TEST_STORAGE_PERSISTED__ = !!ok;
+      }).catch(function () {});
+    }
+  } catch (e) {}
   window.__TEST_RAW_LS__ = {
     get: function (k) { return rawGet.call(LS, k); },
     set: function (k, v) { rawSet.call(LS, k, v); },
@@ -127,7 +160,9 @@
         }
       }
     }
-    /* 其余正式键（头像分配缓存等）能复制则复制，失败不影响存档识别 */
+    /* 其余正式键（头像分配缓存等）能复制则复制，失败不影响存档识别；
+       累计上限800KB，防缓存复制挤占配额导致存档/口令记录写入失败 */
+    var cacheCopiedBytes = 0;
     formalKeys.forEach(function (k) {
       if (!/^(fy_|av60_)/.test(k)) return;
       if (/^fy_v2_save/.test(k)) return;
@@ -136,7 +171,8 @@
       if (rawGet.call(LS, 'test_' + k) != null) return;
       var v = rawGet.call(LS, k);
       if (v == null || v.length > 400000) return; /* 大缓存不复制，防配额挤占存档 */
-      try { rawSet.call(LS, 'test_' + k, v); copied++; } catch (e) {}
+      if (cacheCopiedBytes + v.length > 800000) return;
+      try { rawSet.call(LS, 'test_' + k, v); copied++; cacheCopiedBytes += v.length; } catch (e) {}
     });
     oldSaveInfo.copied = copied;
     try { rawSet.call(LS, 'test___internal_migrated_v2',
@@ -175,6 +211,61 @@
     window.__TEST_INTERNAL_USER__ = user;
   } catch (e) {}
 
+  /* FIX3D P0 关标签丢档修复：
+     1) 孤儿存档收养：当前账号无档但 test_ 命名空间有其他账号有效存档时，
+        对齐 session/users 到该存档账号（按 meta 时间取最新），不再直进入仕登记
+        静默看不见档。已有当前档绝不覆盖，其他档仅登记供提示导出。
+     2) 旧构建存档识别：存档 internalBuild 与当前构建号不同即登记，
+        LATE层明示「检测到旧构建存档，未自动迁移」+导出JSON+手动迁移，
+        严禁静默。存档键本身不含构建号/口令/日期，跨构建同键可读。
+     3) 与口令解耦：以上在口令校验前完成，口令未验证摘要照常展示（继续置灰）。 */
+  window.__TEST_ORPHAN_ADOPTED__ = null;
+  window.__TEST_OLD_BUILD_SAVES__ = [];
+  window.__TEST_SAVE_KEYS__ = [];
+  try {
+    var testSaveKeys = rawKeys().filter(function (k) {
+      return k.indexOf('test_fy_v2_save_') === 0 && k.slice(-5) !== '_meta';
+    });
+    window.__TEST_SAVE_KEYS__ = testSaveKeys.slice();
+    var curUser = window.__TEST_INTERNAL_USER__ || 'player1';
+    var infos = testSaveKeys.map(function (k) {
+      var raw = rawGet.call(LS, k);
+      var sum = saveSummary(raw, rawGet.call(LS, k + '_meta'));
+      var build = '';
+      try { build = (JSON.parse(raw || '{}') || {}).internalBuild || ''; } catch (e) {}
+      return { key: k, user: k.slice('test_fy_v2_save_'.length), raw: raw,
+        summary: sum, build: build,
+        at: sum && sum.savedAt ? sum.savedAt : 0 };
+    }).filter(function (x) { return !!x.summary; });
+    infos.sort(function (a, b) { return b.at - a.at; });
+    var curInfo = infos.filter(function (x) { return x.user === curUser; })[0] || null;
+    if (!curInfo && infos.length) {
+      var adopt = infos[0];
+      var users2 = {};
+      try { users2 = JSON.parse(rawGet.call(LS, 'test_fy_users_v1') || '{}') || {}; } catch (e) {}
+      if (!users2[adopt.user]) users2[adopt.user] = { nick: '内部测试', since: Date.now() };
+      users2[adopt.user].expireAt = 4102444800000;
+      users2[adopt.user].days = 36500;
+      users2[adopt.user].test1H = false;
+      users2[adopt.user].internal = true;
+      rawSet.call(LS, 'test_fy_users_v1', JSON.stringify(users2));
+      rawSet.call(LS, 'test_fy_session_v1',
+        JSON.stringify({ u: adopt.user, at: Date.now() }));
+      window.__TEST_INTERNAL_USER__ = adopt.user;
+      window.__TEST_ORPHAN_ADOPTED__ = { user: adopt.user, key: adopt.key,
+        summary: adopt.summary, fromUser: curUser };
+      curInfo = adopt;
+    }
+    window.__TEST_OLD_BUILD_SAVES__ = infos.filter(function (x) {
+      return x.build && x.build !== window.__TEST_BUILD_ID__;
+    }).map(function (x) {
+      return { key: x.key, user: x.user, build: x.build, summary: x.summary,
+        isCurrent: !!curInfo && x.key === curInfo.key };
+    });
+  } catch (e) {
+    window.__TEST_ORPHAN_ERROR__ = String(e && e.message || e);
+  }
+
   try {
     var _pwRec = JSON.parse(rawGet.call(LS, 'test___internal_pw') || 'null');
     window.__TEST_PW_OK__ = !!(_pwRec && _pwRec.hash === window.__TEST_PW_HASH__ && _pwRec.date === window.__TEST_PW_DATE__);
@@ -197,19 +288,65 @@
     return v;
   };
   Storage.prototype.setItem = function (k, v) {
+    var isSave = String(k).indexOf('fy_v2_save') === 0 && String(k).indexOf('_meta') < 0;
     try {
-      if (String(k).indexOf('fy_v2_save') === 0 && String(k).indexOf('_meta') < 0 && typeof v === 'string') {
+      if (isSave && typeof v === 'string') {
         var _o = JSON.parse(v);
-        if (_o && _o.player && !_o.internal) { _o.internal = true; _o.internalBuild = window.__TEST_BUILD_ID__; v = JSON.stringify(_o); }
+        if (_o && _o.player) {
+          _o.internal = true;
+          _o.internalBuild = window.__TEST_BUILD_ID__; /* 每次存档刷新构建标记，旧档提示随之消解 */
+          v = JSON.stringify(_o);
+        }
       }
     } catch (e) {}
-    return rawSet.call(this, prefixed(k), v);
+    var r = rawSet.call(this, prefixed(k), v);
+    /* FIX3D P0 存档写后读回校验：写不进/被截断必须当场暴露，
+       抛错让游戏 save() 走既有配额失败提示，不再假装存上关标签才发现丢档 */
+    if (isSave) {
+      var back = null;
+      try { back = rawGet.call(this, prefixed(k)); } catch (e) {}
+      window.__TEST_SAVE_WRITE_OK__ = (back === v);
+      window.__TEST_SAVE_WRITE_AT__ = Date.now();
+      if (back !== v) {
+        var err;
+        try { err = new DOMException('存档写入后读回不一致，浏览器未持久保存', 'QuotaExceededError'); }
+        catch (e2) { err = new Error('存档写入后读回不一致'); err.name = 'QuotaExceededError'; }
+        throw err;
+      }
+    }
+    return r;
   };
   Storage.prototype.removeItem = function (k) { return rawRemove.call(this, prefixed(k)); };
   Storage.prototype.clear = function () {
     var self = this;
     rawKeys().forEach(function (k) { if (k.indexOf('test_') === 0) rawRemove.call(self, k); });
   };
+  /* FIX3D P0 key/length 虚拟命名空间：此前只补丁 get/set/remove，
+     游戏兜底扫描 localStorage.key(i) 看到的是原始 test_ 键名，
+     indexOf('fy_v2_save_')!==0 全部跳过——主读档一旦对不齐账号，
+     兜底救援扫不到内部档，直进入仕登记静默像丢档。
+     现 key/length 只呈现 test_ 键并剥前缀，正式键对游戏不可见。 */
+  function virtualKeys(self) {
+    var ks = [];
+    try {
+      var n = rawLengthDesc && rawLengthDesc.get ? rawLengthDesc.get.call(self) : 0;
+      for (var i = 0; i < n; i++) {
+        var k = rawKey.call(self, i);
+        if (k && k.indexOf('test_') === 0) ks.push(k.slice(5));
+      }
+    } catch (e) {}
+    return ks;
+  }
+  Storage.prototype.key = function (i) {
+    var ks = virtualKeys(this);
+    return (i >= 0 && i < ks.length) ? ks[i] : null;
+  };
+  try {
+    Object.defineProperty(Storage.prototype, 'length', {
+      configurable: true,
+      get: function () { return virtualKeys(this).length; }
+    });
+  } catch (e) {}
 
   /* 兑换接口硬阻断：内部版永不调用 Supabase redeem，不消耗任何卡 */
   if (window.fetch) {
@@ -1099,6 +1236,31 @@ var e2=document.getElementById('showEntryCount');var done=true;
 if(e&&window.JOBPOOL_CONFIG.retainedPosts){e.textContent=window.JOBPOOL_CONFIG.retainedPosts;}else done=false;
 if(e2&&window.ENTRYJOBS){e2.textContent=window.ENTRYJOBS.entryCount();}else if(e2)done=false;
 if(done||++n>60)clearInterval(t);},250);})();</script>
+<style id="hengtao-fix">
+/* 选岗页横跳修复（华为浏览器玩家反馈）：Chromium量测四宽度零溢出，但html/body原无
+   overflow-x约束，华为WebView字体度量/亚像素差异产生几px溢出即可整页横向拖动，
+   纵向滚动斜向分量表现为反复横跳。clip不建滚动容器，不破坏sticky身份栏/筛选行；
+   无clip的旧WebView回退hidden。 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:clip!important;max-width:100%;overscroll-behavior-x:none}
+@supports not (overflow:clip){html,body{overflow-x:hidden!important}}
+#setup{touch-action:pan-y pinch-zoom}
+#setup .navs{touch-action:pan-x pan-y pinch-zoom;min-width:0;max-width:100%}
+#setup,#setupBody{max-width:100%}
+#setupBody{width:100%;box-sizing:border-box}
+#setup img{max-width:100%}
+.jp-wrap{max-width:100%}
+.jp-field select{max-width:100%}
+.topRow{max-width:100%}
+.brand{min-width:0}
+/* 就任条基础样式原min-width:520px+left:50%居中，仅靠max-width:860px媒体查询中和；
+   布局视口>860（桌面模式/缩放）时520px条可撑出横向溢出。改min()限宽，桌面视觉不变。 */
+.takebar{width:520px;width:min(520px,calc(100% - 16px));max-width:calc(100% - 16px);min-width:0;box-sizing:border-box}
+.toast{max-width:calc(100% - 24px);box-sizing:border-box}
+@media (prefers-reduced-motion:reduce){
+  #setup *,#takeBar{animation:none!important;transition:none!important}
+}
+</style>
 </head>
 <body>
 
@@ -14048,11 +14210,61 @@ window.__EXAM = FAVOR.QUESTIONS;
   };
   EJ.auditSelf = function (g) {
     var e = EJ.audit();
+    /* FIX3D P0 存档持久化断言：存档必须落 localStorage（非 sessionStorage/内存），
+       存档键只含账号不含构建号/口令/日期，关标签重开同键可读 */
+    try {
+      var probeK = '__save_persist_probe__';
+      localStorage.setItem(probeK, '1');
+      if (localStorage.getItem(probeK) !== '1') e.push('localStorage写读失败，存档无法持久化');
+      localStorage.removeItem(probeK);
+      var bc = window.BUILD_CONFIG || {};
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('fy_v2_save_') !== 0 || k.slice(-5) === '_meta') continue;
+        if ((bc.buildId && k.indexOf(bc.buildId) >= 0) ||
+            (bc.pwHash && k.indexOf(bc.pwHash) >= 0) ||
+            (bc.pwDate && k.indexOf(bc.pwDate) >= 0))
+          e.push('存档键含构建号/口令/日期，跨构建会丢档：' + k);
+      }
+    } catch (err) { e.push('存档持久化检查异常：' + err.message); }
     try {
       var list = document.getElementById('orgList');
       if (list && list.offsetParent !== null) {
         if (document.documentElement.scrollWidth > window.innerWidth + 1)
           e.push('选岗页横向溢出：scrollWidth=' + document.documentElement.scrollWidth + ' > innerWidth=' + window.innerWidth);
+        /* 横跳修复断言：html/body横向必须clip/hidden、页面不得已横向滚动、
+           就任条与选岗容器必须完整落在视口内（横滚容器内部元素除外） */
+        var hox = getComputedStyle(document.documentElement).overflowX;
+        var box = getComputedStyle(document.body).overflowX;
+        if (hox !== 'clip' && hox !== 'hidden') e.push('html overflow-x未约束：' + hox + '（横跳风险）');
+        if (box !== 'clip' && box !== 'hidden') e.push('body overflow-x未约束：' + box + '（横跳风险）');
+        if (window.scrollX !== 0) e.push('选岗页已横向滚动 scrollX=' + window.scrollX);
+        var inHScroll = function (el) {
+          for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            var ox = getComputedStyle(p).overflowX;
+            if (ox === 'auto' || ox === 'scroll') return true;
+          }
+          return false;
+        };
+        var offenders = [];
+        document.querySelectorAll('#setup *, #takeBar').forEach(function (el) {
+          var r = el.getBoundingClientRect();
+          if (!r.width && !r.height) return;
+          var cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return;
+          if ((r.right > window.innerWidth + 0.5 || r.left < -0.5) && !inHScroll(el))
+            offenders.push((el.id ? '#' + el.id : el.tagName + '.' + String(el.className).slice(0, 30)) +
+              ' [' + Math.round(r.left) + ',' + Math.round(r.right) + ']');
+        });
+        if (offenders.length)
+          e.push('选岗页元素超出视口 ' + offenders.length + ' 处：' + offenders.slice(0, 5).join('；'));
+        var bar0 = document.getElementById('takeBar');
+        if (bar0 && !bar0.classList.contains('hidden')) {
+          var br0 = bar0.getBoundingClientRect();
+          if (br0.left < -0.5 || br0.right > window.innerWidth + 0.5)
+            e.push('就任条超出视口：[' + Math.round(br0.left) + ',' + Math.round(br0.right) +
+              '] innerWidth=' + window.innerWidth);
+        }
         var cards = list.querySelectorAll('.job-card');
         cards.forEach(function (c, i) {
           var t = c.querySelector('.jp-title');
@@ -32327,13 +32539,17 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         domImgs.push({ pid: im.getAttribute('data-avpid') || '', image: im.getAttribute('data-av60') });
       });
     } catch (e) {}
-    var clashBatch = batch.some(function (x) {
+    /* FIX3D 验收4：撞图判定不设3秒窗口——负责人可能在不同渲染批次分配，
+       窗口外漏检曾致组织页同脸1对（泰安种子商务局/投资促进局同m27-old）。
+       对全部 recent（上限288）判撞图；assign 的同屏避让仍用3秒批次防池耗尽。 */
+    var clashBatch = recent.some(function (x) {
       return x.image === r.image && x.pid !== person.personId; });
     var clashDom = domImgs.some(function (x) {
       return x.image === r.image && x.pid && x.pid !== person.personId; });
     if (clashBatch || clashDom) {
-      var avoid = screenIds.concat(domImgs.map(function (x) {
-        return String(x.image || '').replace(/-(young|mid|old)$/, ''); }));
+      var avoid = screenIds.concat(recent.map(function (x) { return x.identityId; }))
+        .concat(domImgs.map(function (x) {
+          return String(x.image || '').replace(/-(young|mid|old)$/, ''); }));
       var st = ensureState(G);
       var gender = genderOf(person, opts);
       var orgId = orgIdOf(person, opts);
@@ -32343,7 +32559,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       var rec = mkRec(pk, orgId, person, opts);
       if (avoid.indexOf(rec.identityId) >= 0) {
         var usedStages = {};
-        batch.concat(domImgs).forEach(function (x) {
+        recent.concat(domImgs).forEach(function (x) {
           var im = String(x.image || '');
           if (im.indexOf(rec.identityId + '-') === 0)
             usedStages[im.slice(rec.identityId.length + 1)] = 1;
@@ -33398,7 +33614,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
 </script>
 
 
-<script>/* ===== 内部测试版注入层（DOM标识/卡密文案清理/内部首页） ===== */
+<script>/* ===== 内部构建逻辑（DOM标识/卡密文案清理/内部首页，internal门控） ===== */
 (function () {
   'use strict';
   if (!window.__TEST_INTERNAL__) return;
@@ -33621,6 +33837,130 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     document.body.appendChild(bar);
   }
 
+  /* FIX3D P0 旧构建存档提示：fix3b档进fix3c等跨构建场景，存档键同名可读，
+     但必须明示未自动迁移+可导出+手动迁移（备份后更新构建标记/对齐账号），
+     严禁静默。孤儿收养同样明示。ack按构建+账号+保存时间，换档重新提示。 */
+  function noticeBar(id, text, buttons) {
+    if (document.getElementById(id)) return null;
+    var bar = document.createElement('div');
+    bar.id = id;
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 54px);' +
+      'z-index:100003;background:#2F2A33;color:#FFFDF8;border-radius:14px;padding:12px 14px;font-size:13px;' +
+      'line-height:1.65;box-shadow:0 10px 28px rgba(0,0,0,.28);max-height:46vh;overflow:auto;box-sizing:border-box';
+    bar.innerHTML = '<div>' + text + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      buttons.map(function (b) {
+        return '<button type="button" data-act="' + b[0] + '">' + b[1] + '</button>';
+      }).join('') + '</div>';
+    bar.querySelectorAll('button').forEach(function (b) {
+      b.style.cssText = 'border:0;border-radius:10px;padding:8px 13px;background:#6D5BD6;' +
+        'color:#fff;font-weight:700;min-height:40px';
+    });
+    document.body.appendChild(bar);
+    return bar;
+  }
+  function exportRawSave(key, name) {
+    var raw = window.__TEST_RAW_LS__.get(key);
+    if (raw == null) { alert('该存档原始数据已不在本机浏览器，无法导出。'); return; }
+    var blob = new Blob([raw], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '内部构建存档归档-' + (name || '未知') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function oldBuildNotice() {
+    var adopted = window.__TEST_ORPHAN_ADOPTED__;
+    if (adopted && !window.__TEST_ORPHAN_ACK__) {
+      var ab = noticeBar('testOrphanNotice',
+        '检测到内部存档，已恢复为当前存档（此前账号对不齐导致看不见，未删除任何数据）：' +
+        oldSaveSummaryText(adopted.summary),
+        [['ok', '知道了'], ['export', '导出JSON']]);
+      if (ab) ab.querySelectorAll('button').forEach(function (b) {
+        b.onclick = function () {
+          if (b.getAttribute('data-act') === 'export')
+            exportRawSave(adopted.key, adopted.summary && adopted.summary.name);
+          else { window.__TEST_ORPHAN_ACK__ = true; ab.remove(); }
+        };
+      });
+      return;
+    }
+    var olds = window.__TEST_OLD_BUILD_SAVES__ || [];
+    if (!olds.length) return;
+    var info = olds[0];
+    var ackKey = '__internal_oldbuild_ack_' + info.build + '_' + info.user + '_' +
+      (info.summary && info.summary.savedAt ? info.summary.savedAt : 0);
+    try { if (localStorage.getItem(ackKey) === '1') return; } catch (e) {}
+    var text = '检测到旧构建存档（' + info.build + '），未自动迁移，存档完整保留在本机：' +
+      oldSaveSummaryText(info.summary) +
+      (info.isCurrent ? '。这是当前存档，可继续玩；手动迁移只更新构建标记。'
+        : '。这不是当前账号存档，手动迁移将备份当前原始值后把它设为当前存档。') +
+      '可先导出JSON留存。';
+    var bar = noticeBar('testOldBuildNotice', text,
+      [['export', '导出JSON'], ['migrate', '手动迁移'], ['ok', '知道了']]);
+    if (!bar) return;
+    bar.querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute('data-act');
+        if (act === 'export') {
+          exportRawSave(info.key, info.summary && info.summary.name);
+        } else if (act === 'migrate') {
+          if (!confirm('手动迁移旧构建存档？迁移前自动备份原始值到本机，正式版存档不受影响。')) return;
+          try {
+            var raw = window.__TEST_RAW_LS__.get(info.key);
+            window.__TEST_RAW_LS__.set('test___internal_backup_' + info.user, raw);
+            var o = JSON.parse(raw);
+            o.internal = true; o.internalBuild = window.__TEST_BUILD_ID__;
+            window.__TEST_RAW_LS__.set(info.key, JSON.stringify(o));
+            var users = {};
+            try { users = JSON.parse(window.__TEST_RAW_LS__.get('test_fy_users_v1') || '{}') || {}; } catch (e) {}
+            if (!users[info.user]) users[info.user] = { nick: '内部测试', since: Date.now() };
+            users[info.user].expireAt = 4102444800000;
+            users[info.user].days = 36500;
+            users[info.user].internal = true;
+            window.__TEST_RAW_LS__.set('test_fy_users_v1', JSON.stringify(users));
+            window.__TEST_RAW_LS__.set('test_fy_session_v1',
+              JSON.stringify({ u: info.user, at: Date.now() }));
+            try { localStorage.setItem(ackKey, '1'); } catch (e) {}
+            location.reload();
+          } catch (e) { alert('手动迁移失败：' + e.message + '。可先导出JSON留存，存档未被删除。'); }
+        } else {
+          try { localStorage.setItem(ackKey, '1'); } catch (e) {}
+          bar.remove();
+        }
+      };
+    });
+  }
+  /* 存储不持久警告：无痕/内置浏览器关标签即清 localStorage，
+     口令与存档一起消失且代码无法挽回，必须当场明示换普通模式浏览器 */
+  function storageWarning() {
+    if (document.getElementById('testStorageWarn')) return;
+    var ua = navigator.userAgent || '';
+    var inApp = /MicroMessenger/i.test(ua) || /(^|[^A-Za-z])QQ\/\d/.test(ua) ||
+      /AlipayClient|DingTalk|Weibo|ToutiaoMicroApp/i.test(ua);
+    /* persisted=false 在 Safari 普通模式也常见，不能据此吓人遮按钮：
+       仅尚无存档时提示（建档前警告）；已有存档能重开读到即证明已持久，不再提示 */
+    var hasSave = (window.__TEST_SAVE_KEYS__ || []).length > 0 ||
+      window.__TEST_RAW_LS__.keys().some(function (k) {
+        return k.indexOf('test_fy_v2_save_') === 0 && k.slice(-5) !== '_meta';
+      });
+    var notPersisted = window.__TEST_STORAGE_PERSISTED__ === false && !hasSave;
+    if (!inApp && !notPersisted) return;
+    var bar = document.createElement('div');
+    bar.id = 'testStorageWarn';
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);' +
+      'z-index:100002;background:#FFF4E5;color:#7A5410;border:1px solid #E8C98A;border-radius:14px;' +
+      'padding:11px 13px;font-size:13px;line-height:1.65;box-shadow:0 10px 28px rgba(0,0,0,.18);box-sizing:border-box';
+    bar.innerHTML = '<b>存档可能不保留：</b>' +
+      (inApp ? '当前是微信/QQ等内置浏览器，关闭后网站数据可能被清，存档和口令记住状态会一起丢失。'
+        : '当前浏览器未承诺持久保存网站数据（无痕模式常见），关闭标签后存档和口令记住状态可能丢失。') +
+      '请复制链接用 Safari / 夸克普通模式打开再玩，不要清浏览器数据。' +
+      '<div style="margin-top:8px"><button type="button" id="testStorageWarnOk" ' +
+      'style="border:0;border-radius:10px;padding:8px 13px;background:#6D5BD6;color:#fff;font-weight:700;min-height:40px">知道了</button></div>';
+    document.body.appendChild(bar);
+    document.getElementById('testStorageWarnOk').onclick = function () { bar.remove(); };
+  }
+
   /* 内部模式断言（验收脚本调用） */
   window.__TEST_INTERNAL_ASSERT__ = function () {
     var au = document.getElementById('auCode');
@@ -33644,19 +33984,47 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       storagePrefixProbe: probeOk,
       migratedSave: !!window.__TEST_MIGRATED_SAVE__,
       testKeys: window.__TEST_RAW_LS__.keys().filter(function (k) { return k.indexOf('test_') === 0; }).length,
-      formalKeys: window.__TEST_RAW_LS__.keys().filter(function (k) { return k.indexOf('test_') !== 0; }).length
+      formalKeys: window.__TEST_RAW_LS__.keys().filter(function (k) { return k.indexOf('test_') !== 0; }).length,
+      /* FIX3D P0 断言：存档键在 localStorage、键名不含构建号/口令哈希/日期、
+         口令记录与存档键分离、虚拟 key 扫描能看见内部档 */
+      saveStorageType: 'localStorage',
+      saveKeys: window.__TEST_RAW_LS__.keys().filter(function (k) {
+        return k.indexOf('test_fy_v2_save_') === 0 && k.slice(-5) !== '_meta';
+      }),
+      saveKeyStable: (window.__TEST_SAVE_KEYS__ || []).every(function (k) {
+        return k.indexOf(window.__TEST_BUILD_ID__) < 0 &&
+          k.indexOf(window.__TEST_PW_HASH__) < 0 &&
+          k.indexOf(window.__TEST_PW_DATE__) < 0 &&
+          /^test_fy_v2_save_.+/.test(k);
+      }),
+      pwKeySeparate: (window.__TEST_SAVE_KEYS__ || []).indexOf('test___internal_pw') < 0,
+      virtualKeyScanSeesSave: (function () {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('fy_v2_save_') === 0 && k.slice(-5) !== '_meta') return true;
+        }
+        return (window.__TEST_SAVE_KEYS__ || []).length === 0;
+      })(),
+      orphanAdopted: window.__TEST_ORPHAN_ADOPTED__ || null,
+      oldBuildSaves: (window.__TEST_OLD_BUILD_SAVES__ || []).map(function (x) {
+        return { key: x.key, user: x.user, build: x.build, isCurrent: x.isCurrent };
+      }),
+      saveWriteOk: window.__TEST_SAVE_WRITE_OK__ == null ? null : !!window.__TEST_SAVE_WRITE_OK__,
+      storagePersisted: window.__TEST_STORAGE_PERSISTED__
     };
   };
 
   var tick = function () {
     if (Date.now() >= EXPIRES_AT && window.__TEST_LOCK__ !== 'closed') window.__TEST_SET_LOCK__('closed');
-    ensureBadges(); scrub(); migrateNotice();
+    ensureBadges(); scrub(); migrateNotice(); oldBuildNotice(); storageWarning();
   };
   tick();
   setInterval(tick, 20000);
   var mo = new MutationObserver(function () {
     clearTimeout(window.__testScrubT);
-    window.__testScrubT = setTimeout(function () { ensureBadges(); scrub(); migrateNotice(); }, 120);
+    window.__testScrubT = setTimeout(function () {
+      ensureBadges(); scrub(); migrateNotice(); oldBuildNotice(); storageWarning();
+    }, 120);
   });
   mo.observe(document.body, { childList: true, subtree: true });
 })();
@@ -33738,13 +34106,23 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       go.disabled = true; go.textContent = '正在验证…';
       sha256Hex(val).then(function (hash) {
         if (hash === window.__TEST_PW_HASH__) {
-          try { window.__TEST_RAW_LS__.set('test___internal_pw',
-            JSON.stringify({ hash: hash, date: window.__TEST_PW_DATE__ })); } catch (e) {}
+          /* 口令记住状态写后读回校验：写不进必须明示（无痕/配额），
+             否则关标签重输口令且存档同样不保留，用户只会以为丢档。
+             口令验证本身绝不删除/覆盖存档，只写 test___internal_pw 一键。 */
+          var pwSaved = false;
+          try {
+            window.__TEST_RAW_LS__.set('test___internal_pw',
+              JSON.stringify({ hash: hash, date: window.__TEST_PW_DATE__ }));
+            var back = JSON.parse(window.__TEST_RAW_LS__.get('test___internal_pw') || 'null');
+            pwSaved = !!(back && back.hash === hash && back.date === window.__TEST_PW_DATE__);
+          } catch (e) { pwSaved = false; }
+          window.__TEST_PW_SAVED__ = pwSaved;
           window.__TEST_PW_OK__ = true;
           window.__TEST_SET_LOCK__(window.__TEST_EXPIRED__ ? 'closed' : null);
           var ov = document.getElementById('testPwOverlay'); if (ov) ov.remove();
           var box = document.getElementById('testPwBox'); if (box) box.remove();
-          lockToast('口令验证通过，当日同设备免输。');
+          lockToast(pwSaved ? '口令验证通过，当日同设备免输。'
+            : '口令正确，但浏览器未能保存记住状态（无痕模式或存储空间不足）：关闭标签后需重输口令，存档也可能不保留，请换 Safari/夸克普通模式打开。');
           heartbeat();
         } else {
           err.textContent = '口令不正确，请核对当日口令后重试。';
@@ -33839,6 +34217,16 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       obstruct = Math.max(obstruct, enBar.offsetHeight + 8);
     if (document.body.classList.contains('weekBarOn'))
       obstruct = Math.max(obstruct, 146);
+    /* FIX3D 验收5：游戏内五项底栏/统计条同样是底部固定条，
+       按实际 rect 顶边抬升页脚，overlap 必须为 false */
+    ['tabBar', 'bottomBar'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el.classList.contains('hidden')) return;
+      var r = el.getBoundingClientRect();
+      /* 堆叠条：bottomBar在tabBar之上，bottom不在视口底，按顶边算总避让 */
+      if (r.height > 0 && r.top < window.innerHeight && r.bottom > window.innerHeight - 200)
+        obstruct = Math.max(obstruct, Math.min(240, window.innerHeight - r.top + 8));
+    });
     footer.style.bottom = 'calc(env(safe-area-inset-bottom,0px) + ' + obstruct + 'px)';
   }
   window.__TEST_APPLY_LOCK__ = applyLock;
@@ -33925,6 +34313,8 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     window.__testLockT = setTimeout(applyLock, 150);
   });
   mo2.observe(document.body, { childList: true, subtree: true });
+  /* 页脚避让随底部固定条显隐/高度变化重算（class变化不触发childList观察） */
+  setInterval(applyLock, 1500);
 })();
 </script>
 
