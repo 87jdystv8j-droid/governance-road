@@ -3,6 +3,143 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<script>/* ===== 内部测试版注入层（仅test构建，正式版无此代码） ===== */
+(function () {
+  'use strict';
+  var EXPIRES_ISO = '2026-12-25T02:43:40Z';
+  var EXPIRES_AT = Date.parse(EXPIRES_ISO);
+  window.__TEST_INTERNAL__ = true;
+  window.__TEST_EXPIRES_ISO__ = EXPIRES_ISO;
+  window.__TEST_EXPIRES_AT__ = EXPIRES_AT;
+  window.__TEST_REDEEM_FETCH_COUNT__ = 0;
+  window.__TEST_BUILD_ID__ = '20261225-fix3b';
+  window.__TEST_PW_HASH__ = 'e8f9e9bf5f9ef362d40b67c1484f5cdedcfeb1e268318001873f48544e218179';
+  window.__TEST_PW_DATE__ = '2026-12-25';
+  window.__TEST_EXPIRED__ = !isFinite(EXPIRES_AT) || Date.now() >= EXPIRES_AT;
+  window.__TEST_LOCK__ = window.__TEST_EXPIRED__ ? 'closed' : null;
+
+  /* 到期锁入口不清档：继续进存档摘要页，继续按钮置灰（LATE层），
+     心跳服务端校验+工作流删test/兜底。改本机时钟绕客户端层靠心跳Date头纠正。 */
+
+  /* ---- 存储隔离：全部键加 test_ 前缀，不读不写正式版键 ---- */
+  var rawGet = Storage.prototype.getItem, rawSet = Storage.prototype.setItem,
+      rawRemove = Storage.prototype.removeItem, rawKey = Storage.prototype.key;
+  var LS = window.localStorage;
+  function rawKeys() {
+    var ks = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = rawKey.call(LS, i); if (k) ks.push(k); } } catch (e) {}
+    return ks;
+  }
+  window.__TEST_RAW_LS__ = {
+    get: function (k) { return rawGet.call(LS, k); },
+    set: function (k, v) { rawSet.call(LS, k, v); },
+    remove: function (k) { rawRemove.call(LS, k); },
+    keys: rawKeys
+  };
+
+  /* 首次运行：正式命名空间存档只读复制一份到测试命名空间，之后两边独立 */
+  var migratedSave = false, copied = 0;
+  try {
+    if (!rawGet.call(LS, 'test___internal_migrated_v1')) {
+      rawKeys().forEach(function (k) {
+        if (k.indexOf('test_') === 0) return;
+        if (!/^(fy_|av60_)/.test(k)) return;
+        if (rawGet.call(LS, 'test_' + k) != null) return;
+        var v = rawGet.call(LS, k);
+        if (v == null) return;
+        if (k.indexOf('fy_v2_save') === 0 && k.indexOf('_meta') < 0) {
+          try { var _o = JSON.parse(v); if (_o && _o.player) { _o.internal = true; _o.internalBuild = window.__TEST_BUILD_ID__; v = JSON.stringify(_o); } } catch (e) {}
+        }
+        rawSet.call(LS, 'test_' + k, v);
+        copied++;
+        if (k.indexOf('fy_v2_save') === 0 && k.indexOf('_meta') < 0) migratedSave = true;
+      });
+      rawSet.call(LS, 'test___internal_migrated_v1', JSON.stringify({ at: Date.now(), copied: copied, migratedSave: migratedSave }));
+    }
+  } catch (e) {}
+  window.__TEST_MIGRATED_SAVE__ = migratedSave;
+  window.__TEST_MIGRATED_COUNT__ = copied;
+
+  /* 测试命名空间内不保留卡密记忆/已用卡/归属，免卡密不留痕 */
+  ['test_fy_cardmem_v1', 'test_fy_cardmem_remember_v1', 'test_fy_used_codes_v1', 'test_fy_code_owner_v1']
+    .forEach(function (k) { try { rawRemove.call(LS, k); } catch (e) {} });
+
+  /* 内部账号：免卡密、无到期。优先沿用复制来的 session/存档账号名，保证存档 key 对齐 */
+  try {
+    var users = {};
+    try { users = JSON.parse(rawGet.call(LS, 'test_fy_users_v1') || '{}') || {}; } catch (e) { users = {}; }
+    var sess = null;
+    try { sess = JSON.parse(rawGet.call(LS, 'test_fy_session_v1') || 'null'); } catch (e) {}
+    var user = (sess && sess.u && users[sess.u]) ? sess.u : null;
+    if (!user) {
+      var saveKeys = rawKeys().filter(function (k) {
+        return k.indexOf('test_fy_v2_save_') === 0 && k.slice(-5) !== '_meta';
+      });
+      if (saveKeys.length) user = saveKeys[0].slice('test_fy_v2_save_'.length);
+    }
+    if (!user) { var names = Object.keys(users); user = names.length ? names[0] : 'player1'; }
+    if (!users[user]) users[user] = { nick: '内部测试', since: Date.now() };
+    users[user].expireAt = 4102444800000; /* 2100-01-01，内部版无到期显示 */
+    users[user].days = 36500;
+    users[user].test1H = false;
+    users[user].internal = true;
+    rawSet.call(LS, 'test_fy_users_v1', JSON.stringify(users));
+    rawSet.call(LS, 'test_fy_session_v1', JSON.stringify({ u: user, at: Date.now() }));
+    window.__TEST_INTERNAL_USER__ = user;
+  } catch (e) {}
+
+  try {
+    var _pwRec = JSON.parse(rawGet.call(LS, 'test___internal_pw') || 'null');
+    window.__TEST_PW_OK__ = !!(_pwRec && _pwRec.hash === window.__TEST_PW_HASH__ && _pwRec.date === window.__TEST_PW_DATE__);
+  } catch (e) { window.__TEST_PW_OK__ = false; }
+  if (!window.__TEST_LOCK__ && !window.__TEST_PW_OK__) window.__TEST_LOCK__ = 'password';
+
+  /* 命名空间补丁：游戏内一切 localStorage 读写自动落 test_ 前缀 */
+  function prefixed(k) { k = String(k); return k.indexOf('test_') === 0 ? k : 'test_' + k; }
+  Storage.prototype.getItem = function (k) {
+    var v = rawGet.call(this, prefixed(k));
+    /* 内部档 internal 标记只存原始值：游戏读档时剥离，避免本体误判拒绝；
+       正式版无此注入层，读到 internal 标记直接拒绝（双保险） */
+    try {
+      if (v && String(k).indexOf('fy_v2_save') === 0 && String(k).indexOf('_meta') < 0 &&
+          v.indexOf('"internal":true') >= 0) {
+        var _o = JSON.parse(v);
+        if (_o && _o.internal) { delete _o.internal; delete _o.internalBuild; return JSON.stringify(_o); }
+      }
+    } catch (e) {}
+    return v;
+  };
+  Storage.prototype.setItem = function (k, v) {
+    try {
+      if (String(k).indexOf('fy_v2_save') === 0 && String(k).indexOf('_meta') < 0 && typeof v === 'string') {
+        var _o = JSON.parse(v);
+        if (_o && _o.player && !_o.internal) { _o.internal = true; _o.internalBuild = window.__TEST_BUILD_ID__; v = JSON.stringify(_o); }
+      }
+    } catch (e) {}
+    return rawSet.call(this, prefixed(k), v);
+  };
+  Storage.prototype.removeItem = function (k) { return rawRemove.call(this, prefixed(k)); };
+  Storage.prototype.clear = function () {
+    var self = this;
+    rawKeys().forEach(function (k) { if (k.indexOf('test_') === 0) rawRemove.call(self, k); });
+  };
+
+  /* 兑换接口硬阻断：内部版永不调用 Supabase redeem，不消耗任何卡 */
+  if (window.fetch) {
+    var rawFetch = window.fetch;
+    window.fetch = function (input, init) {
+      var url = String((input && input.url) || input || '');
+      if (url.indexOf('/rest/v1/rpc/redeem') >= 0 || url.indexOf('supabase.co') >= 0) {
+        window.__TEST_REDEEM_FETCH_COUNT__++;
+        return Promise.reject(new Error('内部测试版免卡密：已阻断兑换请求'));
+      }
+      return rawFetch.apply(this, arguments);
+    };
+  }
+})();
+</script>
+
 <title>仕途 · q群1124586331</title>
 <script>
 /* 加载看门狗（最早执行）：真实阶段推进 + 超时提示。
@@ -5903,6 +6040,8 @@ FY.randomProvince = function (rnd) {
     try {
       const o = JSON.parse(text);
       if (!o || !o.data) return { ok: false, msg: '文件格式不对' };
+      if (o.internal || (o.data && o.data.internal))
+        return { ok: false, msg: '该存档来自内部测试构建，不能导入正式版。现有正式存档未被清除或覆盖。' };
       A.writeSave(u, o.data);
       return { ok: true, msg: '存档已导入' };
     } catch (e) {
@@ -12626,7 +12765,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         concurrentPosts: (window.CONC ? CONC.playerConcurrent(g) : (p.concurrent || [])),
         mainPost: { title: (p.position && p.position.title) || byKey[pk2].title,
           org: (p.position && p.position.org) || byKey[pk2].org, area, start: '现任', end: '',
-          organ: '同级党委', preside: true },
+          organ: (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委'), preside: true },
       });
     }
     /* 空缺补位覆盖（玩家提名/上级任命后写入） */
@@ -17275,7 +17414,9 @@ function seededRand(str) {
     $('#takeBar').classList.add('hidden');
     renderGame();
     if (window.CAREER) CAREER.show({ mode: '入职', fromTitle: '新录用人员', fromUnit: '公开招考录用',
-      fromLevel: 0, toTitle: '一级科员', toUnit: G.post.area + '（' + DIVADAPT.areaCombined(G.post.area, 'district') + '）·' + s.org + '·' + s.sec + (s.role ? '·' + s.role : ''), toLevel: 0,
+      fromLevel: 0, toTitle: '一级科员', toDuty: s.role || '科员', toRank: '一级科员',
+      toUnit: (G.post.province === G.post.city ? G.post.province : G.post.province + G.post.city) + G.post.area + s.org + '·' + s.sec,
+      toPost: s.role || '科员', toArea: G.post.area, toProvince: G.post.province, toCity: G.post.city, toOrg: s.org, toSec: s.sec, toLevel: 0,
       toLine: s.line || 'local', basis: '公开招考录用，档案转入、报到登记完成；任职区划代码 ' + (p.position.countyCode || '') + '，' + DIVISION.DATA_BASIS });
     else toast('已就任：' + s.org + '·' + s.sec);
   }
@@ -19700,7 +19841,7 @@ function seededRand(str) {
         '<div class="' + (fx ? 'fxNew' : '') + '" style="font-size:18px;font-weight:700;margin:4px 0">新职务：' +
           (c.toTitle || '—') + (c.toUnit ? '<span class="sm dim" style="font-weight:400">（' + c.toUnit + '）</span>' : '') + '</div>' +
         route +
-        '<div class="sm" style="line-height:1.9">任免机关：' + (c.organ || '党委组织部') +
+        '<div class="sm" style="line-height:1.9">任免机关：' + (c.organ || (window.__FIX3B ? __FIX3B.organFallback(c) : '中共地方党委组织部')) +
           '<br>依据：' + basis + '<br>生效时间：' + G.year + '年' + G.month + '月' +
           (type === '降职' ? '<br>说明：降职一级使用，保留申诉渠道；与撤职处分不同，本文件不涉及纪律处分。' : '') +
           (type.indexOf('职级晋升') === 0 ? '<br>说明：职级晋升，领导职务按新岗位职责执行。' : '') +
@@ -20495,7 +20636,10 @@ function seededRand(str) {
   if (document.readyState !== 'loading' && document.getElementById('bootBar')) window.__boot.init();
 
   /* ================= 存档确认页 ================= */
-  function renderResume(save) {
+  function renderResume(save, opts) {
+    opts = opts || {};
+    window.__resumeCardExpired = !!opts.cardExpired;
+    window.__resumeCardUser = opts.user || '';
     const p = save.player || {};
     const host = document.getElementById('authHost');
     if (!host) { G = window.G = save; renderGame(); return; }
@@ -20515,7 +20659,8 @@ function seededRand(str) {
     /* 存档时间 */
     let savedAt = '';
     try {
-      const meta = JSON.parse(localStorage.getItem(SAVE + '_meta') || 'null');
+      let meta = JSON.parse(localStorage.getItem(SAVE + '_meta') || 'null');
+      if (!meta || !meta.at) { for (let _i = 0; _i < localStorage.length; _i++) { const _k = localStorage.key(_i); if (_k && _k.indexOf('fy_v2_save_') === 0 && _k.slice(-5) === '_meta') { try { const _m = JSON.parse(localStorage.getItem(_k) || 'null'); if (_m && _m.at && (!meta || _m.at > meta.at)) meta = _m; } catch (e) {} } } }
       if (meta && meta.at) {
         const dt = new Date(meta.at);
         const pad = n => ('0' + n).slice(-2);
@@ -20554,7 +20699,7 @@ function seededRand(str) {
       ' · <span class="rsLab">职级</span> ' + escRs(_split.rank) + '</div>' +
       '<hr class="rsHr"><div class="rsGrid">' +
       _cell('游戏日期', (save.year || 2024) + '-' + ('0' + (save.month || 1)).slice(-2) + '-' + ('0' + (save.day || 1)).slice(-2)) +
-      _cell('上次保存', savedAt || '—') +
+      _cell('上次保存', savedAt ? savedAt + '（真实时间）' : '—') +
       _cell('任务进度', taskDone + ' / ' + taskTotal + ' 项（' + taskPct + '%）') +
       _cell('累计履职', (save.monthsWorked != null ? save.monthsWorked : (p.tenure || 0)) + ' 个月') +
       _cell('廉洁 / 风险', Math.round(p.attrs && p.attrs.clean || 0) + ' / ' + riskNow) +
@@ -20564,8 +20709,30 @@ function seededRand(str) {
       '<div class="rsRight">' + _avatarHtml +
       '<div class="rsTenure">任现职' + _months + '个月</div></div>' +
       '</div>' +
-      '<button class="rsBtnP" id="btnResume">继续这一局 →</button>' +
-      '<button class="rsBtnS" id="btnNewGame">开始新的一局</button>' +
+      (opts.cardExpired
+        ? '<div id="rsCardExpired" style="margin:12px 0;padding:12px 14px;border-radius:14px;' +
+          'background:#FFF4E5;border:1px solid #E8C98A;color:#7A5410;font-size:13.5px;line-height:1.7">' +
+          '<b>卡已到期，续卡后可继续，存档不会丢失。</b><br>存档摘要如上，续卡成功后「继续这一局」即可用；' +
+          '不要清除浏览器数据。</div>' +
+          '<div id="rsRenewBox" style="margin:0 0 12px;padding:12px 14px;border:1px solid #E7E0D4;' +
+          'border-radius:14px;background:#FFFDF8">' +
+          '<label style="display:block;font-size:13px;color:#8A827B;margin-bottom:6px">输入新卡密续期</label>' +
+          '<input id="rsRenewCode" type="text" placeholder="FY-XXXX-XXXX-XXXX" maxlength="24" ' +
+          'style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #D8D0FF;border-radius:12px;' +
+          'font:inherit;font-size:16px;text-transform:uppercase">' +
+          '<div id="rsRenewErr" style="color:#A5463E;font-size:12.5px;min-height:18px;margin-top:6px"></div>' +
+          '<div style="display:flex;gap:8px"><button type="button" id="rsRenewGo" ' +
+          'style="flex:1;height:46px;border:0;border-radius:12px;background:#6D5BD6;color:#fff;font-weight:700">续卡并继续</button>' +
+          '<button type="button" id="rsRenewRestore" ' +
+          'style="flex:1;height:46px;border:1.5px solid #D8D0FF;border-radius:12px;background:#fff;color:#6D5BD6;font-weight:700">恢复上次卡密</button></div>' +
+          '<p style="font-size:12px;color:#8A827B;margin:8px 0 0">季卡90天10元 / 年卡30元 / 永久50元，私聊群主购买。恢复只填入，仍点「续卡并继续」向服务器校验。</p></div>'
+        : '') +
+      '<button class="rsBtnP" id="btnResume"' +
+        (opts.cardExpired ? ' aria-disabled="true" style="opacity:.45;filter:grayscale(.4)"' : '') +
+        '>继续这一局 →</button>' +
+      '<button class="rsBtnS" id="btnNewGame"' +
+        (opts.cardExpired ? ' aria-disabled="true" style="opacity:.45;filter:grayscale(.4)"' : '') +
+        '>开始新的一局</button>' +
       '<div class="rsLinks"><a href="#" id="btnResumeExport">备份存档</a> · ' +
       '<a href="#" id="btnResumeLogout">退出</a></div>' +
       '<p class="rsFoot">备份存档可带到新设备</p>' +
@@ -20576,6 +20743,12 @@ function seededRand(str) {
 
     /* 继续 */
     document.getElementById('btnResume').onclick = function () {
+      if (window.__resumeCardExpired) {
+        var _e = document.getElementById('rsRenewErr');
+        if (_e) _e.textContent = '卡已到期，续卡后可继续，存档不会丢失。';
+        var _i = document.getElementById('rsRenewCode'); if (_i) _i.focus();
+        return;
+      }
       host.style.display = 'none';
       host.innerHTML = '';
       G = window.G = window.__pendingSave;
@@ -20587,6 +20760,11 @@ function seededRand(str) {
     };
     /* 新局 */
     document.getElementById('btnNewGame').onclick = function () {
+      if (window.__resumeCardExpired) {
+        var _e2 = document.getElementById('rsRenewErr');
+        if (_e2) _e2.textContent = '卡已到期，续卡后可继续，存档不会丢失；续卡前不能开新局以免覆盖存档。';
+        return;
+      }
       if (!confirm('开始新的一局会清空当前进度。\n\n建议先点「备份存档」导出一份。\n\n确定要开新局吗？')) return;
       host.style.display = 'none';
       host.innerHTML = '';
@@ -20596,6 +20774,37 @@ function seededRand(str) {
       renderSetup();
       if (window.__boot) window.__boot.done();
     };
+    /* 卡到期续卡：存档页内可达，成功后刷新回存档页继续可用；失败不清档 */
+    (function () {
+      var go = document.getElementById('rsRenewGo');
+      if (!go) return;
+      var restore = document.getElementById('rsRenewRestore');
+      var input = document.getElementById('rsRenewCode');
+      var err = document.getElementById('rsRenewErr');
+      var saved = null;
+      try { saved = window.__CARDMEM && __CARDMEM.load(); } catch (e) {}
+      if (restore) {
+        if (!saved || !saved.code) { restore.disabled = true; restore.textContent = '恢复上次卡密（无保存记录）'; restore.style.opacity = '.5'; }
+        restore.onclick = function () {
+          if (saved && saved.code) { input.value = saved.code; err.textContent = '已填入上次卡密，点「续卡并继续」向服务器校验。'; }
+        };
+      }
+      go.onclick = function () {
+        var code = (input.value || '').trim();
+        if (!code) { err.textContent = '请输入新卡密。'; input.focus(); return; }
+        var u = window.__resumeCardUser ||
+          ((window.AUTH && AUTH.current()) ? AUTH.current().user : 'player1');
+        go.disabled = true; go.textContent = '正在校验…';
+        AUTH.register(u, 'qyz123456', '', code).then(function (r) {
+          go.disabled = false; go.textContent = '续卡并继续';
+          if (r && r.ok) { err.style.color = '#2E7D43'; err.textContent = '续卡成功，正在回到存档页…'; setTimeout(function () { location.reload(); }, 500); }
+          else err.textContent = (r && r.msg) || '续卡失败，存档未受影响，请核对卡密。';
+        }).catch(function () {
+          go.disabled = false; go.textContent = '续卡并继续';
+          err.textContent = '网络异常，卡密未被消耗，存档未受影响，请重试。';
+        });
+      };
+    })();
     /* 备份 */
     document.getElementById('btnResumeExport').onclick = function (e) {
       e.preventDefault();
@@ -20654,7 +20863,55 @@ function seededRand(str) {
     step(70, '检查激活状态…', function () {
       if (window.__startAutoSave) window.__startAutoSave();
       var _u = (window.AUTH && AUTH.current()) ? AUTH.current() : null;
-      if (!_u) {
+      var _cardExpired = !_u || !_u.expireAt || Date.now() > _u.expireAt;
+      /* 卡失效不屏蔽存档：先找本机存档（含会话丢失时按 fy_v2_save_* 扫描），
+         有档先展示摘要、继续置灰+页内续卡；无档行为不变走激活页 */
+      var _findSave = function () {
+        var s0 = load();
+        if (s0 && s0.player) return { save: s0, user: _u ? _u.user : null };
+        try {
+          var cands = [];
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!k || k.indexOf('fy_v2_save_') !== 0 || k.slice(-5) === '_meta') continue;
+            try {
+              var o = JSON.parse(localStorage.getItem(k) || 'null');
+              if (o && o.player) cands.push({ save: o, user: k.slice('fy_v2_save_'.length),
+                at: (function () { try { var m = JSON.parse(localStorage.getItem(k + '_meta') || 'null'); return (m && m.at) || 0; } catch (e) { return 0; } })() });
+            } catch (e) {}
+          }
+          cands.sort(function (a, b) { return b.at - a.at; });
+          if (cands.length) return cands[0];
+        } catch (e) {}
+        return null;
+      };
+      var _found = _findSave();
+      if (_found && _found.save && _found.save.internal) {
+        step(88, '打开激活页…', function () {
+          var ok = window.__showAuth && window.__showAuth();
+          var _ah = document.getElementById('authHost');
+          if (_ah) {
+            _ah.style.display = 'block';
+            var _bn = document.createElement('div');
+            _bn.id = 'internalSaveReject';
+            _bn.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;z-index:99999;background:#FFF4E5;border:1px solid #E8C98A;color:#7A5410;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.7';
+            _bn.textContent = '该存档来自内部测试构建，不能在正式版读取。现有正式存档未被清除或覆盖。';
+            document.body.appendChild(_bn);
+          }
+          if (!ok) bootFail(new Error('激活页初始化失败'));
+        });
+        return;
+      }
+      if (_found && _found.save && _found.save.player && (_cardExpired || _found.save.player.position)) {
+        step(82, '读取存档…', function () {
+          if (B) B.set(94, '读取存档…');
+          window.__pendingSave = _found.save;
+          renderResume(_found.save, { cardExpired: _cardExpired, user: _found.user || (_u && _u.user) || 'player1' });
+          if (B) setTimeout(function () { B.done(); }, 60);
+        });
+        return;
+      }
+      if (!_u || _cardExpired) {
         step(88, '打开激活页…', function () {
           var ok = window.__showAuth && window.__showAuth();
           var _ah = document.getElementById('authHost');
@@ -20912,7 +21169,7 @@ document.addEventListener('click', function (e) {
       const g = window.G, p = g.player, pos = p.position || {};
       return {
         main: { title: CONC.mainTitleShort(g), org: pos.org || '', area: person.area || pos.county || pos.city || pos.province || '',
-          start: '', organ: '同级党委组织部', preside: /书记$|长$|主任$/.test(String(pos.title || '')) && !/副/.test(String(pos.title || '')) },
+          start: '', organ: (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部'), preside: /书记$|长$|主任$/.test(String(pos.title || '')) && !/副/.test(String(pos.title || '')) },
         conc: CONC.playerConcurrent(g),
         level: person.level || (/级$/.test(p.rank || '') ? p.rank : (p.rank || '') + '级'),
         rankTitle: p.rankId || pos.title || p.rank || '',
@@ -20920,7 +21177,7 @@ document.addEventListener('click', function (e) {
       };
     }
     const main = person.mainPost || { title: person.title || '', org: person.org || '',
-      area: person.area || o.area || '', start: person.startDate || '', organ: person.organ || '同级党委', preside: !!person.preside };
+      area: person.area || o.area || '', start: person.startDate || '', organ: person.organ || (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委'), preside: !!person.preside };
     return {
       main, conc: person.concurrentPosts || [],
       level: person.level || '', rankTitle: person.rankTitle || person.level || '',
@@ -20935,7 +21192,7 @@ document.addEventListener('click', function (e) {
       (c.org ? '（' + esc(c.org) + (c.area ? ' · ' + esc(c.area) : '') + '）' : '') +
       '<span class="sm dim" style="display:block;font-size:10.5px">' +
       (c.start ? '任职 ' + esc(c.start) + ' 起' : '现任') + (c.end ? ' 至 ' + esc(c.end) : '') +
-      ' · 任免机关：' + esc(c.organ || '同级党委') + (c.preside ? ' · 主持工作' : '') +
+      ' · 任免机关：' + esc(c.organ || (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委')) + (c.preside ? ' · 主持工作' : '') +
       (c.why ? '<br>' + esc(c.why) : '') + '</span>';
     let h = '<div style="background:#f7f5ff;border:1px solid #e3ddf7;border-radius:10px;padding:8px 10px;margin-bottom:10px">';
     h += row('主职务', fmt(d.main));
@@ -22641,7 +22898,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
   }
   function organOf(scope, rank, type) {
     if (type === '教育经历') return '就读学校';
-    if (type === '培训') return '同级党委组织部调训';
+    if (type === '培训') return (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部') + '调训';
     if (type === '借调') return '借调单位与原单位协商';
     if (type === '挂职') return '上级党委组织部选派';
     if (scope === 'province') return rank >= 5 ? '省委' : '省委组织部';
@@ -22865,7 +23122,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         REL.recordMove(g, personId, {
           fromPost: before ? (before.title || '') : '', toPost: after ? (after.title || '') : '',
           type: /兼任/.test(reason || '') ? '兼任' : /调/.test(reason || '') ? '平级交流' : '组织调整',
-          reason: reason || '组织调整', organ: '同级党委组织部',
+          reason: reason || '组织调整', organ: (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部'),
           concurrent: /兼任/.test(reason || ''),
           doc: '任免通知（' + dateTxt(g) + '）',
           text: (before ? before.title : '') + ' → ' + (after ? after.title : '') + '（' + (reason || '组织调整') + '）',
@@ -23494,7 +23751,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         type: /兼任/.test(reason || '') ? '兼任' : /免职/.test(reason || '') ? '免职'
           : /降/.test(reason || '') ? '降职' : /挂职/.test(reason || '') ? '挂职' : '组织调整',
         reason: reason || '组织调整',
-        organ: '同级党委（组织部办理）',
+        organ: (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部'),
         concurrent: !!((change && change.concurrentPosts) || []).length,
         doc: '任免文件（本局记录）',
         text: (reason || '组织调整') + '：' + (((change && (change.title || change.role)) || '职务变动')),
@@ -24081,7 +24338,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       date: e.date || dateStr(g), absWeek: absW(g),
       personName: e.personName || '', personId: e.personId || '',
       fromTitle: e.fromTitle || '', toTitle: e.toTitle || '',
-      type: e.type || '组织调整', organ: e.organ || post.organ || '同级党委（组织部办理）',
+      type: e.type || '组织调整', organ: e.organ || post.organ || (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部'),
       reason: e.reason || '', proc: e.proc || '', vacated: !!e.vacated,
       area: post.area || e.area || '', scope: post.scope || '', org: post.org || e.org || '',
       postId: post.postId || '', text: e.text || '',
@@ -24617,7 +24874,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         + (c.player ? '<span class="tag" style="background:var(--primary-light);color:var(--primary)">本人</span>' : '')
         + '<span class="sm dim" style="margin-left:auto">' + esc(c.date) + '</span></div>'
         + '<p class="sm" style="line-height:1.8;margin:6px 0 0">' + esc(c.text || ((c.fromTitle || '—') + ' → ' + (c.toTitle || '—'))) + '</p>'
-        + '<p class="sm dim" style="margin:4px 0 0">任免机关：' + esc(c.organ || '同级党委（组织部办理）')
+        + '<p class="sm dim" style="margin:4px 0 0">任免机关：' + esc(c.organ || (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部'))
         + (c.proc ? ' · 程序：' + esc(c.proc) : '')
         + (c.vacated ? ' · 原岗位因此空缺' : '') + '</p></div>';
     }).join('') || '<p class="sm dim">该筛选下暂无纪事。正式任职、兼任、交流、退休、免职都会写入此处。</p>';
@@ -26300,9 +26557,9 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       '<div class="orgAreaFull" style="padding:10px 12px;margin-bottom:8px;border:1px solid #E7E0D4;'
       + 'border-radius:12px;background:#FBF7EE">'
       + '<div style="font-size:17px;font-weight:850;color:#2F2A33">' + esc(_fullName) + '</div>'
-      + '<div style="font-size:12px;color:#8A827B;margin-top:2px">行政层级 ' + esc(_term2.adminLevel || _term2.levelLabel)
-      + ' · 干部级别基准 ' + esc(_term2.cadreLevel || '—')
-      + ' · 区划代码 ' + esc(_term2.code || '—') + '</div></div>'
+      + '<div style="font-size:12px;color:#8A827B;margin-top:2px">' + esc(_term2.govLabel || _term2.levelLabel)
+      + ' · 干部级别基准' + esc(_term2.cadreLevel || '—')
+      + ' · 代码 ' + esc(_term2.code || '—') + '</div></div>'
       + '<div class="orgFilter" id="orgFilter">' +
       '<div class="orgPath" title="' + esc('组织架构 / ' + areaPath + ' / ' + scopeName) + '"><b>组织架构</b> / ' +
       esc(areaPath) + ' / ' + scopeName + (window.__orgViewScope ? '' : '（跟随职级定位）') + '（党委系统 · 行政系统 · 人大 · 政协 · 纪委监委 · 两院 · 群团）</div>' +
@@ -31566,8 +31823,13 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     if (gender === 'f') return [noLoose, all]; // 机关女性默认束发/短发，池尽才放披发（不复用优先）
     return [all];
   }
+  function playerIdentityId(G) {
+    var p = (G && G.player) || {};
+    return (p.avatar && p.avatar.type === 'av60' && p.avatar.identityId) || p.identityId || null;
+  }
   function pickIdentity(G, pid, gender, orgId, hint, screenIds) {
     var st = ensureState(G);
+    var _playerId = playerIdentityId(G); /* 玩家本人头像全局排斥：任何NPC不得复用 */
     var used = (orgId !== 'unscoped' && st.orgUse[orgId]) || {};
     var screen = screenIds || [];
     var screenGlasses = screen.filter(function (id) { return BYID[id] && BYID[id].gl; }).length;
@@ -31578,6 +31840,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         var start = hsh(pid + '|' + orgId + '|' + gender) % pool.length;
         for (var k = 0; k < pool.length; k++) {
           var c = pool[(start + k) % pool.length];
+          if (c.id === _playerId) continue;                            // 玩家头像全局排斥
           if (used[c.id] && used[c.id].pid !== pid) continue;          // 同单位唯一（硬约束）
           if (pass === 0) {
             if (screen.indexOf(c.id) >= 0) continue;                    // 同屏不重复
@@ -31597,6 +31860,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var start2 = hsh(pid + '|' + orgId + '|overflow') % all.length;
     for (var k2 = 0; k2 < all.length; k2++) {
       var c2 = all[(start2 + k2) % all.length];
+      if (c2.id === _playerId) continue;
       if (screen.indexOf(c2.id) >= 0) continue;
       return { id: c2.id, overflow: true, holderStage: used[c2.id] && used[c2.id].stage };
     }
@@ -31621,6 +31885,17 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var orgId = orgIdOf(person, opts);
     var hint = String(opts.title || person.title || opts.post || person.post || opts.role || person.role || '');
     var ex = existingRec(G, pid);
+    if (ex && ex.identityId === playerIdentityId(G)) {
+      /* 旧档/玩家换头像后撞脸：NPC重分配，seed更新并记录 */
+      release(st, ex.orgId, ex.identityId, pid);
+      var _pk = pickIdentity(G, pid, gender, orgId, hint, opts.screenIds);
+      var _rec = mkRec(_pk, orgId, person, opts);
+      st.moves.push({ personId: pid, from: ex.orgId, to: orgId, oldIdentity: ex.identityId,
+        identityId: _rec.identityId, reason: '与玩家头像全局排斥冲突，NPC重分配' });
+      occupy(st, orgId, _rec.identityId, pid, _rec.variantStage || stage(person.age || opts.age));
+      persist(G, pid, _rec, person);
+      return result(_rec, person, opts);
+    }
     if (ex && BYID[ex.identityId].g === gender) {
       var holder = orgId !== 'unscoped' && st.orgUse[orgId] && st.orgUse[orgId][ex.identityId];
       if (!holder || holder.pid === pid || orgId === 'unscoped') {
@@ -31700,6 +31975,23 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         legacyLib: p.avatar && p.avatar.type === 'lib' ? { band: p.avatar.band, idx: p.avatar.idx } : undefined };
     }
     p.avatarSeed = p.avatar.avatarSeed; p.identityId = p.avatar.identityId;
+    /* 全局清洗：任何NPC已用玩家identityId一律让位待重分配（不限同单位） */
+    Object.keys(G.npcMeta || {}).forEach(function (pid) {
+      var meta = G.npcMeta[pid];
+      if (meta && meta.identityId === p.avatar.identityId) {
+        st.moves.push({ personId: pid, orgId: meta.avatarOrgId || 'unscoped',
+          identityId: meta.identityId, reason: '与玩家头像全局排斥冲突，NPC让位待重分配' });
+        release(st, meta.avatarOrgId, meta.identityId, pid);
+        delete meta.identityId; delete meta.avatarSeed; delete meta.avatarOrgId;
+        delete st.byPerson[pid];
+      }
+    });
+    Object.keys(st.byPerson).forEach(function (pid) {
+      if (pid !== 'player' && st.byPerson[pid].identityId === p.avatar.identityId) {
+        release(st, st.byPerson[pid].orgId, p.avatar.identityId, pid);
+        delete st.byPerson[pid];
+      }
+    });
     var orgId = playerOrgId(G);
     /* 玩家身份在所属单位占用；若已被 NPC 占用，NPC 让位（下次分配时因冲突换身份） */
     var u = orgId !== 'unscoped' ? (st.orgUse[orgId] = st.orgUse[orgId] || {}) : null;
@@ -31780,7 +32072,11 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         if (!seen[r.identityId]) seen[r.identityId] = { pid: pid, variantStage: r.variantStage };
       });
     });
-    return { seededPersons: seeded, orgs: Object.keys(st.orgUse).length,
+    var _pid2 = playerIdentityId(G), _playerReuse = 0;
+    Object.keys(G.npcMeta || {}).forEach(function (pid) {
+      if (G.npcMeta[pid] && G.npcMeta[pid].identityId && G.npcMeta[pid].identityId === _pid2) _playerReuse++;
+    });
+    return { seededPersons: seeded, orgs: Object.keys(st.orgUse).length, playerNpcReuse: _playerReuse,
       orgDuplicates: dup, overflow: st.overflow, moves: st.moves,
       player: G.player && G.player.avatar ? { type: G.player.avatar.type,
         identityId: G.player.avatar.identityId || null, avatarSeed: G.player.avatar.avatarSeed || null } : null,
@@ -31792,6 +32088,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     assignIn: assign, allocateUnit: allocateUnit, migrate: migrate, audit: audit,
     playerChoices: playerChoices, defaultPlayerIdentity: defaultPlayerIdentity,
     playerChoiceSrc: playerChoiceSrc, registerPlayer: registerPlayer, playerSrc: playerSrc,
+    playerIdentityId: playerIdentityId,
     setOff: function (v) { try { localStorage.setItem('av60_off', v ? '1' : '0'); } catch (e) {}
       if (typeof location !== 'undefined') location.reload(); },
     _core: { ensureState: ensureState, existingRec: existingRec, poolTiers: poolTiers } };
@@ -31948,9 +32245,9 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     '.rsClose:hover,.rsClose:active{color:#2F2A33;background:rgba(0,0,0,.06)}',
     '.rsEn{text-align:center;font-size:10px;letter-spacing:3px;color:#b8a06a;margin:2px 40px 6px;line-height:1.5}',
     '.rsBrand{text-align:center;font-size:36px;line-height:1.25;letter-spacing:.08em;padding-left:.08em;',
-    'font-family:"STKaiti","KaiTi","楷体","楷体_GB2312","Kaiti SC",serif;color:#2F2A33}',
+    'font-family:"Kaiti SC","STKaiti","KaiTi","楷体","楷体_GB2312","Songti SC",serif;color:#2F2A33}',
     '.rsTitle{text-align:center;font-size:25px;font-weight:500;letter-spacing:.04em;margin:12px 0 4px;',
-    'font-family:"STKaiti","KaiTi","楷体","楷体_GB2312","Kaiti SC",serif;color:#2F2A33}',
+    'font-family:"Kaiti SC","STKaiti","KaiTi","楷体","楷体_GB2312","Songti SC",serif;color:#2F2A33}',
     '.rsSub{text-align:center;font-size:13px;color:#8A827B;margin:0 0 18px}',
     '.rsMain{display:flex;gap:16px;align-items:flex-start}',
     '.rsLeft{flex:1;min-width:0}',
@@ -31967,7 +32264,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     'border:1px solid #E7E0D4;display:block;box-sizing:border-box;background:#F4F1EC}',
     '.rsAvatarPh{width:96px;height:96px;border-radius:50%;border:1px solid #E7E0D4;background:#F0EDFF;',
     'color:#6D5BD6;font-size:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;',
-    'font-family:"STKaiti","KaiTi","楷体","楷体_GB2312","Kaiti SC",serif}',
+    'font-family:"Kaiti SC","STKaiti","KaiTi","楷体","楷体_GB2312","Songti SC",serif}',
     '.rsTenure{font-size:11px;color:#8A827B;margin-top:6px}',
     '.rsBtnP{display:block;width:100%;height:48px;border:0;border-radius:14px;background:#6D5BD6;color:#fff;',
     'font-size:16px;font-weight:700;cursor:pointer;margin-top:20px;font-family:inherit}',
@@ -32545,5 +32842,630 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
 })();
 
 </script>
+
+<script>/* ===== FIX3B：任免文件分行/机关全称/自检48-52（正式候选本体） ===== */
+(function () {
+  'use strict';
+  if (window.__FIX3B) return;
+  var F = window.__FIX3B = {};
+  function esc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function posOf() { return (window.G && G.player && G.player.position) || {}; }
+  function areaFull(prov, city, area) {
+    prov = prov || ''; city = city || ''; area = area || '';
+    if (!area) return prov === city ? prov : prov + city;
+    if (area.indexOf(prov) === 0) return area;
+    return (prov === city ? prov : prov + city) + area;
+  }
+  F.areaFull = areaFull;
+  /* 任免机关规则：领导岗位/党委部门→区划党委组织部全称；
+     公安/司法/法检单位内部岗位→单位党委；政府组成部门内部岗位→单位党组；
+     其余→区划党委组织部。裸称一律推导为全称。 */
+  F.organFor = function (c) {
+    c = c || {};
+    var organ = String(c.organ || '');
+    if (organ && !/^(党委组织部|组织部|同级党委|同级党委组织部|上级党委|同级党委（组织部办理）)$/.test(organ)) return organ;
+    var pos = posOf();
+    var full = areaFull(c.toProvince || pos.province, c.toCity || pos.city, c.toArea || pos.county);
+    var org = String(c.toOrg || '');
+    var title = String(c.toTitle || '') + String(c.toPost || c.toDuty || '');
+    var leader = (c.toLevel || 0) >= 2 || /书记|局长|主任|区长|县长|市长|部长|主席|院长|检察长/.test(title);
+    if (!leader && /公安局|司法局|法院|检察院/.test(org)) return '中共' + full + org + '委员会';
+    if (!leader && org && /局|委员会|办公室|中心/.test(org) && !/组织部|宣传部|统战部|纪委/.test(org))
+      return '中共' + full + org + '党组';
+    return '中共' + full + '委组织部';
+  };
+  F.organFallback = function (c) { return F.organFor(c || {}); };
+  var RANKS = ['二级科员','一级科员','四级主任科员','三级主任科员','二级主任科员','一级主任科员',
+    '四级调研员','三级调研员','二级调研员','一级调研员','二级巡视员','一级巡视员'];
+  F.appointFields = function (c) {
+    c = c || {};
+    var pos = posOf();
+    var unit = String(c.toUnit || ''), post = String(c.toPost || ''), duty = String(c.toDuty || '');
+    var rank = String(c.toRank || ''), areaLabel = '', cadreBase = '';
+    /* 解析旧格式：朝阳区（区级（地级）·干部基准正厅级）·公安局·办公室·综合材料民警 */
+    var m = unit.match(/^([^（·]+)（(.+?)·干部(?:级别)?基准([^）]+)）·(.+)$/);
+    var area = String(c.toArea || ''), orgParts = [];
+    if (m) {
+      area = area || m[1]; areaLabel = m[2] || ''; cadreBase = m[3] || '';
+      orgParts = m[4].split('·').filter(Boolean);
+    } else if (unit) {
+      orgParts = unit.split('·').filter(Boolean);
+    }
+    if (!post && orgParts.length > 1 && /民警|科员|干事|专员|助理|工作人员/.test(orgParts[orgParts.length - 1]))
+      post = orgParts.pop();
+    var orgName = String(c.toOrg || orgParts[0] || '');
+    var secName = String(c.toSec || (orgParts.length > 1 ? orgParts.slice(1).join('') : ''));
+    var full = areaFull(c.toProvince || pos.province, c.toCity || pos.city, area || pos.county);
+    var unitFull = orgParts.length && orgParts.join('').indexOf(full) === 0
+      ? orgParts.join('') : full + orgName + secName;
+    if (!areaLabel || !cadreBase) {
+      try {
+        var code = pos.countyCode || (window.DIVADAPT && DIVADAPT.scopeCode('district', pos));
+        var term = window.DIVADAPT && DIVADAPT.derive(area || pos.county, 'district', code);
+        if (term) { areaLabel = areaLabel || term.govLabel; cadreBase = cadreBase || term.cadreLevel; }
+      } catch (e) {}
+    }
+    var toTitle = String(c.toTitle || '');
+    if (!rank && RANKS.indexOf(toTitle) >= 0) rank = toTitle;
+    if (!duty) duty = post || (rank ? '科员' : toTitle);
+    if (!post) post = duty;
+    return { duty: duty, rank: rank, post: post, unit: unitFull, areaLabel: areaLabel,
+      cadreBase: cadreBase, organ: F.organFor(Object.assign({}, c, { toOrg: orgName })) };
+  };
+  /* 任免文件渲染后分行重排：消三层括号，字段逐行 */
+  function rewriteDoc(c) {
+    var doc = document.querySelector('.careerDoc');
+    if (!doc || doc.dataset.fix3b) return;
+    var f = F.appointFields(c || {});
+    var basisEl = doc.querySelector('.sm[style*="line-height"]');
+    var basisTxt = basisEl ? basisEl.innerText : '';
+    var basis = (basisTxt.match(/依据：([^\n]+)/) || [])[1] || '经组织研究决定';
+    var eff = (basisTxt.match(/生效时间：([^\n]+)/) || [])[1] ||
+      ((window.G ? G.year + '年' + G.month + '月' : ''));
+    var stamp = doc.querySelector('.fxStamp');
+    var row = function (k, v) {
+      return v ? '<div style="display:flex;gap:10px;padding:3px 0;font-size:14px">' +
+        '<span style="flex:none;min-width:92px;color:#8A827B">' + k + '</span>' +
+        '<span style="flex:1;font-weight:600">' + esc(v) + '</span></div>' : '';
+    };
+    doc.dataset.fix3b = '1';
+    doc.innerHTML = '<h4>任 免 文 件</h4>' +
+      '<div class="sm dim" style="margin-bottom:6px">原职务：' + esc((c && c.fromTitle) || '—') +
+        ((c && c.fromUnit) ? '（' + esc(c.fromUnit) + '）' : '') + '</div>' +
+      row('职务', f.duty) + row('职级', f.rank) + row('单位', f.unit) +
+      row('岗位', f.post !== f.duty ? f.post : '') +
+      row('区划层级', f.areaLabel) +
+      row('干部级别基准', f.cadreBase) +
+      row('任免机关', f.organ) +
+      '<div class="sm" style="line-height:1.9;margin-top:6px">依据：' + esc(basis) +
+      '<br>生效时间：' + esc(eff) + '</div>' +
+      (stamp ? '<div style="text-align:right;margin-top:-34px">' + stamp.outerHTML + '</div>' : '');
+  }
+  F.rewriteDoc = rewriteDoc;
+  if (window.CAREER && CAREER.show && !CAREER.__fix3bWrapped) {
+    CAREER.__fix3bWrapped = true;
+    var _show = CAREER.show;
+    CAREER.show = function (c) {
+      if (c) c.organ = F.organFor(c);
+      var r = _show(c);
+      setTimeout(function () { rewriteDoc(c); }, 30);
+      return r;
+    };
+  }
+  /* 裸称机关文案兜底清洗（历史记录/纪事渲染） */
+  function scrubOrgan() {
+    var full = F.organFallback();
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node, hits = [];
+    while ((node = walker.nextNode())) {
+      var v = node.nodeValue || '';
+      if (/任免机关：(党委组织部|同级党委组织部|同级党委（组织部办理）|同级党委)(?![\u4e00-\u9fa5])/.test(v))
+        hits.push(node);
+    }
+    hits.forEach(function (n) {
+      n.nodeValue = n.nodeValue.replace(/任免机关：(党委组织部|同级党委组织部|同级党委（组织部办理）|同级党委)(?![\u4e00-\u9fa5])/g,
+        '任免机关：' + full);
+    });
+  }
+  var mo = new MutationObserver(function () {
+    clearTimeout(window.__fix3bT);
+    window.__fix3bT = setTimeout(scrubOrgan, 150);
+  });
+  if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+
+  /* 自检 48-52 */
+  if (window.REG && REG.selfcheck && !REG.__fix3bSelfWrapped) {
+    REG.__fix3bSelfWrapped = true;
+    var _self = REG.selfcheck;
+    REG.selfcheck = function (g) {
+      var items = _self(g);
+      var push = function (id, name, errors) {
+        items.push({ id: id, name: name, pass: !errors.length, errors: errors });
+      };
+      var e48 = [];
+      try {
+        if (typeof renderResume !== 'function' && !document.getElementById('authHost')) e48.push('存档页入口缺失');
+        var html = document.documentElement.innerHTML;
+        if (html.indexOf('rsCardExpired') < 0) e48.push('卡到期存档摘要逻辑缺失');
+        if (html.indexOf('卡已到期，续卡后可继续，存档不会丢失') < 0) e48.push('卡到期提示文案缺失');
+        if (html.indexOf('rsRenewCode') < 0) e48.push('存档页内续卡入口缺失');
+      } catch (err) { e48.push('自检48异常：' + err.message); }
+      push(48, '卡失效不屏蔽存档（摘要可见·继续置灰·页内续卡·不清档）', e48);
+      var e49 = [];
+      try {
+        var t = window.DIVADAPT && DIVADAPT.derive('朝阳区', 'district', '110105');
+        if (!t || t.govLabel !== '区级（地级）') e49.push('朝阳govLabel应区级（地级）实际' + (t && t.govLabel));
+        if (!t || t.cadreLevel !== '正厅级') e49.push('朝阳干部基准应正厅级实际' + (t && t.cadreLevel));
+        if (document.documentElement.innerHTML.indexOf('行政层级' + ' ') >= 0) e49.push('仍有单独行政层级残留');
+      } catch (err) { e49.push('自检49异常：' + err.message); }
+      push(49, '层级标签统一（区级（地级）·干部级别基准正厅级·代码）', e49);
+      var e50 = [];
+      try {
+        var f = F.appointFields({ toTitle: '一级科员',
+          toUnit: '朝阳区（区级（地级）·干部基准正厅级）·公安局·办公室·综合材料民警',
+          toProvince: '北京市', toCity: '北京市', toArea: '朝阳区' });
+        if (f.duty !== '综合材料民警') e50.push('职务应综合材料民警实际' + f.duty);
+        if (f.rank !== '一级科员') e50.push('职级应一级科员实际' + f.rank);
+        if (f.unit !== '北京市朝阳区公安局办公室') e50.push('单位应北京市朝阳区公安局办公室实际' + f.unit);
+        if (f.areaLabel !== '区级（地级）') e50.push('区划层级实际' + f.areaLabel);
+        if (f.cadreBase !== '正厅级') e50.push('干部基准实际' + f.cadreBase);
+        if (f.organ !== '中共北京市朝阳区公安局委员会') e50.push('任免机关实际' + f.organ);
+        var joined = [f.duty, f.rank, f.unit, f.areaLabel, f.cadreBase, f.organ].join('|');
+        if (/（[^）]*（/.test(joined)) e50.push('任免字段仍有嵌套括号');
+      } catch (err) { e50.push('自检50异常：' + err.message); }
+      push(50, '任免文件分行字段+机关全称（无三层括号/无裸称）', e50);
+      var e51 = [];
+      try {
+        var audit = window.AV60 && AV60.audit(g);
+        if (!audit) e51.push('AV60审计缺失');
+        else if (audit.playerNpcReuse !== 0) e51.push('玩家头像被NPC复用' + audit.playerNpcReuse + '人');
+      } catch (err) { e51.push('自检51异常：' + err.message); }
+      push(51, '玩家头像全局排斥（NPC复用0）', e51);
+      var e52 = [];
+      try {
+        var h = document.documentElement.innerHTML;
+        if (h.indexOf('（真实时间）') < 0) e52.push('上次保存真实时间后缀缺失');
+        var ki = h.indexOf('"Kaiti SC","STKaiti"');
+        if (ki < 0) e52.push('楷体栈Kaiti SC未靠前');
+        if (!window.AUTH || !AUTH.importSave) e52.push('导入入口缺失');
+        else {
+          var r = AUTH.importSave('__selfcheck__', JSON.stringify({ data: { internal: true, player: {} } }));
+          if (r.ok || !/内部测试构建/.test(r.msg || '')) e52.push('internal存档导入未拒绝');
+        }
+      } catch (err) { e52.push('自检52异常：' + err.message); }
+      push(52, '上次保存真实时间+楷体栈序+internal档导入拒绝', e52);
+      return items;
+    };
+  }
+})();
+</script>
+
+
+<script>/* ===== 内部测试版注入层（DOM标识/卡密文案清理/内部首页） ===== */
+(function () {
+  'use strict';
+  if (!window.__TEST_INTERNAL__) return;
+  var EXPIRES_AT = window.__TEST_EXPIRES_AT__;
+
+  function remainText() {
+    var ms = EXPIRES_AT - Date.now();
+    if (ms <= 0) return '内部测试构建 · 免卡密 · 已关闭';
+    var mins = Math.ceil(ms / 60000), h = Math.floor(mins / 60), m = mins % 60;
+    return '内部测试构建 · 免卡密 · 剩' + (h > 0 ? h + '小时' + m + '分' : m + '分');
+  }
+  window.__TEST_REMAIN_TEXT__ = remainText;
+
+  var style = document.createElement('style');
+  style.textContent =
+    '.testInternalBadge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;' +
+    'background:#F0EDFF;border:1px solid #D8D0FF;color:#6D5BD6;font-size:11px;font-weight:700;' +
+    'letter-spacing:0;vertical-align:middle;white-space:nowrap}' +
+    '#testInternalFixed{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:64px;z-index:99998;' +
+    'padding:3px 10px;border-radius:999px;background:rgba(240,237,255,.95);border:1px solid #D8D0FF;' +
+    'color:#6D5BD6;font-size:11px;font-weight:700;pointer-events:none;display:none}' +
+    '#testMigrateNotice{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);' +
+    'z-index:99999;background:#2F2A33;color:#FFFDF8;border-radius:14px;padding:12px 14px;font-size:13px;' +
+    'line-height:1.6;box-shadow:0 10px 28px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center}' +
+    '#testMigrateNotice button{flex:none;border:0;border-radius:10px;padding:8px 14px;background:#6D5BD6;' +
+    'color:#fff;font-weight:700;min-height:40px}' +
+    '.testInternalNote{margin:10px 0;padding:10px 12px;border-radius:12px;background:#F0EDFF;' +
+    'border:1px solid #D8D0FF;color:#6D5BD6;font-size:13px;font-weight:700}';
+  document.head.appendChild(style);
+
+  var fixed = document.createElement('div');
+  fixed.id = 'testInternalFixed';
+  document.body.appendChild(fixed);
+
+  function ensureBadges() {
+    var t = remainText();
+    document.querySelectorAll('.brand, .rsBrand').forEach(function (el) {
+      var b = el.querySelector('.testInternalBadge');
+      if (!b) {
+        b = document.createElement('span');
+        b.className = 'testInternalBadge';
+        el.appendChild(b);
+      }
+      if (b.textContent !== t) b.textContent = t;
+    });
+    var ah = document.getElementById('authHost');
+    var showFixed = ah && ah.style.display !== 'none' && ah.innerHTML.trim() && !document.querySelector('.rsBrand .testInternalBadge');
+    fixed.style.display = showFixed ? 'block' : 'none';
+    if (fixed.textContent !== t) fixed.textContent = t;
+  }
+
+  function hide(el) { if (el && el.style.display !== 'none') el.style.display = 'none'; }
+
+  function scrub() {
+    ['auCode', 'auGo', 'cmRestore', 'renewCode', 'btnRenew', 'renewErr', 'setLogout', 'btnBackLogin']
+      .forEach(function (id) { hide(document.getElementById(id)); });
+    document.querySelectorAll('.authHint, .cmMeta, .cmRestore').forEach(hide);
+    /* 设置页续期区整段换成内部说明（只换一次） */
+    var rc = document.getElementById('renewCode');
+    if (rc && !document.querySelector('.testInternalNote')) {
+      var note = document.createElement('div');
+      note.className = 'testInternalNote';
+      note.textContent = '内部测试版 · 免卡密 · 无到期限制';
+      rc.parentNode.insertBefore(note, rc);
+      var prev = note.previousElementSibling, guard = 0;
+      while (prev && guard++ < 3) {
+        var tag = prev.tagName;
+        if (tag === 'H4' || tag === 'P') { var p = prev; prev = prev.previousElementSibling; hide(p); }
+        else break;
+      }
+    }
+    /* 可见文案清理：价格/私聊购买/恢复记住卡密/激活步骤 */
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node, changed = [];
+    while ((node = walker.nextNode())) {
+      var v = node.nodeValue;
+      if (!v || v.indexOf('内部测试版') >= 0) continue;
+      if (/私聊群主购买|季卡90天10元|恢复上次卡密|记住卡密/.test(v)) changed.push([node, '']);
+      else if (/输入卡密即可开始/.test(v)) changed.push([node, v.replace(/输入卡密即可开始[^，。]*/, '内部测试版免卡密，打开直接开始')]);
+      else if (/卡密一码一用/.test(v)) changed.push([node, v.replace(/卡密一码一用。?/, '内部测试版免卡密。')]);
+      else if (/请输入新卡密续期|输入新卡密续期/.test(v)) changed.push([node, '内部测试版免卡密']);
+      else if (/请先输入卡密激活|请先输入卡密|尚未激活/.test(v)) changed.push([node, '内部测试版']);
+    }
+    changed.forEach(function (c) { c[0].nodeValue = c[1]; });
+  }
+
+  /* 内部首页：存档弹层×/退出都回这里，不回卡密页 */
+  window.__showAuth = function () {
+    var host = document.getElementById('authHost');
+    if (!host) return false;
+    host.innerHTML =
+      '<div class="rsWrap"><div class="rsCard" role="dialog" aria-label="内部测试版">' +
+      '<div class="rsEn">SHITU · Political Strategy Simulation</div>' +
+      '<div class="rsBrand">仕途</div>' +
+      '<div class="rsTitle">内部测试版</div>' +
+      '<p class="rsSub">免卡密 · 无到期限制<br><span class="testInternalBadge">' + remainText() + '</span></p>' +
+      '<button class="rsBtnP" id="btnInternalBack">返回存档确认 →</button>' +
+      '<button class="rsBtnS" id="btnInternalNew">开始新的一局</button>' +
+      '<p class="rsFoot">测试存档与正式版隔离，互不影响</p>' +
+      '</div></div>';
+    host.style.display = 'block';
+    var g = document.getElementById('game'), s = document.getElementById('setup');
+    if (g) g.classList.add('hidden');
+    if (s) s.classList.add('hidden');
+    if (window.__boot) setTimeout(function () { window.__boot.done(); }, 60);
+    document.getElementById('btnInternalBack').onclick = function () { location.reload(); };
+    document.getElementById('btnInternalNew').onclick = function () {
+      if (!confirm('开始新的一局会清空内部测试版当前存档（正式版存档不受影响）。确定？')) return;
+      var u = window.__TEST_INTERNAL_USER__ || 'player1';
+      localStorage.removeItem('fy_v2_save_' + u);
+      localStorage.removeItem('fy_v2_save_' + u + '_meta');
+      localStorage.removeItem('fy_v2_save');
+      location.reload();
+    };
+    ensureBadges();
+    return true;
+  };
+  window.__logout = function () { window.__showAuth(); };
+
+  /* AUTH 层兜底：注册/续期永不走兑换，时长文案统一内部版 */
+  if (window.AUTH) {
+    AUTH.register = function () { return Promise.resolve({ ok: true, msg: '内部测试版免卡密' }); };
+    AUTH.statusText = function () { return '内部测试版 · 免卡密 · 无到期限制'; };
+    AUTH.remainDays = function () { return null; };
+  }
+
+  /* 正式档复制明示一次 */
+  function migrateNotice() {
+    if (!window.__TEST_MIGRATED_SAVE__) return;
+    try { if (localStorage.getItem('__internal_notice_ack') === '1') return; } catch (e) {}
+    if (document.getElementById('testMigrateNotice')) return;
+    var bar = document.createElement('div');
+    bar.id = 'testMigrateNotice';
+    bar.innerHTML = '<span>已将正式版存档复制一份到内部测试版，两边独立，正式档不会被改动。</span>' +
+      '<button type="button">知道了</button>';
+    bar.querySelector('button').onclick = function () {
+      try { localStorage.setItem('__internal_notice_ack', '1'); } catch (e) {}
+      bar.remove();
+    };
+    document.body.appendChild(bar);
+  }
+
+  /* 内部模式断言（验收脚本调用） */
+  window.__TEST_INTERNAL_ASSERT__ = function () {
+    var au = document.getElementById('auCode');
+    var badge = document.querySelector('.testInternalBadge');
+    var badgeVisible = !!(badge && badge.offsetParent !== null) ||
+      (fixed.style.display !== 'none' && !!fixed.textContent);
+    var probeOk = false;
+    try {
+      localStorage.setItem('__internal_probe', '1');
+      probeOk = window.__TEST_RAW_LS__.get('test___internal_probe') === '1' &&
+                window.__TEST_RAW_LS__.get('__internal_probe') == null;
+      localStorage.removeItem('__internal_probe');
+    } catch (e) {}
+    return {
+      internal: !!window.__TEST_INTERNAL__,
+      expiresIso: window.__TEST_EXPIRES_ISO__,
+      remainText: remainText(),
+      noCardInputVisible: !(au && au.offsetParent !== null),
+      redeemFetchCount: window.__TEST_REDEEM_FETCH_COUNT__,
+      badgeVisible: badgeVisible,
+      storagePrefixProbe: probeOk,
+      migratedSave: !!window.__TEST_MIGRATED_SAVE__,
+      testKeys: window.__TEST_RAW_LS__.keys().filter(function (k) { return k.indexOf('test_') === 0; }).length,
+      formalKeys: window.__TEST_RAW_LS__.keys().filter(function (k) { return k.indexOf('test_') !== 0; }).length
+    };
+  };
+
+  var tick = function () {
+    if (Date.now() >= EXPIRES_AT && window.__TEST_LOCK__ !== 'closed') window.__TEST_SET_LOCK__('closed');
+    ensureBadges(); scrub(); migrateNotice();
+  };
+  tick();
+  setInterval(tick, 20000);
+  var mo = new MutationObserver(function () {
+    clearTimeout(window.__testScrubT);
+    window.__testScrubT = setTimeout(function () { ensureBadges(); scrub(); migrateNotice(); }, 120);
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
+<script>/* ===== 内部构建访问规则：口令/心跳服务端校验/只读锁/导出禁用/页脚 ===== */
+(function () {
+  'use strict';
+  if (!window.__TEST_INTERNAL__) return;
+  var REASONS = {
+    closed: '内部构建已关闭：链接已到期，只读浏览，存档不会丢失。',
+    password: '请输入内部口令：口令未验证，存档摘要可见，验证后可继续。',
+    network: '网络异常无法校验构建有效期，写操作已暂停，恢复网络后自动重新校验。'
+  };
+  window.__TEST_LOCK_REASONS__ = REASONS;
+  var failCount = 0, lastOkAt = 0, heartbeatBusy = false;
+
+  var footer = document.createElement('div');
+  footer.id = 'testInternalFooter';
+  footer.textContent = '内部测试构建 · 非发行版本 · ' + window.__TEST_BUILD_ID__;
+  footer.style.cssText = 'position:fixed;left:0;right:0;bottom:8px;z-index:99997;text-align:center;' +
+    'font-size:10.5px;color:#8A827B;pointer-events:none;text-shadow:0 1px 0 rgba(255,253,248,.9)';
+  document.body.appendChild(footer);
+
+  var toastEl = document.createElement('div');
+  toastEl.id = 'testLockToast';
+  toastEl.style.cssText = 'position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 52px);' +
+    'z-index:100001;background:#2F2A33;color:#FFFDF8;border-radius:14px;padding:12px 14px;font-size:13.5px;' +
+    'line-height:1.6;display:none;box-shadow:0 10px 28px rgba(0,0,0,.25)';
+  document.body.appendChild(toastEl);
+  var toastT = null;
+  function lockToast(msg) {
+    toastEl.textContent = msg; toastEl.style.display = 'block';
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.style.display = 'none'; }, 3200);
+  }
+  window.__TEST_LOCK_TOAST__ = lockToast;
+
+  function lock() { return window.__TEST_LOCK__; }
+  window.__TEST_SET_LOCK__ = function (state) {
+    window.__TEST_LOCK__ = state;
+    applyLock();
+    if (state) lockToast(REASONS[state] || '内部构建已锁定');
+  };
+
+  function grey(el, on) {
+    if (!el) return;
+    el.style.opacity = on ? '.45' : '';
+    el.style.filter = on ? 'grayscale(.4)' : '';
+    if (on) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
+  }
+
+  function pwBoxHtml() {
+    return '<div id="testPwBox" style="margin:12px 0;padding:12px 14px;border:1px solid #D8D0FF;' +
+      'border-radius:14px;background:#F0EDFF">' +
+      '<label style="display:block;font-size:13px;color:#6D5BD6;font-weight:700;margin-bottom:6px">内部口令（每日一换，向管理员索取）</label>' +
+      '<input id="testPwInput" type="password" autocomplete="off" placeholder="请输入内部口令" ' +
+      'style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #D8D0FF;border-radius:12px;font:inherit;font-size:16px;background:#fff">' +
+      '<div id="testPwErr" style="color:#A5463E;font-size:12.5px;min-height:18px;margin-top:6px"></div>' +
+      '<button type="button" id="testPwGo" style="width:100%;height:46px;border:0;border-radius:12px;' +
+      'background:#6D5BD6;color:#fff;font-weight:700">验证口令</button></div>';
+  }
+  function sha256Hex(text) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    });
+  }
+  function bindPw() {
+    var go = document.getElementById('testPwGo');
+    if (!go || go.dataset.bound) return;
+    go.dataset.bound = '1';
+    go.onclick = function () {
+      var input = document.getElementById('testPwInput');
+      var err = document.getElementById('testPwErr');
+      var val = (input.value || '').trim();
+      if (!val) { err.textContent = '请输入内部口令。'; return; }
+      if (!window.crypto || !crypto.subtle) { err.textContent = '当前浏览器不支持口令校验，请用 Safari/夸克打开。'; return; }
+      go.disabled = true; go.textContent = '正在验证…';
+      sha256Hex(val).then(function (hash) {
+        if (hash === window.__TEST_PW_HASH__) {
+          try { window.__TEST_RAW_LS__.set('test___internal_pw',
+            JSON.stringify({ hash: hash, date: window.__TEST_PW_DATE__ })); } catch (e) {}
+          window.__TEST_PW_OK__ = true;
+          window.__TEST_SET_LOCK__(window.__TEST_EXPIRED__ ? 'closed' : null);
+          var ov = document.getElementById('testPwOverlay'); if (ov) ov.remove();
+          var box = document.getElementById('testPwBox'); if (box) box.remove();
+          lockToast('口令验证通过，当日同设备免输。');
+          heartbeat();
+        } else {
+          err.textContent = '口令不正确，请核对当日口令后重试。';
+          setTimeout(function () { go.disabled = false; go.textContent = '验证口令'; }, 1500);
+        }
+      }).catch(function () {
+        err.textContent = '校验失败，请重试。';
+        go.disabled = false; go.textContent = '验证口令';
+      });
+    };
+  }
+
+  function applyLock() {
+    var state = lock();
+    /* 存档页：摘要保留，继续/新局置灰+原因；口令态注入输入框；关闭态注入横幅 */
+    var btnResume = document.getElementById('btnResume');
+    var btnNew = document.getElementById('btnNewGame');
+    grey(btnResume, !!state); grey(btnNew, !!state);
+    var card = document.querySelector('.rsCard');
+    var banner = document.getElementById('testLockBanner');
+    if (card && state && state !== 'password') {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'testLockBanner';
+        banner.style.cssText = 'margin:12px 0;padding:12px 14px;border-radius:14px;background:#FFF4E5;' +
+          'border:1px solid #E8C98A;color:#7A5410;font-size:13.5px;line-height:1.7';
+        var anchor = document.getElementById('btnResume');
+        if (anchor) anchor.parentNode.insertBefore(banner, anchor);
+      }
+      banner.textContent = REASONS[state];
+    } else if (banner) banner.remove();
+    if (card && state === 'password' && btnResume && !document.getElementById('testPwBox')) {
+      var wrap = document.createElement('div');
+      wrap.innerHTML = pwBoxHtml();
+      btnResume.parentNode.insertBefore(wrap.firstChild, btnResume);
+    }
+    if (state !== 'password') { var pb = document.getElementById('testPwBox'); if (pb && card) pb.remove(); }
+    bindPw();
+    /* 无存档/游戏内口令或关闭：全屏门（存档摘要场景不遮挡，已在上方处理） */
+    var overlay = document.getElementById('testPwOverlay');
+    var needOverlay = !!state && !card;
+    if (needOverlay && !overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'testPwOverlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(244,241,236,.97);' +
+        'display:flex;align-items:center;justify-content:center;padding:20px';
+      overlay.innerHTML = '<div style="width:100%;max-width:420px;background:#FFFDF8;border:1px solid #E7E0D4;' +
+        'border-radius:20px;padding:28px 24px;box-shadow:0 12px 32px rgba(60,45,20,.10)">' +
+        '<div style="font-size:12px;letter-spacing:.3em;color:#8A827B;text-align:center">仕途 · 内部测试构建</div>' +
+        '<h1 style="font-size:22px;text-align:center;margin:14px 0 8px">' +
+        (state === 'password' ? '请输入内部口令' : '内部构建已关闭') + '</h1>' +
+        '<p style="font-size:14px;line-height:1.8;color:#5c554e;text-align:center;margin:0 0 6px">' +
+        REASONS[state] + '</p>' +
+        (state === 'password' ? pwBoxHtml() : '<p style="font-size:13px;color:#8A827B;text-align:center">请联系管理员重新部署。存档保存在本机浏览器，重新部署同一网址后仍可继续。</p>') +
+        '<p style="font-size:11px;color:#8A827B;text-align:center;margin:14px 0 0">内部测试构建 · 非发行版本 · ' +
+        window.__TEST_BUILD_ID__ + '</p></div>';
+      document.body.appendChild(overlay);
+      bindPw();
+    } else if (!needOverlay && overlay) overlay.remove();
+    else if (overlay && state && state !== 'password') {
+      overlay.querySelector('h1').textContent = '内部构建已关闭';
+    }
+    /* 推进按钮置灰 */
+    grey(document.getElementById('btnNextWeekBar'), !!state);
+    /* 导出禁用：存档弹层+更多系统分组备份入口隐藏 */
+    var exp = document.getElementById('btnResumeExport');
+    if (exp) { exp.style.display = 'none'; }
+    document.querySelectorAll('button, a').forEach(function (el) {
+      if (/^备份存档$/.test((el.textContent || '').trim())) el.style.display = 'none';
+    });
+    /* 页脚避开底栏三层 */
+    footer.style.bottom = document.body.classList.contains('weekBarOn')
+      ? 'calc(env(safe-area-inset-bottom,0px) + 146px)' : '8px';
+  }
+  window.__TEST_APPLY_LOCK__ = applyLock;
+
+  if (window.__exportSave) window.__exportSave = function () { lockToast('内部构建禁用导出存档。'); };
+  window.__TEST_EXPORT_DISABLED__ = true;
+
+  /* 写操作守卫清单：推进/办件/沟通/就任/新局/继续/导入/建设/购买/人事等；
+     只读浏览（底栏切换/组织/人物/政府网站/关闭弹层）不拦截 */
+  var WRITE_RE = /推进一周|办件|批量处理|沟通|确认就任|开始新的一局|继续这一局|导入存档|备份存档|提拔|平调|免职|降职|购买|建设|拆迁|确认推进|提交|表白|求婚|登记结婚|约会|续卡/;
+  var EXEMPT_RE = /验证口令|知道了|关闭|返回|查看|筛选|组织架构|政府网站|人物关系|任务|政务|人生|更多/;
+  var redispatching = false;
+  document.addEventListener('click', function (ev) {
+    if (redispatching) return;
+    var el = ev.target.closest ? ev.target.closest('button, a, [data-act], input[type=submit]') : null;
+    if (!el) return;
+    if (el.id === 'testPwGo' || el.closest('#testPwBox, #testPwOverlay')) return;
+    var txt = (el.textContent || '').trim();
+    var isWrite = el.id === 'btnNextWeekBar' || el.id === 'btnResume' || el.id === 'btnNewGame' ||
+      WRITE_RE.test(txt);
+    if (!isWrite) return;
+    if (lock()) {
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      lockToast(REASONS[lock()] || '内部构建已锁定');
+      applyLock();
+      return;
+    }
+    /* 写操作前心跳：60秒内已校验放行，否则先 fetch 服务端时间再放行 */
+    if (Date.now() - lastOkAt < 60000) return;
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    heartbeat().then(function () {
+      if (lock()) { lockToast(REASONS[lock()]); applyLock(); return; }
+      redispatching = true;
+      try { el.click(); } finally { redispatching = false; }
+    });
+  }, true);
+
+  /* 心跳：fetch 同目录 expires.txt，Date 头为服务器时间；404=已删除立即锁；
+     断网连续2次锁写操作，恢复后重新校验解锁 */
+  function heartbeat() {
+    if (heartbeatBusy) return Promise.resolve(lock());
+    heartbeatBusy = true;
+    var url = 'expires.txt?ts=' + Date.now();
+    return fetch(url, { cache: 'no-store' }).then(function (resp) {
+      heartbeatBusy = false;
+      if (resp.status === 404) {
+        window.__TEST_EXPIRED__ = true;
+        window.__TEST_SET_LOCK__('closed');
+        return lock();
+      }
+      if (!resp.ok) throw new Error('http ' + resp.status);
+      var serverNow = Date.parse(resp.headers.get('date') || '');
+      return resp.text().then(function (body) {
+        var expAt = Date.parse(String(body || '').trim()) || window.__TEST_EXPIRES_AT__;
+        failCount = 0; lastOkAt = Date.now();
+        var nowRef = isFinite(serverNow) ? serverNow : Date.now();
+        if (nowRef >= expAt) {
+          window.__TEST_EXPIRED__ = true;
+          window.__TEST_SET_LOCK__('closed');
+        } else if (lock() === 'network') {
+          window.__TEST_SET_LOCK__(window.__TEST_PW_OK__ ? null : 'password');
+        } else applyLock();
+        return lock();
+      });
+    }).catch(function () {
+      heartbeatBusy = false;
+      failCount++;
+      window.__TEST_HEARTBEAT_FAILS__ = failCount;
+      if (failCount >= 2 && lock() !== 'closed') window.__TEST_SET_LOCK__('network');
+      return lock();
+    });
+  }
+  window.__TEST_HEARTBEAT__ = heartbeat;
+  window.__TEST_HEARTBEAT_FAILS__ = 0;
+
+  applyLock();
+  heartbeat();
+  setInterval(heartbeat, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { applyLock(); heartbeat(); }
+  });
+  var mo2 = new MutationObserver(function () {
+    clearTimeout(window.__testLockT);
+    window.__testLockT = setTimeout(applyLock, 150);
+  });
+  mo2.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
 </body>
 </html>
