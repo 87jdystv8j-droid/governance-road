@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261225-fix3f',
-  pwHash: 'a67541a0809f059e1a89ed8504880b966cf98bece69ff5ca4fb998daed326237',
+  buildId: '20261225-fix3g',
+  pwHash: '2017ff2a6a6a076f2b2a7e6bc986b90602346b4588087a33aae83f3f2972f213',
   pwDate: '2026-12-25',
-  expiresAt: '2026-12-25T05:53:32Z'
+  expiresAt: '2026-12-25T06:14:47Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -3906,7 +3906,7 @@ FY.randomProvince = function (rnd) {
       '<div class="sm dim" style="font-size:10px">' + name + '</div>' +
       '<b style="font-size:15px;color:' + (v >= 60 ? '#3f7d5c' : v >= 40 ? '#8a6a33' : '#a5463e') + '">' + v + '</b></div>';
 
-    let html = '<div class="card"><div class="ch"><span class="ic">县</span><h3>' + county + ' · 本县数据</h3>' +
+    let html = '<div class="card"><div class="ch"><span class="ic">县</span><h3>' + county + ' · 区县数据</h3>' +
       '<span class="tail">' + prov + ' · ' + city + ' · 2023 年口径</span></div>';
 
     html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
@@ -3919,7 +3919,7 @@ FY.randomProvince = function (rnd) {
       '<div style="border:1px solid #e6dcc8;border-radius:8px;padding:7px 12px;background:#fdf8f0">' +
         '<div class="sm dim" style="font-size:10px">人均可支配收入</div><b style="font-size:18px;color:#8b2020">' + d.income + '</b><span class="sm dim"> 元</span></div>' +
       '<div style="border:1px solid #e6dcc8;border-radius:8px;padding:7px 12px;background:#fdf8f0">' +
-        '<div class="sm dim" style="font-size:10px">本县在同市排名</div><b style="font-size:18px;color:#8b2020">' + (myIdx || '-') + '</b><span class="sm dim"> / ' + siblings.length + '</span></div>' +
+        '<div class="sm dim" style="font-size:10px">在同市排名</div><b style="font-size:18px;color:#8b2020">' + (myIdx || '-') + '</b><span class="sm dim"> / ' + siblings.length + '</span></div>' +
     '</div>';
 
     html += '<div class="sm dim" style="margin-bottom:6px">六个一级指标</div>' +
@@ -4932,7 +4932,7 @@ FY.randomProvince = function (rnd) {
 <script>/* ============================================================
    仕途 · 开除权限三道判定
    ① 职级压制：你的级别必须大于目标
-   ② 管辖权限：目标必须是你的"下管一级"（本区管 / 市管 / 省管）
+   ② 管辖权限：目标必须是你的"下管一级"（本级管 / 市管 / 省管）
    ③ 身份限制：人大选举产生的干部，必须先过人大常委会罢免案
    ============================================================ */
 (function () {
@@ -4980,7 +4980,7 @@ FY.randomProvince = function (rnd) {
 
   /* 管理归属：谁的人谁管 */
   PERM.ownerOf = function (person) {
-    if (!person) return '本区管';
+    if (!person) return '本级管';
     const t = person.title || '';
     const lv = PERM.levelOf(person);
     /* 1. 人大选举产生（优先级最高） */
@@ -4989,7 +4989,13 @@ FY.randomProvince = function (rnd) {
     if (/^(区长|县长|市长|市局局长|市政府秘书长)$/.test(t) || /市局.*局长/.test(t) && !/副/.test(t)) return '市管';
     /* 3. 省管干部：厅局级及以上 */
     if (lv >= 5) return '省管';
-    return '本区管';
+    /* FIX3G 段5.3 管理归属按建制推导，不写死本区管 */
+    if (/县/.test(t)) return '本县管';
+    if (/区/.test(t)) return '本区管';
+    if (/市/.test(t)) return '本市管';
+    if (/州/.test(t)) return '本州管';
+    if (/乡镇|街道/.test(t)) return '本乡镇街道管';
+    return '本级管';
   };
 
   /* 是否由人大选举产生 */
@@ -5794,7 +5800,7 @@ FY.randomProvince = function (rnd) {
     /* 六、免职三道判定 */
     h += SEC('⑥', '免职：三道判定',
       KV('第一道 · 职级压制', '你的职级必须' + R('严格大于') + '对方，同级或更高 = 无权') +
-      KV('第二道 · 管辖权限', Y('本区管') + '直接免 · ' + Y('市管/省管') + '只能提处分建议') +
+      KV('第二道 · 管辖权限', Y('本级管') + '直接免 · ' + Y('市管/省管') + '只能提处分建议') +
       KV('第三道 · 身份限制', R('人大选举') + '的干部（区长/县长/乡镇长）须先过' + Y('罢免案') + '（人大常委会表决）') +
       '<div style="margin-top:6px;font-size:10.5px;color:#8a8a94">' +
         '罢免案：花 2 行动点提交，下个月人大常委会表决，过半数通过后才能免职。' +
@@ -6558,7 +6564,7 @@ FY.randomProvince = function (rnd) {
         <div class="showCard"><div class="ic">车</div><h3>公务用车</h3><p>19 款车型平台台账，采购审批、派车留痕，私用公车纪检找上门。</p></div>
         <div class="showCard"><div class="ic">网</div><h3>政府网站</h3><p>省、市、县三级政府网站，新闻、政务公开、政民互动留言全有。</p></div>
         <div class="showCard"><div class="ic">纪</div><h3>纪律审查</h3><p>跑官送礼是违纪风险事件，无正面收益；风险攒过头，审查约谈双开一条龙。清廉实绩才是成长路线。</p></div>
-        <div class="showCard"><div class="ic">图</div><h3>全国地图</h3><p>省份排行、本县数据、城市规划、招商引资，你的政绩会带动本省排名升降。</p></div>
+        <div class="showCard"><div class="ic">图</div><h3>全国地图</h3><p>省份排行、区县数据、城市规划、招商引资，你的政绩会带动本省排名升降。</p></div>
         <div class="showCard"><div class="ic">人</div><h3>人物关系</h3><p>上级同事好感经营，结婚生子买房买车，人生系统一并过。</p></div>
         <div class="showCard"><div class="ic">榜</div><h3>政绩档案</h3><p>任免通知、大事记、排行榜，你的每一步都被记下来。</p></div>
       </div>
@@ -6568,7 +6574,7 @@ FY.randomProvince = function (rnd) {
       <summary>19 个系统全清单</summary>
       <ul class="showList">
         <li><b>政务</b>：首页 · 政府网站 · 组织架构 · 任免通知 · 纪律审查</li>
-        <li><b>辖区</b>：省份排行 · 本县数据 · 全国地图 · 城市规划 · 招商引资</li>
+        <li><b>辖区</b>：省份排行 · 区县数据 · 全国地图 · 城市规划 · 招商引资</li>
         <li><b>人物</b>：干部背景 · 人物关系 · 人际往来 · 人生 · 市场</li>
         <li><b>记录</b>：政绩档案 · 排行榜 · 大事记 · 16 章教程</li>
       </ul>
@@ -13056,6 +13062,26 @@ window.__EXAM = FAVOR.QUESTIONS;
       conc = [concRecord(pol, polOrg, area, organNpc, true, '政府副职分管公安并兼任公安机关主要负责人（特殊工作安排）'),
               concRecord('党委书记', polOrg, area, organParty, true, '公安机关主要负责人兼任党委书记')];
     }
+    /* FIX3G 中央状态独立字段（不塞职务字符串）：省级正职中央委员；
+       副部级常委/副职以中央候补委员为主、个别中央委员由 personId 种子决定；
+       市县级无。省委书记默认兼任省军区党委第一书记（直辖市为卫戍区/警备区）。 */
+    person.centralStatus = '';
+    if (scope === 'province') {
+      if (key === 'sec' || key === 'govHead') person.centralStatus = '中央委员';
+      else if (['depSec','exec','cdiSec','orgMin','propMin','unitedMin','legalSec',
+                'partyOffice','depGov1','depGov2','depGov3','depGov4',
+                'npcChair','cppccChair'].includes(key)) {
+        person.centralStatus = (REG.hash(person.personId + '|central') % 4 === 0)
+          ? '中央委员' : '中央候补委员';
+      }
+      if (key === 'sec') {
+        var _mil = { '北京市': '北京卫戍区党委第一书记', '天津市': '天津警备区党委第一书记',
+          '上海市': '上海警备区党委第一书记', '重庆市': '重庆警备区党委第一书记' }[area]
+          || (A.short + (/自治区$/.test(area) ? '军区党委第一书记' : '省军区党委第一书记'));
+        conc.push(concRecord(_mil, _mil.replace(/党委第一书记$/, ''), area, '上级党委', false,
+          '省委书记兼任省军区党委第一书记（党管武装）'));
+      }
+    }
     person.mainPost = { title: main, org: def[5], area, start: '现任', end: '',
       organ: key === 'sec' ? '上级党委' : ['govHead','depGov1','depGov2','depGov3','depGov4','exec'].includes(key) ? organNpc : organParty,
       preside: !/副|常委/.test(main) || key === 'exec' };
@@ -14875,7 +14901,7 @@ window.__EXAM = FAVOR.QUESTIONS;
   /* 新闻库模板 */
   const NEWS = {
     要闻: [
-      ['{P}委常委会召开会议 研究部署重点工作', '{C}办公室', '传达学习上级有关会议精神，研究我区贯彻落实意见', 'red'],
+      ['{P}委常委会召开会议 研究部署重点工作', '{C}办公室', '传达学习上级有关会议精神，研究{W}贯彻落实意见', 'red'],
       ['{P}人民政府常务会议听取经济运行情况汇报', '{C}办公室', '会议要求抓好稳增长各项政策落地，确保完成全年目标任务', 'red'],
       ['{P}委理论学习中心组举行集体学习', '{C}办公室', '围绕推动高质量发展开展专题研讨', 'red'],
       ['{P}召开安全生产工作会议', '{C}办公室', '部署重点行业领域风险隐患排查整治', 'red'],
@@ -14988,7 +15014,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         const _term = window.DIVADAPT ? DIVADAPT.derive(area, scope) : null;
         const ch = _term ? _term.shortChar : (scope === 'province' ? '省' : scope === 'city' ? '市' : '区');
         const cw = _term ? _term.partyName : (scope === 'province' ? '省委' : scope === 'city' ? '市委' : '区委');
-        let t = tpl.split('{P}').join(ch).split('{C}').join(cw).split('{Q}').join('');
+        let t = tpl.split('{P}').join(ch).split('{C}').join(cw).split('{Q}').join('').split('{W}').join(window.__woTerm ? __woTerm(area, scope) : '我' + ch);
         if (_term) t = t.split(ch + '人民政府').join(_term.govName).split(ch + '政府办公室').join(_term.govOfficeName);
         /* 领导活动引用底册姓名，不另造领导 */
         if (secP) t = t.replace('主要领导', secP.name + '（' + secP.title + '）');
@@ -14999,7 +15025,7 @@ window.__EXAM = FAVOR.QUESTIONS;
           dept: deptTpl.split('{P}').join(ch).split('{C}').join(cw).split(ch + '人民政府').join(_term ? _term.govName : ch + '人民政府').split(ch + '政府办公室').join(_term ? _term.govOfficeName : ch + '政府办公室'),
           _p: true,
           date: daysAgo(Math.floor(r() * 14)),
-          lead: lead,
+          lead: String(lead).split('{W}').join(window.__woTerm ? __woTerm(area, scope) : '我' + ch),
           kind: tag === 'red' ? 'red' : tag === 'blue' ? 'blue' : tag === 'gold' ? 'gold' : tag === 'green' ? 'green' : 'gray',
           body: [lead, '会议强调，要认真贯彻落实上级决策部署，结合本地实际抓好落实，确保各项任务落地见效。', '会议还研究了其他事项。'],
           doc: /条例|办法|实施意见|规定/.test(t) ? { no: (area.replace(/[区县]$/, '')) + '政发〔' + (g.year || 2024) + '〕' + (1 + Math.floor(r() * 40)) + '号', from: pfx + '人民政府', kind: pk(r, ['通知', '办法', '意见', '通告']) } : null,
@@ -18498,7 +18524,7 @@ function seededRand(str) {
   const MORE = [
     ['market', '市', '市场'], ['rank', '榜', '排行'], ['chron', '动', '动态'],
     ['home', '首', '首页'], ['web', '网', '政府网站'], ['faction', '背', '干部背景'], ['city', '省', '省份排行'],
-    ['county', '县', '本县数据'], ['people', '人', '人物关系'], ['social', '往', '人际往来'], ['appoint', '免', '任免通知'],
+    ['county', '县', '区县数据'], ['people', '人', '人物关系'], ['social', '往', '人际往来'], ['appoint', '免', '任免通知'],
     ['discipline', '纪', '纪律审查'], ['transfer', '调', '人事调动'], ['project', '商', '招商引资'], ['archive', '档', '政绩档案'], ['career', '纪', '履职纪事'], ['second', '借', '借调'],
     ['map', '图', '全国地图'], ['plan', '规', '城市规划'], ['tutor', '册', '教程'], ['updates', '新', '历次更新'],
   ];
@@ -19092,7 +19118,7 @@ function seededRand(str) {
     web: () => (window.renderGovSite ? renderGovSite(G) : '<p class="sm dim">政府网站未加载</p>'),
     faction: () => (window.renderFaction ? renderFaction(G) : '<p class="sm dim">干部背景未加载</p>'),
     city: () => (window.renderCityData ? renderCityData(G) : cardCore()),
-    county: () => (window.renderCountyData ? renderCountyData(G) : '<p class="sm dim">本县数据未加载</p>'),
+    county: () => (window.renderCountyData ? renderCountyData(G) : '<p class="sm dim">区县数据未加载</p>'),
     people: () => (window.renderPeoplePage ? renderPeoplePage(G) : '<p class="sm dim">人物关系未加载</p>') + oldTiesCard(),
     social: () => (window.renderSocialCenter ? renderSocialCenter(G) : '<p class="sm dim">事件中心未加载</p>'),
     appoint: () => (window.renderAppoint ? renderAppoint(G) : '<p class="sm dim">任免通知未加载</p>'),
@@ -27338,12 +27364,14 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var allConc = concTitles.concat(embeddedConc.filter(function (t) {
       return concTitles.indexOf(t) < 0 && mainTitle.indexOf(t) < 0;
     }));
+    allConc = allConc.filter(function (t) { return mainTitle.indexOf(t) < 0; });
+    var dispTitle = (s.centralStatus ? s.centralStatus + '、' : '') + mainTitle;
     return '<button class="orgLeader' + (s.isPlayer ? ' sel' : '') + '" data-orgperson="' +
       encodeURIComponent(s.name) + '" data-title="' + encodeURIComponent(s.title) +
       '" data-personid2="' + encodeURIComponent(s.personId || '') + '">' +
       '<span class="av">' + (window.AV ? AV.box(s.name, { size: 44, height: 44, sex: s.sex, age: s.age, personId: s.personId, me: !!s.isPlayer }) : '') + '</span>' +
       '<span class="bd"><span class="nm">' + esc(s.name) + (s.isPlayer ? '（你）' : '') + '</span>' +
-      '<span class="tt">' + esc(mainTitle) + '</span>' +
+      '<span class="tt">' + esc(dispTitle) + '</span>' +
       (allConc.length ? '<span class="concLine">兼任' + allConc.map(esc).join('；兼任') + '</span>' : '') +
       '<span class="sub">' + sub + '</span></span></button>';
   }
@@ -27400,10 +27428,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var OX = window.ORGX2;
     var x = OX.build(g);
     if (!x) return '<p class="sm dim">组织架构未加载</p>';
-    if (window.__vacView && window.VAC) {
-      /* 岗位动态沿用原渲染（含筛选头） */
-      return VIS._orgRenderOrig(g);
-    }
+    var _vacMode = !!(window.__vacView && window.VAC);
     if (window.__orgTable) {
       var lvW = { '正部级': 100, '副部级': 85, '正厅级': 70, '副厅级': 58, '正处级': 45,
         '副处级': 33, '正科级': 22, '副科级': 14, '科员': 6, '一级科员': 6 };
@@ -27517,6 +27542,14 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       '<span class="sm dim">级别在第 2 行下拉、年龄在第 3 行直接调整；未婚为私人筛选，只在本面板。</span>' +
       '<button class="btn sm" data-orgfilter="clear">清除筛选</button></div></div>';
 
+    if (_vacMode) {
+      var _unread2 = VAC.unreadCount ? VAC.unreadCount(g) : 0;
+      return '<div class="card"><div class="ch"><span class="ic">构</span><h3>组织架构</h3>' +
+        '<span class="tail">' + g.year + '年' + g.month + '月' + g.day + '日 · ' + esc(x.area) + ' · 岗位动态</span>' +
+        '<button type="button" class="btn sm orgVacBadgeBtn" data-vacview="1">岗位动态' +
+        (_unread2 ? '<span class="vacBadge" aria-label="未读' + _unread2 + '条">' + _unread2 + '</span>' : '') +
+        '</button></div>' + head + '<div id="orgListWrap">' + VAC.page(g) + '</div></div>';
+    }
     var colsHtml = x.cols.map(function (col) {
       var isMine = col.key === mineCol;
       var collapsed = fold[col.key] != null ? !!fold[col.key] : !isMine && x.cols.length > 1 && col.key !== 'party';
@@ -27569,7 +27602,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       '<span class="tail">' + g.year + '年' + g.month + '月' + g.day + '日 · ' + esc(x.area) + ' · ' + scopeName + '</span>' +
       '<button type="button" class="btn sm orgVacBadgeBtn" data-vacview="1">岗位动态' +
       (_unread ? '<span class="vacBadge" aria-label="未读' + _unread + '条">' + _unread + '</span>' : '') +
-      '</button></div>' + head + colsHtml + '</div>';
+      '</button></div>' + head + '<div id="orgListWrap">' + colsHtml + '</div></div>';
   }
   if (window.ORGX2 && ORGX2.render && !ORGX2.__visWrapped) {
     VIS._orgRenderOrig = ORGX2.render;
@@ -35138,5 +35171,529 @@ overflow:hidden;text-overflow:ellipsis;pointer-events:none!important}
   };
 })();
 </script>
+
+<style id="fix3g-style">
+/* FIX3G 段3密度：组织页沉浸式（手机隐藏顶部身份栏+推进操作条，底栏保留） */
+@media (max-width:1023px){
+  html body.orgImmersive .top{display:none!important}
+  html body.orgImmersive #bottomBar{display:none!important}
+  html body.orgImmersive .wrap{padding:0 0 76px!important}
+  html body.orgImmersive #colLeft,html body.orgImmersive #colRight{display:none!important}
+  html body.orgImmersive #colMid{width:100%!important;max-width:none!important}
+  html body.orgImmersive #colMid>.card{padding:8px 0 16px!important;margin:0!important;
+    border:none!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+  html body.orgImmersive #colMid>.card>.ch{display:flex!important;height:36px;min-height:36px;
+    margin:0 16px 6px!important;align-items:center}
+  html body.orgImmersive .orgAreaFull{display:flex!important;align-items:baseline;gap:10px;
+    padding:8px 12px!important;margin:0 16px 6px!important}
+  html body.orgImmersive .orgAreaFull>div:first-child{flex:none}
+  html body.orgImmersive .orgAreaFull>div:last-child{margin-top:0!important;text-align:right;flex:1}
+  html body.orgImmersive #orgFilter{margin:0 16px 6px!important}
+  html body.orgImmersive .orgCrumbRow{height:32px;margin-bottom:6px!important}
+  html body.orgImmersive .orgSeg{height:40px;box-sizing:border-box;margin-bottom:6px!important;align-items:stretch}
+  html body.orgImmersive .orgSeg button{min-height:34px!important;padding:2px!important}
+  html body.orgImmersive .orgRow2{margin-bottom:6px!important}
+  html body.orgImmersive .orgRow2 select,html body.orgImmersive .orgRow2 #orgSearch,
+  html body.orgImmersive .orgChip{height:40px;min-height:40px!important;box-sizing:border-box}
+  html body.orgImmersive .orgRow3{margin-bottom:4px!important}
+  html body.orgImmersive .orgRow3 input{height:36px;min-height:36px!important}
+  html body.orgImmersive .orgHintLine{line-height:18px!important;font-size:12.5px!important;margin:0!important}
+  html body.orgImmersive .orgGroup{margin:8px 0 0!important;padding:8px 16px 12px!important;
+    border-left:none!important;border-right:none!important;border-radius:0!important}
+  html body.orgImmersive .orgGroupHd{min-height:24px!important}
+  html body.orgImmersive .orgSeatBox{margin:6px -16px 0!important;padding:8px 16px 2px!important;
+    border-left:none!important;border-right:none!important;border-radius:0!important;display:block!important}
+  html body.orgImmersive .orgGroupHd .cnt{display:none!important}
+  html body.orgImmersive .orgSeatBoxHd{display:flex!important;flex-wrap:wrap;gap:2px 8px;margin:0 0 6px!important}
+  html body.orgImmersive .orgSeatBoxHd b{flex:none}
+  html body.orgImmersive .orgAreaFull>div:last-child{word-break:keep-all}
+  html body.orgImmersive .orgSeatBoxHd{font-size:13px!important;line-height:1.4}
+  html body.orgImmersive .orgDutyCheck{margin:0 0 4px!important}
+  html body.orgImmersive .orgDutyCheck summary{min-height:22px!important;font-size:12.5px!important;line-height:22px}
+}
+/* FIX3G 段4：列表卡 content-visibility，屏外不布局不绘制 */
+.orgLeader,.orgStaff{content-visibility:auto;contain-intrinsic-size:auto 101px}
+[data-orgdeptwrap]{content-visibility:auto;contain-intrinsic-size:auto 44px}
+#orgListWrap{position:relative}
+/* 真机反馈2 框架压缩：单卡无兼任<=112有兼任<=136，头像严格44圆，去双层框 */
+html body .orgLeader,html body .orgStaff{padding:10px 14px!important;margin-bottom:8px!important;gap:10px!important}
+html body .orgLeader .av,html body .orgStaff .av{width:44px!important;height:44px!important;flex:none!important}
+html body .orgLeader .av img,html body .orgStaff .av img,
+html body .orgLeader .av>span,html body .orgStaff .av>span{width:44px!important;height:44px!important;border-radius:50%!important}
+html body .orgLeader .nm,html body .orgStaff .nm{font-size:18px!important;font-weight:700!important;line-height:1.35!important}
+html body .orgLeader .tt,html body .orgStaff .tt{font-size:15px!important;line-height:1.4!important;margin-top:1px!important}
+html body .orgLeader .concLine{font-size:15px!important;line-height:1.4!important;margin-top:1px!important}
+html body .orgLeader .sub,html body .orgStaff .sub{font-size:13px!important;line-height:1.4!important;margin-top:2px!important}
+@media (max-width:1023px){
+  html body.orgImmersive .orgGroup{background:transparent!important;border:none!important;
+    padding:0!important;margin-top:10px!important}
+  html body.orgImmersive .orgGroupHd{background:#FBF7EE;padding:5px 16px;min-height:32px;box-sizing:border-box}
+  html body.orgImmersive .orgSeatBox{background:transparent!important;border:none!important;
+    margin:0!important;padding:0 16px!important;display:block!important}
+  html body.orgImmersive .orgSeatBoxHd{background:#F4F7FC;margin:0 -16px!important;padding:6px 16px!important;max-height:none!important}
+  html body.orgImmersive .orgDutyCheck{margin:4px 0 0!important}
+  html body.orgImmersive .orgLeader{margin:8px 0 0!important}
+  html body.orgImmersive .orgDeptHd{margin:12px 16px 6px!important}
+  html body.orgImmersive [data-orgdeptwrap]{margin:0 16px 6px!important}
+}
+/* 真机反馈5 页脚不压卡：固定页脚全局隐藏，构建信息移更多->系统->关于 */
+#testInternalFooter{display:none!important}
+.orgSkelOverlay{position:absolute;inset:0;z-index:5;background:rgba(244,241,236,.78);
+  padding:8px 16px;pointer-events:none}
+.orgSkelCard{height:101px;border-radius:12px;background:#FFFDF8;border:1px solid #EDE6DA;
+  margin-bottom:12px;padding:14px 16px;box-sizing:border-box}
+.orgSkelCard i{display:block;height:14px;border-radius:7px;background:#EDE6DA;margin-bottom:10px}
+.orgSkelCard i:nth-child(1){width:34%;height:18px}
+.orgSkelCard i:nth-child(2){width:72%}
+.orgSkelCard i:nth-child(3){width:56%}
+</style>
+<script>
+/* ============================================================
+   FIX3G 段4 层级切换性能P0 + 段3密度 + 段5.3建制推导
+   根因（实测）：VAC.seatPost 每席调 VAC.ensure，ensure 被 fix2 包裹后
+   每次全量 repairPosts 扫描，50席≈800-950ms 同步阻塞。
+   修法：ensure/team 按状态指纹 memo；层级切换局部替换列表容器，
+   骨架先行、首屏8-10人先出、其余时间片增量追加；筛选行/标题卡/
+   面包屑/返回关闭节点不重绘；头像 lazy+44写死；content-visibility。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* 真机反馈1 兜底：旧渲染路径引用裸 esc，补全局定义防 ReferenceError 中断渲染 */
+  if (!window.esc) {
+    window.esc = function (v) {
+      return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    };
+  }
+
+  /* 真机反馈5 构建信息移更多->系统->关于（内部构建才显示，正式版零渲染） */
+  function injectBuildInfo() {
+    var internal = (window.BUILD_CONFIG && BUILD_CONFIG.internal) || window.__TEST_INTERNAL__;
+    if (!internal) return;
+    var list = document.querySelector('.sysList');
+    if (!list || document.getElementById('fix3gBuildInfo')) return;
+    var bid = window.__TEST_BUILD_ID__ ||
+      (window.BUILD_CONFIG && BUILD_CONFIG.buildId) || '';
+    var exp = (window.BUILD_CONFIG && BUILD_CONFIG.expiresAt) || '';
+    var row = document.createElement('div');
+    row.className = 'sysRow';
+    row.id = 'fix3gBuildInfo';
+    row.innerHTML = '内部测试构建<span class="sysSub">非发行版本 · ' +
+      window.esc(bid) + (exp ? ' · 到期 ' + window.esc(exp.replace('T', ' ').replace(/Z$/, ' UTC')) : '') + '</span>';
+    list.appendChild(row);
+  }
+  window.__injectBuildInfo = injectBuildInfo;
+
+  /* ---------- 段5.3 建制推导 ---------- */
+  function areaChar(area, scope) {
+    var nm = String(area || '');
+    try {
+      if (window.DIVADAPT && DIVADAPT.derive) {
+        var t = DIVADAPT.derive(nm, scope);
+        if (t && t.shortChar) return t.shortChar;
+      }
+    } catch (e) {}
+    if (/自治区$/.test(nm)) return '区';
+    if (/自治州$/.test(nm)) return '州';
+    if (/自治县$/.test(nm)) return '县';
+    if (/自治旗$/.test(nm)) return '旗';
+    if (/地区$/.test(nm)) return '地区';
+    if (/盟$/.test(nm)) return '盟';
+    if (/街道$/.test(nm)) return '街道';
+    var m = nm.match(/(省|市|区|县|州|旗|镇|乡)$/);
+    if (m) return m[1];
+    return scope === 'province' ? '省' : scope === 'city' ? '市' : '县';
+  }
+  window.__areaChar = areaChar;
+  window.__woTerm = function (area, scope) {
+    var c = areaChar(area, scope);
+    return c === '地区' ? '本地' : '我' + c;
+  };
+  window.__benTerm = function (area, scope) {
+    var c = areaChar(area, scope);
+    return c === '地区' ? '本地' : '本' + c;
+  };
+  window.__quanTerm = function (area, scope) {
+    var c = areaChar(area, scope);
+    return c === '地区' ? '全地区' : '全' + c;
+  };
+
+  /* ---------- 状态指纹（memo 失效依据） ---------- */
+  function vacHash(g) {
+    var posts = (g && g.vac && g.vac.posts) || {};
+    var h = 0, n = 0;
+    for (var k in posts) {
+      var p = posts[k] || {};
+      var str = k + '|' + (p.status || '') + '|' + (p.holderId || '') + '|' + (p.hostName || '');
+      for (var i = 0; i < str.length; i++) h = (Math.imul(h, 31) + str.charCodeAt(i)) | 0;
+      n++;
+    }
+    return n + ':' + h;
+  }
+  function stateFp(g) {
+    var pos = (g && g.player && g.player.position) || {};
+    return [g && g.year, g && g.month, g && g.day,
+      pos.province || '', pos.city || '', pos.county || '', pos.title || '', pos.org || '',
+      (g && g.player && g.player.level) || 0,
+      (g && g.player && g.player.name) || '',
+      vacHash(g),
+      ((g && g.vac && g.vac.msgs) || []).length,
+      (g && g.vacancy && g.vacancy.job && g.vacancy.job.title) || ''
+    ].join('|');
+  }
+  window.__orgStateFp = stateFp;
+
+  /* ---------- memo：VAC.ensure / REG.team ---------- */
+  var ensureCache = { g: null, fp: '', ret: undefined };
+  var teamCache = new Map();
+  function installMemos() {
+    if (window.VAC && VAC.ensure && !VAC.ensure.__fix3gMemo) {
+      var origEnsure = VAC.ensure;
+      var wrappedEnsure = function (g) {
+        if (!g) return origEnsure(g);
+        var fp = stateFp(g);
+        if (ensureCache.g === g && ensureCache.fp === fp) return ensureCache.ret;
+        var ret = origEnsure(g);
+        ensureCache = { g: g, fp: stateFp(g), ret: ret };
+        return ret;
+      };
+      wrappedEnsure.__fix3gMemo = true;
+      VAC.ensure = wrappedEnsure;
+    }
+    if (window.REG && REG.team && !REG.team.__fix3gMemo) {
+      var origTeam = REG.team;
+      var wrappedTeam = function (g, scope, prov, city, county) {
+        if (!g || !g.player) return origTeam(g, scope, prov, city, county);
+        var pos = g.player.position || {};
+        var key = [scope || '', prov || pos.province || '', city || pos.city || '',
+          county || pos.county || '', stateFp(g)].join('|');
+        if (teamCache.has(key)) return teamCache.get(key);
+        var team = origTeam(g, scope, prov, city, county);
+        if (teamCache.size > 24) teamCache.clear();
+        teamCache.set(key, team);
+        return team;
+      };
+      wrappedTeam.__fix3gMemo = true;
+      REG.team = wrappedTeam;
+    }
+  }
+  window.__fix3gInstallMemos = installMemos;
+  installMemos();
+  /* fix2 等后置包裹可能覆盖 ensure/team，组织页每次切换前复查补装 */
+  var memoGuard = setInterval(function () {
+    if ((window.VAC && VAC.ensure && !VAC.ensure.__fix3gMemo) ||
+        (window.REG && REG.team && !REG.team.__fix3gMemo)) installMemos();
+  }, 1500);
+  setTimeout(function () { clearInterval(memoGuard); }, 60000);
+
+  /* ---------- 段3 沉浸式 class 同步 ---------- */
+  function syncImmersive() {
+    document.body.classList.toggle('orgImmersive', window.__PAGE === 'org');
+    if (window.__PAGE === 'org' && window.__prewarmOrg) {
+      clearTimeout(window.__prewarmT);
+      window.__prewarmT = setTimeout(window.__prewarmOrg, 400);
+    }
+  }
+  var colMidEl = document.getElementById('colMid');
+  if (colMidEl && window.MutationObserver) {
+    new MutationObserver(function () { syncImmersive(); injectBuildInfo(); })
+      .observe(colMidEl, { childList: true });
+  }
+  injectBuildInfo();
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#tabBar a')) setTimeout(syncImmersive, 0);
+  }, true);
+  syncImmersive();
+
+  /* ---------- 段4 层级切换：局部替换 + 骨架 + 增量追加 ---------- */
+  window.__orgPerf = window.__orgPerf || [];
+  window.__orgLong = window.__orgLong || [];
+  try {
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (en) {
+        window.__orgLong.push({ start: Math.round(en.startTime), dur: Math.round(en.duration) });
+      });
+    }).observe({ entryTypes: ['longtask'] });
+  } catch (e) {}
+
+  var htmlCache = new Map();
+  function orgHtml(g, scope) {
+    var of = window.__orgFilter || {};
+    var key = [scope, stateFp(g), JSON.stringify(of), window.__orgSearch || '',
+      JSON.stringify(g.__orgFold || {}), JSON.stringify(window.__orgOpen || {})].join('|');
+    if (htmlCache.has(key)) return { html: htmlCache.get(key), cacheHit: true };
+    var html = window.ORGX2.render(g);
+    if (htmlCache.size > 12) htmlCache.clear();
+    htmlCache.set(key, html);
+    return { html: html, cacheHit: false };
+  }
+
+  function fixImgs(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.orgLeader img,.orgStaff img').forEach(function (img) {
+      img.setAttribute('width', '44');
+      img.setAttribute('height', '44');
+      img.setAttribute('loading', 'lazy');
+      img.setAttribute('decoding', 'async');
+      img.removeAttribute('fetchpriority');
+    });
+  }
+
+  /* 空闲预热三档 HTML（切回读缓存；首切也不在点击路径上同步构建） */
+  var prewarming = false;
+  function prewarmOrg() {
+    if (prewarming || window.__PAGE !== 'org' || window.__vacView || window.__orgTable) return;
+    var g = window.G;
+    if (!g || !window.ORGX2 || !document.getElementById('orgListWrap')) return;
+    prewarming = true;
+    installMemos();
+    var scopes = ['province', 'city', 'district'];
+    var savedScope = window.__orgViewScope;
+    var savedOpen = window.__orgOpen;
+    var idx = 0;
+    function step() {
+      if (idx >= scopes.length || window.__PAGE !== 'org') {
+        window.__orgViewScope = savedScope;
+        window.__orgOpen = savedOpen;
+        prewarming = false;
+        return;
+      }
+      var sc = scopes[idx++];
+      window.__orgViewScope = sc;
+      window.__orgOpen = {};
+      try { orgHtml(g, sc); } catch (e) {}
+      window.__orgViewScope = savedScope;
+      window.__orgOpen = savedOpen;
+      if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 800 });
+      else setTimeout(step, 60);
+    }
+    if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 800 });
+    else setTimeout(step, 60);
+  }
+  window.__prewarmOrg = prewarmOrg;
+
+  var fixImgT = null;
+  function scheduleFixImgs() {
+    clearTimeout(fixImgT);
+    fixImgT = setTimeout(function () {
+      var w = document.getElementById('orgListWrap');
+      if (w) fixImgs(w);
+    }, 60);
+  }
+  if (colMidEl && window.MutationObserver) {
+    new MutationObserver(function () {
+      if (window.__PAGE === 'org') scheduleFixImgs();
+    }).observe(colMidEl, { childList: true, subtree: false });
+  }
+
+  var switchSeq = 0;
+  function switchOrg(v) {
+    installMemos();
+    var g = window.G;
+    var wrap = document.getElementById('orgListWrap');
+    if (!g || !wrap || !window.ORGX2) {
+      window.__orgViewScope = v === 'auto' ? null : v;
+      window.__orgOpen = {};
+      if (window.__render) __render();
+      return;
+    }
+    var seq = ++switchSeq;
+    var t0 = performance.now();
+    try { performance.mark('orgSwitch:start'); } catch (e) {}
+    var rec = { to: v, from: window.__orgViewScope || 'auto', startAt: Math.round(t0) };
+    window.__orgViewScope = v === 'auto' ? null : v;
+    window.__orgOpen = {};
+    var scope = window.__orgViewScope ||
+      ((g.player.level || 0) >= 7 ? 'province' : (g.player.level || 0) >= 5 ? 'city' : 'district');
+    rec.scope = scope;
+    /* 分段选中态立即反馈（筛选行节点不重绘） */
+    document.querySelectorAll('[data-orglvv]').forEach(function (b) {
+      var on = b.getAttribute('data-orglvv') === scope;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    /* 骨架立即出，旧内容保留在骨架下到新首屏 ready */
+    var skel = document.createElement('div');
+    skel.className = 'orgSkelOverlay';
+    skel.setAttribute('aria-hidden', 'true');
+    skel.innerHTML = '<div class="orgSkelCard"><i></i><i></i><i></i></div>' +
+      '<div class="orgSkelCard"><i></i><i></i><i></i></div>' +
+      '<div class="orgSkelCard"><i></i><i></i><i></i></div>';
+    wrap.appendChild(skel);
+    requestAnimationFrame(function () {
+      rec.skeletonMs = Math.round(performance.now() - t0);
+      setTimeout(function () { build(); }, 0);
+    });
+
+    function build() {
+      if (seq !== switchSeq) return;
+      var tb = performance.now();
+      var got = orgHtml(g, scope);
+      rec.buildMs = Math.round(performance.now() - tb);
+      rec.cacheHit = got.cacheHit;
+      rec.htmlBytes = got.html.length;
+      var marker = '<div id="orgListWrap">';
+      var cut = got.html.indexOf(marker);
+      if (cut < 0) { /* 结构异常回退全量渲染 */
+        if (window.__render) __render();
+        return;
+      }
+      var headHtml = got.html.slice(0, cut);
+      var listHtml = got.html.slice(cut + marker.length).replace(/<\/div><\/div>\s*$/, '');
+      /* 头部就地更新：标题卡/面包屑/卡头尾注文字，节点 identity 不变 */
+      var tpl = document.createElement('template');
+      tpl.innerHTML = headHtml;
+      var newArea = tpl.content.querySelector('.orgAreaFull');
+      var oldArea = document.querySelector('.orgAreaFull');
+      if (newArea && oldArea) oldArea.innerHTML = newArea.innerHTML;
+      var newPath = tpl.content.querySelector('.orgPath');
+      var oldPath = document.querySelector('.orgPath');
+      if (newPath && oldPath) {
+        oldPath.innerHTML = newPath.innerHTML;
+        oldPath.title = newPath.title;
+      }
+      var newTail = tpl.content.querySelector('#colMid .ch .tail, .ch .tail');
+      var oldTail = document.querySelector('#colMid .ch .tail');
+      if (newTail && oldTail) oldTail.textContent = newTail.textContent;
+      rec.headIdentityKept = !!(
+        document.querySelector('#orgFilter') &&
+        document.querySelector('.orgBackBtn') &&
+        document.querySelector('.orgCloseBtn'));
+      rec.filterNode = document.querySelector('#orgFilter');
+      rec.crumbNode = document.querySelector('.orgCrumbRow');
+
+      /* 列表按 section 切分，逐段解析、时间片追加 */
+      var parts = listHtml.split(/(?=<section class="orgGroup")/).filter(function (x) {
+        return x.trim().length > 0;
+      });
+      var queue = [];
+      var firstPaintDone = false;
+      function enqueueSection(secHtml) {
+        queue.push(function () {
+          var t = document.createElement('template');
+          t.innerHTML = secHtml.trim();
+          var sec = t.content.firstElementChild;
+          if (!sec) return;
+          var children = [].slice.call(sec.children);
+          children.forEach(function (c) { sec.removeChild(c); });
+          wrap.appendChild(sec);
+          /* 子任务保序生成，整段插到队列头（先于下一 section） */
+          var sub = [];
+          var deptBatch = [];
+          function flushDept() {
+            if (!deptBatch.length) return;
+            var batch = deptBatch; deptBatch = [];
+            sub.push(function () {
+              batch.forEach(function (d) { sec.appendChild(d); fixImgs(d); });
+            });
+          }
+          children.forEach(function (child) {
+            if (child.classList && child.classList.contains('orgSeatBox')) {
+              flushDept();
+              var kids = [].slice.call(child.children);
+              kids.forEach(function (k) { child.removeChild(k); });
+              var headKids = kids.filter(function (k) {
+                return !(k.classList && k.classList.contains('orgLeader'));
+              });
+              var cards = kids.filter(function (k) {
+                return k.classList && k.classList.contains('orgLeader');
+              });
+              sub.push(function () {
+                sec.appendChild(child);
+                headKids.forEach(function (k) { child.appendChild(k); });
+                var first = cards.splice(0, 6);
+                first.forEach(function (c) { child.appendChild(c); });
+                fixImgs(child);
+                if (!firstPaintDone) {
+                  firstPaintDone = true;
+                  requestAnimationFrame(function () {
+                    rec.firstCardsMs = Math.round(performance.now() - t0);
+                    try {
+                      performance.mark('orgSwitch:first');
+                      performance.measure('orgSwitch:firstPaint', 'orgSwitch:start', 'orgSwitch:first');
+                    } catch (e) {}
+                  });
+                }
+              });
+              while (cards.length) {
+                (function (batch) {
+                  sub.push(function () {
+                    batch.forEach(function (c) { child.appendChild(c); });
+                    fixImgs(child);
+                  });
+                })(cards.splice(0, 4));
+              }
+            } else if (child.classList && child.classList.contains('orgDeptHd')) {
+              flushDept();
+              sub.push(function () { sec.appendChild(child); });
+            } else {
+              deptBatch.push(child);
+              if (deptBatch.length >= 4) flushDept();
+            }
+          });
+          flushDept();
+          queue = sub.concat(queue);
+        });
+      }
+      parts.forEach(enqueueSection);
+
+      /* 首片：清旧列表 + 第一段骨架/席位盒/首8卡，同步完成即出首屏 */
+      var cleared = false;
+      function runSlice(budgetMs) {
+        if (seq !== switchSeq) return;
+        var sliceStart = performance.now();
+        if (!cleared) {
+          cleared = true;
+          var sk = wrap.querySelector('.orgSkelOverlay');
+          wrap.innerHTML = '';
+          if (sk) { /* 骨架随旧内容一并移除，新首屏同帧接替，无白屏帧 */ }
+        }
+        while (queue.length) {
+          var task = queue.shift();
+          task();
+          if (performance.now() - sliceStart > budgetMs) break;
+        }
+        if (queue.length) {
+          if (window.requestIdleCallback) requestIdleCallback(function () { runSlice(12); }, { timeout: 120 });
+          else setTimeout(function () { runSlice(12); }, 0);
+        } else {
+          requestAnimationFrame(function () {
+            rec.completeMs = Math.round(performance.now() - t0);
+            rec.nodes = wrap.querySelectorAll('*').length;
+            rec.imgs = wrap.querySelectorAll('img').length;
+            rec.cards = wrap.querySelectorAll('.orgLeader').length;
+            rec.longtasks = window.__orgLong.filter(function (x) {
+              return x.start >= rec.startAt - 5 && x.start <= rec.startAt + rec.completeMs + 50;
+            });
+            rec.maxBlockMs = rec.longtasks.reduce(function (a, x) { return Math.max(a, x.dur); }, 0);
+            delete rec.filterNode; delete rec.crumbNode;
+            try {
+              performance.mark('orgSwitch:complete');
+              performance.measure('orgSwitch:complete', 'orgSwitch:start', 'orgSwitch:complete');
+            } catch (e) {}
+            window.__orgPerf.push(rec);
+            if (window.__orgPerfCb) window.__orgPerfCb(rec);
+            prewarmOrg();
+          });
+        }
+      }
+      runSlice(16);
+    }
+  }
+  window.__switchOrg = switchOrg;
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-orglvv]');
+    if (!b) return;
+    if (window.__PAGE !== 'org' || window.__vacView || window.__orgTable) return;
+    e.preventDefault();
+    e.stopPropagation();
+    switchOrg(b.getAttribute('data-orglvv'));
+  }, true);
+})();
+</script>
+
 </body>
 </html>
