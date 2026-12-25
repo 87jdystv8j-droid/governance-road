@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261225-fix3g',
-  pwHash: '2017ff2a6a6a076f2b2a7e6bc986b90602346b4588087a33aae83f3f2972f213',
+  buildId: '20261225-fix3h',
+  pwHash: '14ce66c49f324389078ff527ac2278ddcf1d51ad93bc6cfa8e61311716429f58',
   pwDate: '2026-12-25',
-  expiresAt: '2026-12-25T06:14:47Z'
+  expiresAt: '2026-12-25T06:41:12Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -9943,36 +9943,55 @@ window.__EXAM = FAVOR.QUESTIONS;
        none 不显示任何建设按钮，只看本业务图层 + 移交/监督类操作。
      ============================================================ */
   const plan = { layer: null, otherLayer: false, lineKey: '', sel: null, tool: null, op: null,
-    preview: null, roadStart: null, drawer: 'collapsed', cat: 'zone', minimap: true, undo: [] };
+    preview: null, roadStart: null, drawer: 'half', cat: 'land', minimap: true, undo: [] };
   window.__planState = plan;
 
-  const PLAN_CATS = [['road', '道路'], ['zone', '分区'], ['public', '公共建筑'], ['util', '公用设施'], ['demolish', '拆迁']];
+  const PLAN_CATS = [['safety','公共安全'],['admin','行政'],['road','道路'],['land','土地规划'],['power','电力'],['water','供水'],['env','环境'],['transport','交通'],['edu','教育'],['med','医疗'],['park','公园'],['project','工程']];
+  const PLAN_CAT_TOOLS = {
+    safety:[['point','fire']], admin:[['zone','a1']],
+    road:[['line','road'],['line','metro'],['line','expwy'],['line','rail'],['line','hsr']],
+    land:[['zone','r1'],['zone','r2'],['zone','r3'],['zone','b1'],['zone','b2'],['zone','m1'],['zone','m2'],['zone','m3'],['zone','w']],
+    power:[['point','power']], water:[['point','water']],
+    env:[['point','waste'],['zone','g2'],['zone','e2']],
+    transport:[['point','station'],['point','airport'],['point','port'],['line','metro']],
+    edu:[['zone','a3']], med:[['zone','a5']],
+    park:[['zone','g1'],['zone','g3']],
+    project:[['demolish','demolish'],['zone','m3'],['zone','w']] };
   function planTools(cat, scope) {
     const org = scope.perm === 'organize';
+    const orgKeys = ['r1', 'r2', 'b1', 'a1', 'a3', 'a5', 'g1', 'g3'];
     const big = scope.key === 'city' || scope.key === 'prov';
     const prov = scope.key === 'prov';
-    if (cat === 'road') return Object.keys(LINE)
-      .filter(k => org ? k === 'road' : k === 'road' || (big && (k === 'metro' || k === 'expwy')) || (prov && (k === 'rail' || k === 'hsr')))
-      .map(k => ({ kind: 'line', key: k }));
-    if (cat === 'zone') return (org ? ['r1', 'r2', 'b1'] : ['r1', 'r2', 'r3', 'b1', 'b2', 'm1', 'm2', 'm3', 'w'])
-      .map(k => ({ kind: 'zone', key: k }));
-    if (cat === 'public') return (org ? ['a3', 'a5', 'g1', 'g3'] : ['a1', 'a3', 'a5', 'g1', 'g2', 'g3', 'e2'])
-      .map(k => ({ kind: 'zone', key: k }))
-      .concat((org ? ['fire'] : ['fire'].concat(big ? ['station'] : []).concat(prov ? ['airport', 'port'] : []))
-        .map(k => ({ kind: 'point', key: k })));
-    if (cat === 'util') return ['water', 'power', 'waste'].map(k => ({ kind: 'point', key: k }));
-    if (cat === 'demolish') return [{ kind: 'demolish', key: 'demolish' }];
-    return [];
+    return (PLAN_CAT_TOOLS[cat] || PLAN_CAT_TOOLS.land)
+      .filter(function (t) {
+        const kind = t[0], key = t[1];
+        if (org) return kind === 'zone' && orgKeys.includes(key);
+        if (key === 'metro' || key === 'expwy' || key === 'station') return big;
+        if (key === 'rail' || key === 'hsr' || key === 'airport' || key === 'port') return prov;
+        return true;
+      })
+      .map(function (t) { return { kind: t[0], key: t[1] }; });
   }
   function toolDef(tool) {
     if (!tool) return null;
+    const DURK = { r3:6,b2:6,m1:6,m2:6,m3:8,a3:6,a5:6,g1:3,g2:3,g3:3,e2:3,
+      water:10,power:10,waste:10,fire:8,airport:20,port:16,station:16 };
+    const FXK = { r1:'居住人口',r2:'居住人口',r3:'居住人口',b1:'商业就业与税收',b2:'商务就业与税收',
+      m1:'高新产业与税收',m2:'工业就业与税收',m3:'重工产值（生态承压）',w:'物流就业与税收',
+      a1:'行政办公与就业',a3:'教育覆盖与就业',a5:'医疗覆盖与就业',g1:'宜居与生态',g2:'生态防护',
+      g3:'宜居与公共活动',e2:'生态与农业',water:'供水保障',power:'电力保障',waste:'环境卫生',
+      fire:'治安与消防覆盖',airport:'航空通达与商业',port:'港口物流与商业',station:'高铁通达与商业',
+      road:'路网通达与地价',metro:'轨道交通通达',expwy:'对外交通与物流',rail:'铁路货运通达',hsr:'高铁通达' };
     if (tool.kind === 'zone') { const z = ZONE[tool.key];
-      return { name: z.n, cost: z.cost / 4, maintain: z.cost * 10000 * 0.002 / 4, area: '1个小地块（大地块1/4）', color: z.c }; }
+      return { name: z.n, cost: z.cost / 4, maintain: z.cost * 10000 * 0.002 / 4, area: '1个小地块（大地块1/4）', color: z.c,
+        dur: (DURK[tool.key] || 4) + '周', effect: FXK[tool.key] || '辖区发展' }; }
     if (tool.kind === 'point') { const d = POINT[tool.key];
-      return { name: d.n, cost: d.cost, maintain: d.cost * 10000 * 0.002, area: '1个小地块', color: d.c }; }
+      return { name: d.n, cost: d.cost, maintain: d.cost * 10000 * 0.002, area: '1个小地块', color: d.c,
+        dur: (DURK[tool.key] || 8) + '周', effect: FXK[tool.key] || '公共服务保障' }; }
     if (tool.kind === 'line') { const d = LINE[tool.key];
-      return { name: d.n, cost: d.cost, maintain: d.cost * 10000 * 0.002, area: '按长度（每格）', color: d.c, perTile: true }; }
-    return { name: '拆迁', cost: 0.0005, maintain: 0, area: '1个小地块', color: '#e8b4ae' };
+      return { name: d.n, cost: d.cost, maintain: d.cost * 10000 * 0.002, area: '按长度（每格）', color: d.c, perTile: true,
+        dur: '按长度', effect: FXK[tool.key] || '交通通达' }; }
+    return { name: '拆迁', cost: 0.0005, maintain: 0, area: '1个小地块', color: '#e8b4ae', dur: '即时', effect: '腾退土地再开发' };
   }
   /* 本环节/业务操作（approve 走立项清单，其余选操作→点地块→确认） */
   const PLAN_OPS = {
@@ -10316,9 +10335,11 @@ window.__EXAM = FAVOR.QUESTIONS;
           ${tools.map(t => { const d = toolDef(t); const on = plan.tool && plan.tool.kind === t.kind && plan.tool.key === t.key;
             return `<button class="planTool${on ? ' on' : ''}" data-plantool="${t.kind}:${t.key}">
               <i style="background:${d.color}"></i><b>${d.name}</b>
-              <span>${d.perTile ? d.cost.toFixed(3) + '亿/格' : d.cost.toFixed(3) + '亿'} · 维护${d.maintain.toFixed(2)}万/月</span></button>`; }).join('')}
+              <span>造价${d.perTile ? d.cost.toFixed(3) + '亿/格' : d.cost.toFixed(3) + '亿'} · 工期${d.dur} · 占地${d.area}</span>
+              <span>效果 ${d.effect} · 维护${d.maintain.toFixed(2)}万/月</span></button>`; }).join('')
+          || '<p class="sm dim" style="margin:2px">本岗位额度内此分类暂无可开工项目（规划说明：大项目须报区县主官决策），工程列表见下方。</p>'}
         </div>
-        <p class="sm dim" style="margin:6px 2px 2px">单指拖动只移动地图，双指缩放；单击选地块（自动放大到2×2小地块），长按打开建设菜单。选中项目后点小地块看绿/红预览，确认才扣钱施工。道路点起点→点终点→确认。</p>
+        <p class="sm dim" style="margin:6px 2px 2px">单指拖动只移动地图，双指缩放；单击选地块（自动放大到2×2小地块），长按打开建设菜单。选中项目进选址模式，点小地块看绿/红可建预览，确认前不扣款；确认开工扣款进工程列表（筹资→招标→施工→竣工验收），推进一周推进进度，竣工计入GDP/财政/排行。道路点起点→点终点→确认。</p>
       </div>
     </div>`;
   }
@@ -18516,7 +18537,7 @@ function seededRand(str) {
       case 'discipline': return lines.includes('discipline') || (line === 'local' && lv >= 4) || lv >= 6;
       case 'transfer': return lv >= 4 || (lv >= 2 && hasLine(['org', 'local', 'discipline']));
       case 'project': return hasLine(['local', 'develop']) || (lines.includes('finance') && lv >= 4);
-      case 'plan': return pc.perm !== 'none';
+      case 'plan': return true; /* FIX3H 建设入口全岗位可见，权限在页内分层 */
       default: return true;
     }
   }
@@ -18526,7 +18547,7 @@ function seededRand(str) {
     ['home', '首', '首页'], ['web', '网', '政府网站'], ['faction', '背', '干部背景'], ['city', '省', '省份排行'],
     ['county', '县', '区县数据'], ['people', '人', '人物关系'], ['social', '往', '人际往来'], ['appoint', '免', '任免通知'],
     ['discipline', '纪', '纪律审查'], ['transfer', '调', '人事调动'], ['project', '商', '招商引资'], ['archive', '档', '政绩档案'], ['career', '纪', '履职纪事'], ['second', '借', '借调'],
-    ['map', '图', '全国地图'], ['plan', '规', '城市规划'], ['tutor', '册', '教程'], ['updates', '新', '历次更新'],
+    ['map', '图', '全国地图'], ['plan', '规', '城市建设'], ['tutor', '册', '教程'], ['updates', '新', '历次更新'],
   ];
 
   function renderGame() {
@@ -19060,13 +19081,23 @@ function seededRand(str) {
           <button class="btn sm ${(p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="gwmsg:${encodeURIComponent(m.id)}" ${(p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px">办理答复</button>
         </div>`).join('');
       } catch (e) {}
-      const rel = [['project','商','招商引资'],['appoint','免','任免通知'],['discipline','纪','纪律审查'],['market','车','公务用车'],['plan','规','城市规划'],['transfer','调','人事调动'],['archive','档','政绩档案']]
+      const rel = [['project','商','招商引资'],['appoint','免','任免通知'],['discipline','纪','纪律审查'],['market','车','公务用车'],['plan','规','城市建设'],['transfer','调','人事调动'],['archive','档','政绩档案']]
         .filter(m => pageAllowed(m[0]));
+      const _bsc = window.GOV_SCOPE ? GOV_SCOPE(G) : { perm: 'none' };
+      const _bpos = G.player.position || {};
+      const _bjur = _bpos.county || _bpos.city || _bpos.province || '本辖区';
+      const _bst = _bsc.canBuild ? '可建设' : _bsc.perm === 'approve' ? '审批环节'
+        : _bsc.perm === 'undertake' ? '承办环节' : '本岗位无建设权限 · 只读查看';
+      const buildEntryHtml = '<div class="buildEntry" data-nav="plan" role="button" tabindex="0" ' +
+        'style="border:1px solid #DCE3F2;border-radius:12px;background:#EEF1F8;margin:0 0 10px">' +
+        '<div class="buildEntryIco">建</div><div style="flex:1;min-width:0">' +
+        '<b>城市建设</b><div class="sm dim">' + _bjur + ' · 地图/分类/项目/工程</div></div>' +
+        '<span class="tag">' + _bst + '</span><span class="dim">›</span></div>';
       return `<div class="card">
         <div class="ch"><span class="ic orange">政</span><h3>政务办公</h3><span class="tail">每件花 1 行动点 · 还剩 ${p.ap || 0} 点</span></div>
         <p class="sm dim" style="margin:0 0 10px">当前岗位：<b>${pc ? pc.lineName + ' · ' + pc.role : ''}</b>（${pc ? pc.permName : ''}）。下面是本业务线专属办件，点「查看办理」看事项、来文、案情材料与办理选项，选定后结果落数值。考核指标：${pc ? pc.def.kpi.map(k => k[1] + k[2] + '%').join(' · ') : ''}。专属风险：${pc ? pc.def.risk : ''}。晋升去向：${pc ? pc.def.promo : ''}。</p>
         ${pc && pc.legacy ? '<p class="sm" style="color:#a5463e;margin:0 0 10px">当前岗位已转 NPC 池：保留任职到期，下次考核/调岗从九线任职池选岗。</p>' : ''}
-        ${rows}${gwRows}
+        ${buildEntryHtml}${rows}${gwRows}
         <div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fffdfa">
           <b style="font-size:20px;min-width:44px;text-align:center;color:var(--plum)">${b.meeting || 0}</b>
           <div class="grow"><b>会议</b><div class="sm dim">本业务线专题会议：看议题、选参会方式</div></div>
@@ -27333,7 +27364,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     if (vac) {
       return '<button class="orgLeader orgVacCard" data-orgvac="' +
         encodeURIComponent(vac.postId || s.title) + '">' +
-        '<span class="av" style="width:44px;height:44px;border-radius:50%;border:1.5px dashed #D9B96A;flex:none;' +
+        '<span class="av" style="width:36px;height:36px;border-radius:8px;border:1.5px dashed #D9B96A;flex:none;font-size:12px;' +
         'display:grid;place-items:center;color:#A97A2B;font-weight:800;background:#FFFDF3">空缺</span>' +
         '<span class="bd"><span class="nm">空缺</span><span class="lv">' + esc(s.level || '') + '</span>' +
         '<span class="orgVacTag">空缺</span>' +
@@ -27494,30 +27525,39 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         : pos.county === pos.city ? (pos.province || '') + (pos.city || x.area)
         : (pos.province || '') + (pos.city || '') + (pos.county || x.area));
     var _term2 = DIVADAPT.derive(x.area, x.scope, DIVADAPT.scopeCode(x.scope, pos));
+    /* FIX3H 青云志框架：单行面包屑卡（取消大标题卡），岗位动态+关闭在面包屑行右侧，
+       返回保留最左小号（返回/关闭分离）；级别基准/代码进 title 与面包屑小字 */
+    var _wk = '日一二三四五六'.charAt(new Date(Date.UTC(g.year, g.month - 1, g.day)).getUTCDay());
+    var _crumbArea = [pos.province, pos.city, pos.county].filter(function (v, i, a) {
+      return v && a.indexOf(v) === i;
+    }).join(' · ');
+    var _unreadH = window.VAC && VAC.unreadCount ? VAC.unreadCount(g) : 0;
     var head =
-      '<div class="orgAreaFull" style="padding:7px 12px;margin-bottom:6px;border:1px solid #E7E0D4;'
-      + 'border-radius:12px;background:#FBF7EE">'
-      + '<div style="font-size:16px;font-weight:850;color:#2F2A33;line-height:1.3">' + esc(_fullName) + '</div>'
-      + '<div style="font-size:12px;color:#8A827B;margin-top:2px">' + esc(_term2.govLabel || _term2.levelLabel)
-      + ' · 干部级别基准' + esc(_term2.cadreLevel || '—')
-      + ' · 代码 ' + esc(_term2.code || '—') + '</div></div>'
-      + '<div class="orgFilter" id="orgFilter">' +
+      '<div class="orgFilter" id="orgFilter">' +
       '<div class="orgCrumbRow"><button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级">‹ 返回</button>' +
-      '<div class="orgPath" title="' + esc('组织架构 / ' + areaPath + ' / ' + scopeName) + '"><b>组织架构</b> / ' +
-      esc(areaPath) + ' / ' + scopeName + (window.__orgViewScope ? '' : '（跟随职级）') + '</div>' +
+      '<div class="orgPath" title="' + esc(_fullName + ' · ' + (_term2.govLabel || _term2.levelLabel) +
+        ' · 干部级别基准' + (_term2.cadreLevel || '—') + ' · 代码 ' + (_term2.code || '—')) + '">' +
+      '<b>组织架构 › ' + esc(scopeName) + '</b>' +
+      '<span class="orgCrumbMeta">' + g.year + '-' + g.month + '-' + g.day + ' 周' + _wk +
+      ' · ' + esc(_crumbArea) + '</span></div>' +
+      '<button type="button" class="btn sm orgVacBadgeBtn' + (_vacMode ? ' on' : '') +
+      '" data-vacview="1">岗位动态' +
+      (_unreadH ? '<span class="vacBadge" aria-label="未读' + _unreadH + '条">' + _unreadH + '</span>' : '') +
+      '</button>' +
       '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>' +
       '<div class="orgSeg" role="tablist" aria-label="组织层级">' +
-      [['province', '省级'], ['city', '市级'], ['district', '区县']].map(function (p) {
+      [['province', '省级'], ['city', pos.city || '市级'], ['district', '区县']].map(function (p) {
         var on = window.__orgViewScope === p[0] || (!window.__orgViewScope && x.scope === p[0]);
         return '<button type="button" class="' + (on ? 'on' : '') + '" data-orglvv="' + p[0] +
-          '" aria-pressed="' + on + '">' + p[1] + '</button>';
+          '" aria-pressed="' + on + '">' + esc(p[1]) + '</button>';
       }).join('') +
       '<button type="button" class="' + (window.__orgTable ? 'on' : '') +
       '" data-orgtable="1" aria-pressed="' + !!window.__orgTable + '">含权量表</button></div>' +
-      '<div class="orgRow2"><select id="orgLevelSel" aria-label="岗位规格与级别">' +
-      [['auto', '跟随职级'], ['正部级', '正部'], ['副部级', '副部'], ['正厅级', '正厅'],
-       ['副厅级', '副厅'], ['正处级', '正处'], ['副处级', '副处'], ['正科级', '正科'],
-       ['副科级', '副科'], ['all', '全部级别']].map(function (o) {
+      '<div class="orgRow2"><span class="orgSpecLab">岗位规格</span>' +
+      '<select id="orgLevelSel" aria-label="岗位规格与级别">' +
+      [['auto', '跟随职级'], ['all', '全部级别'], ['正部级', '正部级'], ['副部级', '副部级'],
+       ['正厅级', '正厅级'], ['副厅级', '副厅级'], ['正处级', '正处级'], ['副处级', '副处级'],
+       ['正科级', '正科级'], ['副科级', '副科级']].map(function (o) {
         var cur = of.levelSel || 'auto';
         return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>' +
@@ -27527,28 +27567,23 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       '" data-orgfilter="female" aria-pressed="' + !!of.female + '">女干部</button>' +
       '<button type="button" class="orgChip" data-orgdrawer="1" aria-expanded="' +
       !!window.__orgDrawerOpen + '">筛选</button></div>' +
-      '<div class="orgRow3"><span>年龄</span>' +
-      '<input id="orgAgeMin" type="number" inputmode="numeric" placeholder="下限" value="' +
-      esc(of.ageMin || '') + '"><span>至</span>' +
-      '<input id="orgAgeMax" type="number" inputmode="numeric" placeholder="上限" value="' +
-      esc(of.ageMax || '') + '"><span>岁（空=不限）</span></div>' +
+      '<div class="orgRow3"><span>年龄下限</span>' +
+      '<input id="orgAgeMin" type="number" inputmode="numeric" placeholder="空=不限" title="年龄下限，留空不限" value="' +
+      esc(of.ageMin || '') + '"><span>年龄上限</span>' +
+      '<input id="orgAgeMax" type="number" inputmode="numeric" placeholder="空=不限" title="年龄上限，留空不限" value="' +
+      esc(of.ageMax || '') + '"><span class="orgHintMini">' +
+      (window.__orgSearch ? '关键词过滤中' : '点人看人物卡') + '</span></div>' +
       '<div class="orgAgeErr" id="orgAgeErr" style="display:' +
       ((parseInt(of.ageMin, 10) > parseInt(of.ageMax, 10)) ? 'block' : 'none') +
       '">年龄下限不能大于上限，请改一下（未自动纠正）。</div>' +
-      '<div class="orgHintLine" id="orgHint">' +
-      (window.__orgSearch ? '正在按关键词过滤，清空搜索恢复全部。' : '点人看人物卡 · 点机构展开全班人马') + '</div>' +
       '<div class="orgDrawer' + (window.__orgDrawerOpen ? ' open' : '') + '" id="orgDrawer">' +
       '<button class="btn sm orgToggle" data-unmarried="1" aria-pressed="false" title="私人关系视图，政府网站不出现"><span class="togDot"></span>未婚</button>' +
-      '<span class="sm dim">级别在第 2 行下拉、年龄在第 3 行直接调整；未婚为私人筛选，只在本面板。</span>' +
+      '<span class="sm dim">点机构展开全班人马（排不下自动换行）；未婚为私人筛选，只在本面板。</span>' +
       '<button class="btn sm" data-orgfilter="clear">清除筛选</button></div></div>';
 
     if (_vacMode) {
       var _unread2 = VAC.unreadCount ? VAC.unreadCount(g) : 0;
-      return '<div class="card"><div class="ch"><span class="ic">构</span><h3>组织架构</h3>' +
-        '<span class="tail">' + g.year + '年' + g.month + '月' + g.day + '日 · ' + esc(x.area) + ' · 岗位动态</span>' +
-        '<button type="button" class="btn sm orgVacBadgeBtn" data-vacview="1">岗位动态' +
-        (_unread2 ? '<span class="vacBadge" aria-label="未读' + _unread2 + '条">' + _unread2 + '</span>' : '') +
-        '</button></div>' + head + '<div id="orgListWrap">' + VAC.page(g) + '</div></div>';
+      return '<div class="card">' + head + '<div id="orgListWrap">' + VAC.page(g) + '</div></div>';
     }
     var colsHtml = x.cols.map(function (col) {
       var isMine = col.key === mineCol;
@@ -27592,17 +27627,12 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       return '<section class="orgGroup" data-orggroup="' + col.key + '">' +
         '<div class="orgGroupHd" data-orgfold="' + col.key + '" role="button" aria-expanded="' + (!collapsed) + '">' +
         '<span class="sys">' + esc(col.sys) + '</span><b>' + esc(col.title) + '</b>' +
-        '<span class="cnt">' + esc(seatInfo) + ' · 下设 ' + col.depts.length + ' 个机构</span>' +
+        '<span class="cnt">下设 ' + col.depts.length + ' 个机构 · 点开看全班人马</span>' +
         (isMine ? '<span class="orgTag mine">你在这条线上</span>' : '') +
         '<span class="fold">' + (collapsed ? '展开 ▾' : '折叠 ▴') + '</span></div>' + body + '</section>';
     }).join('');
 
-    var _unread = window.VAC && VAC.unreadCount ? VAC.unreadCount(g) : 0;
-    return '<div class="card"><div class="ch"><span class="ic">构</span><h3>组织架构</h3>' +
-      '<span class="tail">' + g.year + '年' + g.month + '月' + g.day + '日 · ' + esc(x.area) + ' · ' + scopeName + '</span>' +
-      '<button type="button" class="btn sm orgVacBadgeBtn" data-vacview="1">岗位动态' +
-      (_unread ? '<span class="vacBadge" aria-label="未读' + _unread + '条">' + _unread + '</span>' : '') +
-      '</button></div>' + head + '<div id="orgListWrap">' + colsHtml + '</div></div>';
+    return '<div class="card">' + head + '<div id="orgListWrap">' + colsHtml + '</div></div>';
   }
   if (window.ORGX2 && ORGX2.render && !ORGX2.__visWrapped) {
     VIS._orgRenderOrig = ORGX2.render;
@@ -35433,8 +35463,8 @@ html body .orgLeader .sub,html body .orgStaff .sub{font-size:13px!important;line
   function fixImgs(root) {
     if (!root || !root.querySelectorAll) return;
     root.querySelectorAll('.orgLeader img,.orgStaff img').forEach(function (img) {
-      img.setAttribute('width', '44');
-      img.setAttribute('height', '44');
+      img.setAttribute('width', '36');
+      img.setAttribute('height', '36');
       img.setAttribute('loading', 'lazy');
       img.setAttribute('decoding', 'async');
       img.removeAttribute('fetchpriority');
@@ -35695,5 +35725,513 @@ html body .orgLeader .sub,html body .orgStaff .sub{font-size:13px!important;line
 })();
 </script>
 
+
+<style id="fix3h-style">
+/* FIX3H 青云志框架密度：只压框架不压内容。面包屑36+/分段38/筛选行36/
+   分组头28/席位头24/卡72-76间距6头像36方圆角，姓名16职务14信息12。
+   触控：筛选控件/分段/返回/关闭/岗位动态均>=36px；分组头28与分工核对22
+   为折叠开关行，报告标注。 */
+html body .orgFilter{position:static!important;padding-top:0!important;margin-top:0!important;gap:0!important}
+html body .orgCrumbRow{display:flex;align-items:center;gap:6px;min-height:36px;height:auto;
+  max-height:none;margin:0 0 2px;padding:2px 6px 2px 2px;box-sizing:border-box;
+  background:#F7F8FA;border:1px solid #E3E7F0;border-radius:12px}
+html body .orgCrumbRow button.orgBackBtn{flex:none;height:36px!important;min-height:36px!important;
+  max-height:36px!important;padding:0 6px;border:none;background:transparent;font-size:13px;
+  font-weight:700;color:#2F2A33;cursor:pointer;touch-action:manipulation}
+html body .orgCrumbRow .orgPath{flex:1;min-width:0;white-space:normal!important;overflow:visible!important;
+  text-overflow:clip!important;line-height:1.3;margin:0!important;font-size:13px;color:#8A827B}
+html body .orgCrumbRow .orgPath b{display:block;font-size:14px;color:#2F2A33;line-height:1.2}
+html body .orgCrumbMeta{display:block;font-size:11px;color:#8A8A8A;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .orgCrumbRow .orgVacBadgeBtn{flex:none;height:36px;min-height:36px;padding:0 10px;
+  border:1px solid #E3E7F0;border-radius:10px;background:#FFFDF8;font-size:13px;position:relative}
+html body .orgCrumbRow .orgVacBadgeBtn.on{background:#6D5BD6;color:#fff;border-color:#6D5BD6}
+html body .orgCrumbRow button.orgCloseBtn{flex:none;width:36px;height:36px!important;
+  min-height:36px!important;max-height:36px!important;padding:0;border:none;background:transparent;
+  font-size:15px;color:#8A827B;cursor:pointer;touch-action:manipulation}
+html body .orgSeg{height:38px!important;max-height:38px;box-sizing:border-box;padding:1px;gap:2px;margin-bottom:4px;
+  border-radius:10px;align-items:stretch}
+html body .orgSeg button{min-height:34px!important;height:34px;padding:0 2px!important;
+  font-size:14.5px;border-radius:8px}
+html body .orgRow2{height:36px;margin-bottom:4px;gap:6px}
+html body .orgSpecLab{flex:none;font-size:13.5px;color:#2F2A33}
+html body .orgRow2 select{height:36px;min-height:36px!important;max-width:104px;font-size:14px;
+  border-radius:10px;padding:0 6px}
+html body .orgRow2 #orgSearch{height:36px;min-height:36px!important;font-size:14px;
+  border-radius:10px;padding:0 10px}
+html body .orgChip{height:36px;min-height:36px!important;padding:0 12px;border-radius:10px;font-size:14px}
+html body .orgRow3{height:36px;margin-bottom:0;gap:6px;font-size:13.5px;color:#2F2A33}
+html body .orgRow3 input{width:58px;height:36px;min-height:36px!important;font-size:14px;
+  border-radius:10px;padding:0 8px;box-sizing:border-box}
+html body .orgHintMini{margin-left:auto;font-size:12px;color:#8A8A8A;white-space:nowrap}
+html body .orgAgeErr{font-size:12.5px;margin:2px 0 4px}
+html body .orgDrawer{padding:6px;margin-bottom:6px}
+html body .orgGroup{background:#EEF1F8!important;border:1px solid #DCE3F2!important;
+  border-radius:14px!important;padding:2px 8px 8px!important;margin:4px 12px 0!important}
+html body .orgGroupHd{display:flex;align-items:center;gap:8px;min-height:28px!important;height:28px;
+  padding:0 4px!important;background:transparent!important;flex-wrap:nowrap!important;
+  white-space:nowrap!important;overflow:hidden;cursor:pointer}
+html body .orgGroupHd .sys{font-size:12px;color:#8A8A8A;letter-spacing:1px;flex:none}
+html body .orgGroupHd b{font-size:16px;color:#2F2A33;flex:none}
+html body .orgGroupHd .cnt{display:block!important;flex:1;min-width:0;text-align:right;
+  font-size:12px;color:#8A8A8A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  flex-basis:auto!important}
+html body .orgGroupHd .fold{flex:none;font-size:12px;color:#6D5BD6;font-weight:700}
+html body .orgSeatBox{background:#E9EEF9!important;border:none!important;border-radius:12px!important;
+  padding:2px 8px 2px!important;margin:0!important;display:block!important}
+html body .orgSeatBoxHd{display:flex!important;align-items:center;gap:8px;height:24px;min-height:24px;
+  margin:0!important;padding:0 2px!important;background:transparent!important;flex-wrap:nowrap;
+  white-space:nowrap;overflow:hidden;font-size:13px!important;line-height:24px}
+html body .orgSeatBoxHd b{font-size:14.5px;flex:none;color:#2F2A33}
+html body .orgSeatBoxHd span{font-size:12px;color:#7C8494;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+html body .orgDutyCheck{margin:0!important;font-size:12.5px;line-height:1.55}
+html body .orgDutyCheck summary{min-height:22px!important;height:22px;line-height:22px;
+  font-size:12.5px;color:#4A5568;font-weight:400;list-style:none;cursor:pointer}
+html body .orgDutyCheck summary::-webkit-details-marker{display:none}
+html body .orgDutyCheck summary::before{content:'▶ ';color:#4A5568}
+html body .orgDutyCheck[open] summary::before{content:'▼ '}
+html body .orgLeader,html body .orgStaff{padding:7px 12px!important;margin-bottom:6px!important;
+  gap:10px!important;min-height:72px;box-sizing:border-box;align-items:center!important;
+  background:#FFFFFF;border:1px solid #E6E9F2;border-radius:12px;content-visibility:auto;
+  contain-intrinsic-size:auto 76px}
+html body .orgLeader .av,html body .orgStaff .av{width:36px!important;height:36px!important;flex:none!important}
+html body .orgLeader .av img,html body .orgStaff .av img,
+html body .orgLeader .av>span,html body .orgStaff .av>span{width:36px!important;height:36px!important;
+  border-radius:8px!important;object-fit:cover}
+html body .orgLeader .nm,html body .orgStaff .nm{font-size:16px!important;font-weight:700!important;
+  line-height:1.3!important;display:block}
+html body .orgLeader .tt,html body .orgStaff .tt{font-size:14px!important;font-weight:400!important;
+  line-height:1.35!important;margin-top:0!important;display:block;word-break:break-all}
+html body .orgLeader .concLine{font-size:14px!important;font-weight:400!important;line-height:1.35!important;
+  margin-top:0!important;color:#5B5B5B;display:block;word-break:break-all}
+html body .orgLeader .sub,html body .orgStaff .sub{font-size:12px!important;font-weight:400!important;
+  line-height:1.3!important;margin-top:1px!important;color:#8A8A8A;display:flex!important;
+  flex-wrap:wrap!important;white-space:normal!important;overflow:visible!important;
+  text-overflow:clip!important;word-break:break-all!important}
+html body .orgDeptHd{margin:8px 2px 4px!important;font-size:13px}
+html body .orgDeptHd .btn{min-height:36px}
+html body .orgDeptRow{min-height:40px!important;padding:6px 10px!important}
+html body .orgPowerRow{padding:7px 10px;font-size:14px}
+html body .orgSkelCard{height:76px;margin-bottom:6px;padding:10px 12px;border-radius:12px}
+@media (max-width:1023px){
+  html body.orgImmersive #colMid>.card{padding:6px 0 16px!important}
+  html body.orgImmersive #orgFilter{margin:0 12px 2px!important}
+  html body.orgImmersive .orgGroup{background:#EEF1F8!important;border:1px solid #DCE3F2!important;
+    border-radius:14px!important;padding:2px 8px 8px!important;margin:4px 12px 0!important}
+  html body.orgImmersive .orgGroupHd{background:transparent!important;padding:0 4px!important;
+    min-height:28px!important;height:28px}
+  html body.orgImmersive .orgGroupHd .cnt{display:block!important}
+  html body.orgImmersive .orgSeatBox{background:#E9EEF9!important;border:none!important;
+    border-radius:12px!important;margin:2px 0 0!important;padding:6px 8px 2px!important}
+  html body.orgImmersive .orgSeatBoxHd{background:transparent!important;margin:0!important;
+    padding:0 2px!important;height:24px}
+  html body.orgImmersive .orgLeader{margin:0 0 6px!important}
+  html body.orgImmersive .orgDeptHd{margin:8px 2px 4px!important}
+  html body.orgImmersive [data-orgdeptwrap]{margin:0 0 6px!important}
+}
+html body.orgImmersive .orgSeg button,html body .orgSeg button{height:34px!important;min-height:34px!important}
+html body.orgImmersive .orgRow2 select,html body.orgImmersive .orgRow2 #orgSearch,
+html body.orgImmersive .orgChip{height:36px!important;min-height:36px!important}
+html body.orgImmersive .orgCrumbRow button.orgBackBtn,
+html body.orgImmersive .orgCrumbRow button.orgCloseBtn,
+html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-height:36px!important;max-height:36px!important}
+@media (min-width:1024px){
+  html body #orgFilter{margin:0 16px 2px}
+  html body .orgGroup{margin:10px 16px 0!important}
+  html body .orgSeatBox{display:grid!important;grid-template-columns:1fr 1fr!important;
+    gap:0 10px!important;align-items:start!important}
+  html body .orgSeatBox .orgSeatBoxHd,html body .orgSeatBox .orgDutyCheck{grid-column:1/-1}
+  html body .orgSeatBox .orgLeader{width:auto!important;margin-right:0!important}
+}
+/* FIX3H 建设框架 */
+.buildEntry{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:8px 12px 0;cursor:pointer;min-height:52px}
+.buildEntry .tag{white-space:normal;text-align:center;line-height:1.3;flex:none;max-width:118px}
+.buildEntryIco{width:36px;height:36px;flex:none;border-radius:9px;background:#E9EEF9;color:#3D5A99;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.planStrip{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:6px 10px!important}
+.planStrip::-webkit-scrollbar{display:none}
+.planStrip>*{flex:none}
+.planStrip button{min-height:36px!important}
+.planCats{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.planCats::-webkit-scrollbar{display:none}
+.planCats button{flex:none!important;padding:0 14px;min-height:40px!important}
+.planDrawer.half .planDrawerBody{max-height:46vh!important}
+@media (max-width:640px){
+  #cityCanvas{height:46vh!important;min-height:380px}
+  .planToolGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+.buildFw{grid-column:1/-1;padding:10px;background:#fffdf8;border-top:1px solid var(--line);
+  display:flex;flex-direction:column;gap:10px;min-width:0}
+.buildFwHd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.buildCatBar{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
+.buildCatBar::-webkit-scrollbar{display:none}
+.buildCatBar button{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--line);
+  background:#fff;color:#5b3b6f;border-radius:9px;font:inherit;font-size:13px;cursor:pointer}
+.buildCatBar button.on{background:#7b5a96;color:#fff;font-weight:700}
+.buildProjGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:1024px){.buildProjGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.buildProjItem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;
+  border:1px solid var(--line);background:#F4F1EC;border-radius:10px;font:inherit;text-align:left;
+  color:#8A827B;cursor:not-allowed;min-height:44px}
+.buildProjItem b{font-size:13px;color:#5c5268}
+.buildProjItem span{font-size:11px;line-height:1.45}
+.buildLock{color:#a5463e;font-weight:700}
+.buildUnlockNote{margin:8px 2px 0;color:#8a6a33;line-height:1.6}
+.buildProjCard{border:1px solid #DCE3F2;background:#fff;border-radius:12px;padding:9px 11px;margin-bottom:8px}
+.buildProjHd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.buildStages{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.buildStages i{font-style:normal;color:#b7aec4;font-size:11px}
+.buildStage{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#EEF1F8;color:#8A827B}
+.buildStage.on{background:#6D5BD6;color:#fff;font-weight:700}
+.buildStage.done{background:#dcefe2;color:#3f7d5c}
+.buildProg{height:6px;border-radius:3px;background:#EEF1F8;overflow:hidden;margin-bottom:5px}
+.buildProg i{display:block;height:100%;background:#6D5BD6}
+.buildLeaderSel{max-width:100%;min-height:36px;font:inherit;font-size:13px;margin-top:2px}
+</style>
+<script>
+/* ============================================================
+   FIX3H 建设入口可见性 + 青云志式建设框架（Jason追加）
+   入口：政务页城市建设入口卡（源头注入）+ 更多入口不滤 perm（源头改）。
+   框架：数据条紧凑横滑/地图主体/12类分类条映射现有工具/项目卡2列
+   （造价工期占地效果维护）/选址预览绿红（现有 validate）/确认扣款
+   进工程列表阶段筹资→招标→施工→竣工验收，推进一周推进，竣工才落格
+   并走现有 linkBuild 联动（GDP/财政/人口/宜居/省份排行 buildScore）。
+   无权限：全页可看分类项目地图工程，选址开工置灰+解锁岗位说明，
+   施工拦截 canBuild 校验不回退（validatePlan 原校验 + 本层拦截）。
+   存档兼容：g.buildProjects / townGrid.buildReserved 缺失自动初始化，
+   旧 townGrid 原样读。负责人从组织 NPC 选（同 personId）。
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__BUILD_FW) return;
+  var STAGES = ['筹资', '招标', '施工', '竣工验收'];
+  var UNLOCK = '建设权限岗位：政府正副职决策、乡镇正职额度内组织小型项目；' +
+    '发改岗立项审批环节；自然资源/住建/财政承办环节。' +
+    '本岗位无建设权限，只读查看地图、分类、项目与工程，不能选址开工。';
+  /* 12类 -> 现有工具映射（只读展示目录与抽屉 PLAN_CATS 同口径，不造假项目） */
+  var CATS = [
+    ['safety', '公共安全'], ['admin', '行政'], ['road', '道路'], ['land', '土地规划'],
+    ['power', '电力'], ['water', '供水'], ['env', '环境'], ['transport', '交通'],
+    ['edu', '教育'], ['med', '医疗'], ['park', '公园'], ['project', '工程']];
+  var CATALOG = {
+    safety: [['消防站', '0.200亿', '8周', '1个小地块', '治安与消防覆盖', '4.00万/月']],
+    admin: [['行政办公用地', '0.004亿', '4周', '1个小地块', '行政办公与就业', '0.08万/月']],
+    road: [['道路', '0.003亿/格', '按长度', '按长度（每格）', '路网通达与地价', '0.06万/月/格'],
+      ['地铁', '0.060亿/格', '按长度', '按长度（每格）', '轨道交通通达', '1.20万/月/格'],
+      ['高速', '0.080亿/格', '按长度', '按长度（每格）', '对外交通与物流', '1.60万/月/格',
+      ['铁路', '0.120亿/格', '按长度', '按长度（每格）', '铁路货运通达', '2.40万/月/格'],
+      ['高铁', '0.250亿/格', '按长度', '按长度（每格）', '高铁通达', '5.00万/月/格']]],
+    land: [['一类居住（低密度）', '0.001亿', '4周', '1个小地块', '居住人口', '0.02万/月'],
+      ['二类居住（中密度）', '0.003亿', '4周', '1个小地块', '居住人口', '0.05万/月'],
+      ['三类居住（高密度）', '0.005亿', '6周', '1个小地块', '居住人口', '0.10万/月'],
+      ['商业设施用地', '0.003亿', '4周', '1个小地块', '商业就业与税收', '0.06万/月'],
+      ['商务办公用地', '0.005亿', '6周', '1个小地块', '商务就业与税收', '0.09万/月'],
+      ['一类工业（高新）', '0.005亿', '6周', '1个小地块', '高新产业与税收', '0.10万/月'],
+      ['二类工业', '0.004亿', '6周', '1个小地块', '工业就业与税收', '0.08万/月'],
+      ['三类工业（重工）', '0.006亿', '8周', '1个小地块', '重工产值（生态承压）', '0.13万/月'],
+      ['物流仓储用地', '0.003亿', '4周', '1个小地块', '物流就业与税收', '0.05万/月']],
+    power: [['变电站', '0.400亿', '10周', '1个小地块', '电力保障', '8.00万/月']],
+    water: [['自来水厂', '0.300亿', '10周', '1个小地块', '供水保障', '6.00万/月']],
+    env: [['垃圾处理厂', '0.350亿', '10周', '1个小地块', '环境卫生', '7.00万/月'],
+      ['防护绿地', '0.001亿', '3周', '1个小地块', '生态防护', '0.01万/月'],
+      ['农林用地', '0.001亿', '3周', '1个小地块', '生态与农业', '0.01万/月']],
+    transport: [['高铁站', '0.600亿', '16周', '1个小地块', '高铁通达与商业', '12.00万/月'],
+      ['机场', '1.200亿', '20周', '1个小地块', '航空通达与商业', '24.00万/月'],
+      ['港口码头', '0.900亿', '16周', '1个小地块', '港口物流与商业', '18.00万/月'],
+      ['地铁', '0.060亿/格', '按长度', '按长度（每格）', '轨道交通通达', '1.20万/月/格']],
+    edu: [['教育科研用地', '0.003亿', '6周', '1个小地块', '教育覆盖与就业', '0.05万/月']],
+    med: [['医疗卫生用地', '0.003亿', '6周', '1个小地块', '医疗覆盖与就业', '0.06万/月']],
+    park: [['公园绿地', '0.001亿', '3周', '1个小地块', '宜居与生态', '0.02万/月'],
+      ['广场用地', '0.001亿', '3周', '1个小地块', '宜居与公共活动', '0.02万/月']],
+    project: [['拆迁', '0.001亿', '即时', '1个小地块', '腾退土地再开发', '0万/月'],
+      ['三类工业（重工）', '0.006亿', '8周', '1个小地块', '重工产值（生态承压）', '0.13万/月'],
+      ['物流仓储用地', '0.003亿', '4周', '1个小地块', '物流就业与税收', '0.05万/月']]
+  };
+  var DUR = { zone: 4, point: 8, line: 4, demolish: 2 };
+  var DUR_KEY = { r3: 6, b2: 6, m1: 6, m2: 6, m3: 8, a3: 6, a5: 6, g1: 3, g2: 3, g3: 3, e2: 3,
+    water: 10, power: 10, waste: 10, fire: 8, airport: 20, port: 16, station: 16 };
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>\"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function projects(g) {
+    if (!Array.isArray(g.buildProjects)) g.buildProjects = [];
+    return g.buildProjects;
+  }
+  function reserved(g) {
+    if (!g.townGrid) return {};
+    if (!g.townGrid.buildReserved || typeof g.townGrid.buildReserved !== 'object')
+      g.townGrid.buildReserved = {};
+    return g.townGrid.buildReserved;
+  }
+  function dateAddWeeks(g, w) {
+    var d = new Date(Date.UTC(g.year, g.month - 1, g.day + w * 7));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getUTCDate()).padStart(2, '0');
+  }
+  function stageOf(p) {
+    if (p.status === '已竣工') return 3;
+    var r = p.duration ? p.elapsed / p.duration : 0;
+    return r < 0.2 ? 0 : r < 0.4 ? 1 : r < 1 ? 2 : 3;
+  }
+  function leaderOptions(g) {
+    var out = [], seen = {};
+    try {
+      var x = window.ORGX2 && ORGX2.build(g);
+      if (x) x.cols.filter(function (c) { return c.scope === 'district'; })
+        .concat(x.cols.filter(function (c) { return c.scope !== 'district'; }))
+        .forEach(function (col) { /* 区县层优先，负责人默认本级领导 */
+        col.seats.forEach(function (s) {
+          if (s.personId && s.name && !seen[s.personId] && out.length < 80) {
+            seen[s.personId] = 1;
+            out.push({ personId: s.personId, name: s.name, title: String(s.title || '').split(/，?兼任/)[0] });
+          }
+        });
+        col.depts.forEach(function (d) {
+          var h = d.head;
+          if (h && h.personId && h.name && !seen[h.personId] && out.length < 80) {
+            seen[h.personId] = 1;
+            out.push({ personId: h.personId, name: h.name, title: d.name + '负责人' });
+          }
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+  function snapshot(g) {
+    var st = null;
+    try { st = window.__cityState && __cityState.stats(g); } catch (e) {}
+    var m = (g.player && g.player.metrics) || {};
+    return { finance: g.finance || 0, buildScore: g.buildScore || 0,
+      gdpMetric: m.gdp || 0, fiscalMetric: m.fiscal || 0, welfareMetric: m.welfare || 0,
+      mapGdp: st ? Math.round(st.gdp * 100) / 100 : null,
+      pop: st ? st.pop : null, happy: st ? Math.round(st.happy) : null };
+  }
+  function projectsHtml(g, scope) {
+    var list = projects(g);
+    var opts = list.length ? leaderOptions(g) : [];
+    var cards = list.length ? list.slice().reverse().map(function (p) {
+      var st = stageOf(p);
+      var pct = p.status === '已竣工' ? 100 : Math.min(100, Math.round(p.elapsed / p.duration * 100));
+      var chips = STAGES.map(function (n, i) {
+        return '<span class="buildStage' + (i < st || p.status === '已竣工' ? ' done' : i === st ? ' on' : '') + '">' + n + '</span>';
+      }).join('<i>→</i>');
+      var sel = opts.length
+        ? '<select class="buildLeaderSel" data-buildleader="' + esc(p.id) + '" aria-label="工程负责人">' +
+          opts.map(function (o) {
+            return '<option value="' + esc(o.personId) + '"' +
+              (p.leader && p.leader.personId === o.personId ? ' selected' : '') + '>' +
+              esc(o.name) + '（' + esc(o.title) + '）</option>';
+          }).join('') + '</select>'
+        : esc(p.leader ? p.leader.name : '待指派');
+      return '<div class="buildProjCard" data-buildproj="' + esc(p.id) + '">' +
+        '<div class="buildProjHd"><b>' + esc(p.name) + '</b>' +
+        '<span class="tag">' + esc(p.status) + '</span>' +
+        '<span class="sm dim">' + esc(p.locText || '') + '</span></div>' +
+        '<div class="buildStages">' + chips + '</div>' +
+        '<div class="buildProg"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="sm dim">进度 ' + p.elapsed + '/' + p.duration + '周（' + pct + '%）· 造价 ' +
+        p.cost.toFixed(3) + '亿 · 预计竣工 ' + esc(p.eta) + ' · 效果 ' + esc(p.effect || '') + '</div>' +
+        '<div class="sm">负责人 ' + sel + '</div></div>';
+    }).join('')
+      : '<p class="sm dim" style="margin:4px 2px">暂无在建工程。' +
+        (scope && scope.canBuild ? '在上方分类选项目 → 点地块选址预览 → 确认开工，工程进此列表按周推进。'
+          : '辖区工程开工后在此列表可见阶段与进度（只读）。') + '</p>';
+    return '<div class="buildFwSec" id="buildProjects"><div class="buildFwHd"><b>工程列表</b>' +
+      '<span class="sm dim">筹资 → 招标 → 施工 → 竣工验收 · 推进一周推进进度</span></div>' + cards + '</div>';
+  }
+  function readonlyHtml(g, scope) {
+    var cat = window.__buildCat || 'land';
+    if (!CATALOG[cat]) cat = 'land';
+    var bar = CATS.map(function (c) {
+      return '<button type="button" data-buildcat="' + c[0] + '" class="' +
+        (cat === c[0] ? 'on' : '') + '">' + c[1] + '</button>';
+    }).join('');
+    var cards = CATALOG[cat].map(function (it) {
+      return '<button type="button" class="buildProjItem" disabled aria-disabled="true">' +
+        '<b>' + esc(it[0]) + '</b><span>造价 ' + esc(it[1]) + ' · 工期 ' + esc(it[2]) + '</span>' +
+        '<span>占地 ' + esc(it[3]) + ' · 维护 ' + esc(it[5]) + '</span>' +
+        '<span>效果 ' + esc(it[4]) + '</span>' +
+        '<span class="buildLock">选址开工（无权限置灰）</span></button>';
+    }).join('');
+    return '<div class="buildFwSec" id="buildReadonly"><div class="buildFwHd"><b>建设分类与项目（只读）</b>' +
+      '<span class="sm dim">' + esc(scope.permName || '') + '</span></div>' +
+      '<div class="buildCatBar">' + bar + '</div>' +
+      '<div class="buildProjGrid">' + cards + '</div>' +
+      '<p class="sm buildUnlockNote">' + UNLOCK + '</p></div>';
+  }
+  function frameworkHtml(g) {
+    var scope = window.GOV_SCOPE ? GOV_SCOPE(g) : { canBuild: false, permName: '' };
+    return '<div class="buildFw" id="buildFw">' +
+      (scope.canBuild ? '' : readonlyHtml(g, scope)) +
+      projectsHtml(g, scope) + '</div>';
+  }
+  /* 渲染包裹：框架区插入地图列之后（grid 全宽行），数据层不重写 */
+  if (window.renderCityPlanner && !renderCityPlanner.__buildFw) {
+    var origRender = window.renderCityPlanner;
+    var wrapped = function (g) {
+      var html = origRender(g);
+      try {
+        if (html.indexOf('id="planCard"') >= 0 && html.indexOf('id="buildFw"') < 0) {
+          var marker = '<div class="planData"';
+          var i = html.indexOf(marker);
+          if (i >= 0) html = html.slice(0, i) + frameworkHtml(g) + html.slice(i);
+        }
+      } catch (e) {}
+      return html;
+    };
+    wrapped.__buildFw = true;
+    window.renderCityPlanner = wrapped;
+  }
+  /* 分类切换（只读区）+ 负责人指派（同 personId） */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-buildcat]');
+    if (!b) return;
+    window.__buildCat = b.getAttribute('data-buildcat');
+    if (window.__render) __render();
+  });
+  document.addEventListener('change', function (e) {
+    var sel = e.target.closest && e.target.closest('[data-buildleader]');
+    if (!sel || !window.G) return;
+    var p = projects(G).find(function (x) { return x.id === sel.getAttribute('data-buildleader'); });
+    if (!p) return;
+    var opt = leaderOptions(G).find(function (o) { return o.personId === sel.value; });
+    if (opt) {
+      p.leader = opt;
+      if (window.__toast) __toast('工程负责人已指派：' + opt.name + '（' + opt.title + '）');
+      if (window.__save) __save();
+    }
+  });
+  /* 工程进行中禁用撤销：撤销快照不含工程，防退钱后工程继续白建 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('#planUndo');
+    if (!btn || !window.G) return;
+    if (projects(G).some(function (p) { return p.status !== '已竣工'; })) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (window.__toast) __toast('有工程在建，竣工前不能撤销上一步（防账实不符）');
+    }
+  }, true);
+  /* 确认拦截：有权限建设工具 -> 阶段化工程（扣款在开工，竣工落格）；
+     无权限/业务操作/审批/拆迁走原 confirmPlan（canBuild 校验不回退） */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('#planConfirm');
+    if (!btn || btn.disabled || !window.G || !window.__cityState) return;
+    var g = window.G, plan = __cityState.plan, tool = plan && plan.tool;
+    if (!tool || tool.kind === 'demolish' || plan.op ||
+        (plan.preview && plan.preview.type === 'approve')) return;
+    var scope = window.GOV_SCOPE(g);
+    if (!scope.canBuild) return; /* 原校验拦截并提示 */
+    var v = __cityState.validate(g);
+    if (!v.ok) return; /* 原路径提示原因 */
+    var res = reserved(g);
+    var keys = tool.kind === 'line'
+      ? (v.pts || []).map(function (pt) { return pt[0] + ',' + pt[1] + ',-1'; })
+      : [plan.sel.x + ',' + plan.sel.y + ',' + plan.sel.si];
+    if (keys.some(function (k) { return res[k]; })) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (window.__toast) __toast('该地块已有在建工程占地，竣工前不能重复开工');
+      return;
+    }
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var dur = tool.kind === 'line'
+      ? Math.max(2, Math.ceil((v.pts || []).length / 4))
+      : (DUR_KEY[tool.key] || DUR[tool.kind] || 4);
+    var before = snapshot(g);
+    g.finance = Math.round(((g.finance || 0) - v.cost) * 10000) / 10000;
+    if (scope.perm === 'organize' && v.cost && g.buildQuota)
+      g.buildQuota.used = Math.round(((g.buildQuota.used || 0) + v.cost) * 10000) / 10000;
+    var leaders = leaderOptions(g);
+    var proj = {
+      id: 'bp' + Date.now().toString(36) + Math.floor(Math.random() * 1e4),
+      name: v.label || tool.key, kind: tool.kind, key: tool.key,
+      sel: plan.sel ? { x: plan.sel.x, y: plan.sel.y, si: plan.sel.si } : null,
+      pts: v.pts || null, roadStart: plan.roadStart || null,
+      cost: v.cost, duration: dur, elapsed: 0, status: '筹资',
+      startDate: g.year + '-' + g.month + '-' + g.day,
+      eta: dateAddWeeks(g, dur),
+      locText: tool.kind === 'line' ? '线型工程 ' + (v.pts || []).length + ' 格'
+        : '地块(' + plan.sel.x + ',' + plan.sel.y + ')小地块' + (plan.sel.si + 1),
+      effect: '竣工后计入辖区GDP/财政/宜居与省份排行',
+      leader: leaders.find(function (o) { return /县委书记|区委书记|县长|区长/.test(o.title); }) || leaders[0] || null, before: before, after: null
+    };
+    keys.forEach(function (k) { res[k] = proj.id; });
+    projects(g).push(proj);
+    plan.preview = null; plan.roadStart = null;
+    if (window.__toast) __toast('工程已立项开工「' + proj.name + '」· 造价 ' +
+      v.cost.toFixed(3) + '亿已扣 · 工期' + dur + '周 · 预计竣工 ' + proj.eta);
+    if (window.__save) __save();
+    if (window.__render) __render();
+  }, true);
+  function completeProject(g, p) {
+    var plan = window.__cityState && __cityState.plan;
+    if (!plan) return false;
+    var savedTool = plan.tool, savedSel = plan.sel, savedRoad = plan.roadStart,
+      savedOp = plan.op, savedPreview = plan.preview;
+    plan.tool = { kind: p.kind, key: p.key };
+    plan.sel = p.sel; plan.roadStart = p.roadStart; plan.op = null; plan.preview = null;
+    /* 开工已扣款：竣工落格前退回，confirmPlan 再扣，净扣一次 */
+    g.finance = (g.finance || 0) + p.cost; /* 不舍入，confirmPlan 扣款舍入后净扣一次 */
+    if (g.buildQuota && g.buildQuota.abs === g.year * 12 + g.month)
+      g.buildQuota.used = Math.max(0, Math.round(((g.buildQuota.used || 0) - p.cost) * 10000) / 10000);
+    var ok = false;
+    try { ok = __cityState.confirm(g); } catch (e) { ok = false; }
+    plan.tool = savedTool; plan.sel = savedSel; plan.roadStart = savedRoad;
+    plan.op = savedOp; plan.preview = savedPreview;
+    if (!ok) {
+      g.finance = (g.finance || 0) - p.cost;
+      return false;
+    }
+    var res = reserved(g);
+    Object.keys(res).forEach(function (k) { if (res[k] === p.id) delete res[k]; });
+    p.status = '已竣工';
+    p.doneDate = g.year + '-' + g.month + '-' + g.day;
+    p.after = snapshot(g);
+    if (window.__toast) __toast('工程竣工验收「' + p.name + '」，已计入辖区数据与省份排行');
+    return true;
+  }
+  function tick(g, force) {
+    if (!g || !g.player) return [];
+    var dateKey = g.year + '-' + g.month + '-' + g.day;
+    if (!force && g.__buildTickDate === dateKey) return [];
+    g.__buildTickDate = dateKey;
+    var changed = [];
+    projects(g).forEach(function (p) {
+      if (p.status === '已竣工') return;
+      p.elapsed += 1;
+      if (p.elapsed >= p.duration) {
+        if (completeProject(g, p)) changed.push(p.id + ':done');
+        else { p.elapsed = p.duration - 1; p.status = '施工'; changed.push(p.id + ':retry'); }
+      } else {
+        p.status = STAGES[stageOf(p)];
+        changed.push(p.id + ':' + p.status + ':' + p.elapsed + '/' + p.duration);
+      }
+    });
+    if (changed.length && window.__save) __save();
+    return changed;
+  }
+  if (window.__advanceWeek && !__advanceWeek.__buildFw) {
+    var adv = window.__advanceWeek;
+    var wrappedAdv = function () {
+      var r = adv();
+      try { tick(window.G); } catch (e) {}
+      return r;
+    };
+    wrappedAdv.__buildFw = true;
+    window.__advanceWeek = wrappedAdv;
+  }
+  if (window.REL && REL.afterAdvance && !REL.afterAdvance.__buildFw) {
+    var after = REL.afterAdvance;
+    var wrappedAfter = function () {
+      after();
+      try { tick(window.G); } catch (e) {}
+    };
+    wrappedAfter.__buildFw = true;
+    REL.afterAdvance = wrappedAfter;
+  }
+  window.__BUILD_FW = { tick: tick, projectsHtml: projectsHtml,
+    readonlyHtml: readonlyHtml, snapshot: snapshot, STAGES: STAGES, UNLOCK: UNLOCK };
+})();
+</script>
 </body>
 </html>
