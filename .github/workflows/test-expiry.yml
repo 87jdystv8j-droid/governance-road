@@ -1,0 +1,45 @@
+name: test-expiry
+# 内部测试链接到期自动删除：读 test/expires.txt（ISO8601 UTC），到期删整个 test/。
+# 安全边界：硬编码只允许删 test/ 目录；expires.txt 不存在/解析失败不删，防误删正式内容。
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  expire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check expiry and delete test/ if expired
+        run: |
+          python3 - <<'PY'
+          import datetime, pathlib, subprocess, sys
+          exp_file = pathlib.Path('test/expires.txt')
+          if not exp_file.exists():
+              print('test/expires.txt 不存在，不删除'); sys.exit(0)
+          raw = exp_file.read_text(encoding='utf-8').strip()
+          try:
+              exp = datetime.datetime.fromisoformat(raw.replace('Z', '+00:00'))
+              if exp.tzinfo is None: raise ValueError('missing timezone')
+          except Exception as e:
+              print(f'expires.txt 解析失败（{raw!r}: {e}），不删除'); sys.exit(0)
+          now = datetime.datetime.now(datetime.timezone.utc)
+          print(f'到期 {exp.astimezone(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}，现在 {now:%Y-%m-%dT%H:%M:%SZ}')
+          if now < exp:
+              print('未到期，退出不提交'); sys.exit(0)
+          # 硬编码路径校验：只删 test/，绝不触碰根 index.html / site/ / version.json
+          target = pathlib.Path('test')
+          assert target.as_posix() == 'test' and target.is_dir()
+          subprocess.run(['git', 'rm', '-r', '--quiet', 'test'], check=True)
+          # 删除后自校验：test/index.html 与 test/expires.txt 必须不存在才提交，失败日志可见不提交
+          assert not pathlib.Path('test/index.html').exists(), '自校验失败：test/index.html 仍存在'
+          assert not pathlib.Path('test/expires.txt').exists(), '自校验失败：test/expires.txt 仍存在'
+          print('自校验通过：test/index.html 与 test/expires.txt 已删除')
+          subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], check=True)
+          subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'], check=True)
+          subprocess.run(['git', 'commit', '-m', '内部测试链接到期自动删除'], check=True)
+          subprocess.run(['git', 'push'], check=True)
+          print('已删除 test/ 并推送，测试网址将404')
+          PY
