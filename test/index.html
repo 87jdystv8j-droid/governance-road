@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest10',
+  buildId: '20261226-grouptest11',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T09:37:00Z'
+  expiresAt: '2026-12-26T09:39:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -19737,10 +19737,10 @@ function seededRand(str) {
     return `<div class="card">
       <div class="ch"><span class="ic">往</span><h3>沟通与联系</h3><span class="tail">选对象 + 选事项 · 每件 1 行动点</span></div>
       <p class="sm dim" style="margin:0 0 8px">主动汇报、请示工作、同事协作、了解基层情况。每次必须选具体对象和具体事项，结果写清获得什么信息、解决什么问题、对方态度如何变化；同一对象反复沟通有冷却、效果递减，不能刷关系。正常同志交往不涉及财物，跑官送礼不是晋升通道。</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="commTargets">
-        ${targets.map((t,i)=>`<button class="btn sm ${i===0?'primary':''}" data-comm-target="${i}">${t.name}（${t.role}）</button>`).join('')}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px" id="commTargets">
+        ${targets.map((t,i)=>`<button class="btn sm ${i===0?'primary':''}" data-comm-target="${i}" style="min-height:44px;width:100%;white-space:normal;line-height:1.35"><span style="display:block">${t.name}</span><span style="display:block;font-size:11px;opacity:.75">${t.role}</span></button>`).join('')}
       </div>
-      <div class="acts">
+      <div class="acts" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
         ${FY.MOVE_ACTIONS.map(a => `<button class="act" data-move="${a.k}" ${p.ap < a.cost ? 'disabled' : ''}
           title="${a.desc}">${a.n}（${a.cost} 点）</button>`).join('')}
       </div>
@@ -26325,20 +26325,20 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       '<p class="sm dim" style="margin:4px 0 8px">每次沟通产出明确结果：工作线索 / 补充材料 / 部门会签 / 了解态度顾虑 / 化解误会 / 认识新联系人 / 风险线索。' +
       '材料与会签会真实写进办件详情并改变办理效果。同一对象同一事项每月限谈一次、重复效果递减；工作好感不直接等于提拔，送礼不是晋升通道；' +
       '对企业群众代表只收集诉求、解释政策，不承诺项目与审批结果。</p>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">' +
       targets.map(function (x, i) {
         var lbl = x.name.indexOf(x.type) >= 0 ? x.name : x.name + '（' + x.type + '）';
         return '<button class="btn sm ' + (i === sel.t ? 'primary' : '') + '" data-commt="' + i +
-          '" style="min-height:44px">' + esc(lbl) + '</button>';
+          '" style="min-height:44px;width:100%;white-space:normal;line-height:1.35">' + esc(lbl) + '</button>';
       }).join('') + '</div>' +
-      '<div class="sm dim" style="margin-bottom:6px">对象：<b>' + esc(t.name) + '</b> · ' + esc(t.role) + '</div>' +
+      '<div class="sm dim" style="margin-bottom:6px;line-height:1.6;clear:both">对象：<b>' + esc(t.name) + '</b> · ' + esc(t.role) + '</div>' +
       '<select id="commCase" class="enSel" style="width:100%;min-height:44px;margin-bottom:8px">' + caseOpts + '</select>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
       acts.map(function (a) {
         return '<button class="btn sm ' + (a[0] === sel.a ? 'primary' : '') + '" data-comma="' + a[0] +
-          '" style="min-height:44px">' + a[1] + '</button>';
+          '" style="min-height:44px;width:100%;white-space:normal;line-height:1.35">' + a[1] + '</button>';
       }).join('') +
-      '<button class="btn sm primary" data-commgo="1" style="min-height:44px;margin-left:auto" ' +
+      '<button class="btn sm primary" data-commgo="1" style="min-height:44px;width:100%;grid-column:1/-1" ' +
       ((p.ap || 0) < 1 ? 'disabled' : '') + '>开始沟通（1行动点）</button></div>' +
       '<div id="commResult2" class="sm" style="margin-top:8px;line-height:1.7">' + (window.__lastComm2 || '') + '</div></div>';
   };
