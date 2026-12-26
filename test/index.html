@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest3',
+  buildId: '20261226-grouptest4',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T07:35:00Z'
+  expiresAt: '2026-12-26T08:45:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -1044,7 +1044,7 @@ window.__archivePlaceOf = function (area, scope) {
     .wrap { padding-bottom: 118px !important; }
 
     /* 提示条放到顶部，不遮按钮 */
-    .toast { top: 6px !important; bottom: auto !important; left: 6vw !important; width: 88vw !important; }
+    .toast { top: calc(env(safe-area-inset-top, 0px) + 108px) !important; bottom: auto !important; left: 6vw !important; width: 88vw !important; }
 
     /* 主界面卡片顺序：走动/晋升放前面，方便操作 */
     .acts { justify-content: stretch; }
@@ -4821,8 +4821,12 @@ FY.randomProvince = function (rnd) {
   window.openPersonCard = function (p, extra) {
     const o = extra || {};
     const btns = o.buttons || [{ n: '关闭', c: 'primary' }];
+    const _escH = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const _region = o.area || [o.province, o.city].filter(Boolean).join('·') || p.area || '';
     window.__modal && window.__modal(
-      (p.name || '') + '　' + (p.title || '') + '　' + (p.level || ''),
+      '<span class="cardHdL1">' + _escH(p.name || '') + '　' + _escH(p.title || '') + '</span>' +
+      '<span class="cardHdL2">' + _escH([p.level || '', _region].filter(Boolean).join(' · ')) + '</span>',
       renderPersonCard(p, o),
       btns
     );
@@ -9164,8 +9168,15 @@ window.__EXAM = FAVOR.QUESTIONS;
         { t: '农民工讨薪聚集', d: '工地欠薪两个月，工人堵在项目部。', a: ['启动工资保证金先行垫付', { stable: 1.6, finance: -.05, perf: .6 }], b: ['让总包自行协商', { stable: -1.3 }] }] },
   };
   PS.LINE_ORDER = ['local', 'develop', 'resource', 'housing', 'finance', 'police', 'org', 'discipline', 'livelihood'];
-  PS.PERM_NAME = { decide: '决策权限（可研究决定项目）', organize: '组织权限（额度内小型项目）',
-    approve: '审批权限（只能立项/核准/备案/否决）', undertake: '承办权限（只承担本环节）', none: '无建设权限' };
+  /* 建设权限三类统一文案: 动画卡/提示条/建设页顶部共用, 改一处三处一致 */
+  PS.PERM_TEXT = {
+    decide:    { label: '可建设', desc: '能选地建项目、作建设决策' },
+    organize:  { label: '可建设', desc: '能在额度内选地组织小型项目、作建设决策' },
+    approve:   { label: '可审批', desc: '能批项目立项、用地等审批事项，不能直接选地施工' },
+    undertake: { label: '可承办', desc: '能承办用地、许可、拨付等具体建设事务，不能替主官拍板' },
+    none:      { label: '无建设权限', desc: '建设页只读，不能建设、审批或承办' } };
+  PS.PERM_NAME = { decide: '可建设（能选地建项目决策）', organize: '可建设（额度内小型项目决策）',
+    approve: '可审批（能批项目立项用地）', undertake: '可承办（能承办具体建设事务）', none: '无建设权限' };
 
   /* 政务办件详情：每线 4 件真实办件（来文/对象、案情材料、选项与后果）。
      fx 落点与 PS.applyFx 一致：perf 绩效 / exam 考察 / stable 稳定 / finance 财政(亿) /
@@ -9818,11 +9829,11 @@ window.__EXAM = FAVOR.QUESTIONS;
     s.canBuild = !!pc.canBuild; s.canDemolish = !!pc.canBuild;
     s.note = pc.legacy ? '原岗位已转NPC池：保留任职到期，地图只读'
       : pc.virtual ? '虚职无建设决策权，地图只读'
-      : pc.perm === 'decide' ? '地方主官/分管副职：可研究决定项目，完整建设抽屉'
-      : pc.perm === 'organize' ? '乡镇主官：额度内组织小型项目（' + s.quota + '亿/月）'
-      : pc.perm === 'approve' ? '发改岗：只能立项、核准、备案或否决，不能施工'
-      : pc.perm === 'undertake' ? pc.lineName + '：只承担本环节职责，不能替主官拍板'
-      : '无建设权限：只看本业务图层，其他图层可查看不能操作';
+      : pc.perm === 'decide' ? '你当前是【可建设】：能选地建项目、作建设决策'
+      : pc.perm === 'organize' ? '你当前是【可建设】：能在额度内（' + s.quota + '亿/月）选地组织小型项目、作建设决策'
+      : pc.perm === 'approve' ? '你当前是【可审批】：能批项目立项、用地等审批事项，不能直接选地施工'
+      : pc.perm === 'undertake' ? '你当前是【可承办】：能承办用地、许可、拨付等具体建设事务，不能替主官拍板'
+      : '你当前无建设权限：建设页只读，不能建设、审批或承办';
     return s;
   };
 
@@ -10512,21 +10523,115 @@ window.__EXAM = FAVOR.QUESTIONS;
       inv: Math.round((0.6 + rnd() * 4.4) * 10) / 10 }));
   }
 
-  function planDrawerHTML(g, scope) {
-    if (scope.perm === 'approve') {
-      const done = g.approvalDone || {};
-      const projs = approvalProjects(g);
-      return `<div class="planOps" id="planOps">
-        <div class="planOpsHd"><b>立项审批</b><span class="sm dim">发改只能立项、核准、备案或否决，不能自己施工。批准后由建设单位组织施工。</span></div>
-        ${projs.map(pr => `<div class="planProj">
-          <div class="grow"><b>${pr.name}</b><div class="sm dim">总投资 ${pr.inv} 亿 · 审查提示：${pr.flaw}</div></div>
-          ${done[pr.id] ? '<span class="tag">' + (done[pr.id] === 'approve' ? '已批准' : '已否决') + '</span>'
-            : `<button class="btn sm" data-approve="${pr.id}:reject">否决</button>
-               <button class="btn sm primary" data-approve="${pr.id}:approve">批准立项</button>`}
-        </div>`).join('')}
-        <div class="planOpsFt"><button class="btn sm" id="planUndo" ${plan.undo.length ? '' : 'disabled'}>撤销上一步</button></div>
-      </div>`;
+  /* 建设权限三类真玩法: 同一项目流水线 立项→用地→资金(审批岗)→招标→施工协调→验收(承办岗)→竣工;
+     建设岗选地决策走建设抽屉。动作真实改变阶段/进度/财政/GDP/考核/风险, 状态存g.permProjects随档保存 */
+  const PERM_STAGES = ['待立项审批', '待用地批复', '待资金批复', '待招标', '施工协调中', '待竣工验收', '已竣工', '已否决'];
+  function permProjects(g) {
+    const key = g.year + '-' + g.month;
+    if (!g.permProjects || !g.permProjects.length ||
+        (g.permProjects.every(x => x.stage >= 6) && g.permProjMonth !== key)) {
+      g.permProjMonth = key;
+      const base = approvalProjects(g);
+      const stages = [0, 1, 3, 4];
+      g.permProjects = base.concat(approvalProjects(Object.assign({}, g, { month: g.month + 1 })).slice(0, 1))
+        .map((pr, i) => ({ id: 'pp' + key + '-' + i, name: pr.name, flaw: pr.flaw, inv: pr.inv,
+          stage: stages[i], progress: [0, 20, 50, 65][i], risk: 0, returned: false }));
     }
+    return g.permProjects;
+  }
+  function permAct(g, id, act) {
+    const pr = permProjects(g).find(x => x.id === id);
+    if (!pr || pr.stage >= 6) return { ok: false, msg: '项目已办结' };
+    const p = g.player;
+    if ((p.ap || 0) < 1) return { ok: false, msg: '行动点不够（需1点）' };
+    const scope = window.GOV_SCOPE(g);
+    const isApproveAct = ['approve', 'return', 'reject'].includes(act);
+    if (isApproveAct && scope.perm !== 'approve') return { ok: false, msg: '只有可审批岗位能批立项/用地/资金' };
+    if (!isApproveAct && scope.perm !== 'undertake') return { ok: false, msg: '只有可承办岗位能办招标/施工协调/验收' };
+    if (isApproveAct && pr.stage > 2) return { ok: false, msg: '已过审批阶段，转承办环节' };
+    if (!isApproveAct && pr.stage < 3) return { ok: false, msg: '还没批完，先等审批环节' };
+    p.ap -= 1;
+    let msg = '', fx = {};
+    if (act === 'approve') {
+      const stageName = PERM_STAGES[pr.stage].replace('待', '').replace('审批', '').replace('批复', '');
+      pr.stage++; pr.progress = Math.min(95, pr.progress + 18);
+      if (pr.stage === 3) { fx = { perf: .8, finance: -Math.round(pr.inv * 10) / 100, metrics: { gdp: 1.0, biz: .8 } }; }
+      else fx = { perf: .8, metrics: { gdp: .6, biz: .8 } };
+      if (!pr.returned && pr.risk === 0) { pr.risk++; fx.risk = .5; }
+      msg = '已批准「' + pr.name + '」' + stageName + '，进入' + PERM_STAGES[pr.stage] + '（进度' + pr.progress + '%）';
+    } else if (act === 'return') {
+      pr.returned = true; pr.risk = Math.max(0, pr.risk - 1);
+      fx = { perf: .4, metrics: { fiscal: .5 } };
+      msg = '已退回「' + pr.name + '」补件：' + pr.flaw + '。补正后风险降低，再批更稳';
+    } else if (act === 'reject') {
+      pr.stage = 7; fx = { perf: .5, metrics: { eco: .8, fiscal: .5, biz: -.4 } };
+      msg = '已否决「' + pr.name + '」：' + pr.flaw;
+    } else if (act === 'bidOpen' || act === 'bidInvite') {
+      pr.stage = 4; pr.progress = Math.min(95, pr.progress + (act === 'bidOpen' ? 15 : 20));
+      fx = act === 'bidOpen' ? { perf: .8, metrics: { fiscal: .6, biz: .6 } }
+                             : { perf: .4, risk: 1, metrics: { biz: .4 } };
+      if (act === 'bidInvite') pr.risk++;
+      msg = '「' + pr.name + '」' + (act === 'bidOpen' ? '公开招标完成，中标价合理' : '邀请招标完成，进度快但程序风险+1') + '，进入施工协调（进度' + pr.progress + '%）';
+    } else if (act === 'urge' || act === 'mediate') {
+      pr.progress = Math.min(95, pr.progress + (act === 'urge' ? 25 : 18));
+      fx = act === 'urge' ? { perf: .7, finance: -Math.round(pr.inv * 5) / 100, metrics: { gdp: .8 } }
+                          : { perf: .6, stable: 1, metrics: { welfare: .5 } };
+      if (pr.progress >= 85) pr.stage = 5;
+      msg = '「' + pr.name + '」' + (act === 'urge' ? '督办施工进度' : '协调施工矛盾') + '，进度' + pr.progress + '%' + (pr.stage === 5 ? '，进入待竣工验收' : '');
+    } else if (act === 'accept') {
+      pr.stage = 6; pr.progress = 100;
+      fx = { perf: 1, metrics: { gdp: 1.5, welfare: .8, biz: .6 } };
+      msg = '「' + pr.name + '」严格验收通过，已竣工投用（投资' + pr.inv + '亿）';
+    } else if (act === 'rectify') {
+      pr.progress = Math.max(50, pr.progress - 10); pr.risk = Math.max(0, pr.risk - 1); pr.returned = true;
+      fx = { perf: .5, metrics: { eco: .5 } };
+      msg = '「' + pr.name + '」验收发现问题，限期整改（进度回落至' + pr.progress + '%，整改后可再验收）';
+    } else return { ok: false, msg: '未知动作' };
+    const fxTxt = POSTSYS.applyFx(g, fx);
+    if (g.townGrid) { g.townGrid.history = g.townGrid.history || []; g.townGrid.history.push({ t: 'perm:' + act, n: 1 }); }
+    if (window.__save) window.__save();
+    return { ok: true, msg: msg + ' · ' + fxTxt, stage: pr.stage, progress: pr.progress };
+  }
+  window.__permProjects = permProjects;
+  window.__permAct = permAct;
+  function permQueueHTML(g, scope) {
+    const list = permProjects(g);
+    const mine = scope.perm === 'approve' ? list.filter(x => x.stage <= 2)
+               : scope.perm === 'undertake' ? list.filter(x => x.stage >= 3 && x.stage <= 5) : [];
+    const others = list.filter(x => !mine.includes(x));
+    const btns = pr => {
+      if (scope.perm === 'approve' && pr.stage <= 2)
+        return `<button class="btn sm" data-permact="${pr.id}:reject">否决</button>
+          <button class="btn sm" data-permact="${pr.id}:return">退回补件</button>
+          <button class="btn sm primary" data-permact="${pr.id}:approve">批准${['立项','用地','资金'][pr.stage]}</button>`;
+      if (scope.perm === 'undertake' && pr.stage === 3)
+        return `<button class="btn sm" data-permact="${pr.id}:bidInvite">邀请招标</button>
+          <button class="btn sm primary" data-permact="${pr.id}:bidOpen">公开招标</button>`;
+      if (scope.perm === 'undertake' && pr.stage === 4)
+        return `<button class="btn sm" data-permact="${pr.id}:mediate">协调矛盾</button>
+          <button class="btn sm primary" data-permact="${pr.id}:urge">督办进度</button>`;
+      if (scope.perm === 'undertake' && pr.stage === 5)
+        return `<button class="btn sm" data-permact="${pr.id}:rectify">限期整改</button>
+          <button class="btn sm primary" data-permact="${pr.id}:accept">严格验收</button>`;
+      return '<span class="tag">' + PERM_STAGES[pr.stage] + '</span>';
+    };
+    const row = pr => `<div class="planProj">
+        <div class="grow"><b>${pr.name}</b> <span class="tag">${PERM_STAGES[pr.stage]}</span>
+        <div class="sm dim">总投资 ${pr.inv} 亿 · 进度 ${pr.progress}%${pr.risk ? ' · 风险' + pr.risk : ''} · ${pr.flaw}</div>
+        <div class="prog" style="height:5px;margin-top:3px"><i style="width:${pr.progress}%"></i></div></div>
+        ${btns(pr)}</div>`;
+    return `<div class="planOps" id="permQueue">
+      <div class="planOpsHd"><b>${scope.perm === 'approve' ? '待批项目队列（可审批）' : '承办事务队列（可承办）'}</b>
+      <span class="sm dim">${scope.perm === 'approve'
+        ? '批立项→批用地→批资金，批准推进项目进度，退回补件降风险，否决止损。每件1行动点。'
+        : '招标→施工协调→竣工验收，推进项目阶段与进度。每件1行动点。'}</span></div>
+      ${mine.length ? mine.map(row).join('') : '<p class="sm dim" style="margin:4px 2px">本环节暂无待办项目，等上一环节流转或下月新项目。</p>'}
+      ${others.length ? '<div class="sm dim" style="margin:6px 2px 2px">其他环节项目（只看进度）：</div>' + others.map(row).join('') : ''}
+    </div>`;
+  }
+
+  function planDrawerHTML(g, scope) {
+    if (scope.perm === 'approve') return permQueueHTML(g, scope);
     if (!scope.canBuild) {
       const ops = planOps(scope);
       const note = scope.perm === 'undertake'
@@ -10535,7 +10640,7 @@ window.__EXAM = FAVOR.QUESTIONS;
           ? '发现建设领域问题只能移交线索、联合检查或提出意见，不能直接施工。'
           : scope.line === 'discipline' ? '只能监督检查，不能代行业主建设职责。'
           : '打开地图默认进入本岗位业务图层，其他图层可查看不能操作。');
-      return `<div class="planOps" id="planOps">
+      return (scope.perm === 'undertake' ? permQueueHTML(g, scope) : '') + `<div class="planOps" id="planOps">
         <div class="planOpsHd"><b>${scope.perm === 'undertake' ? '本环节操作' : '业务操作'}</b><span class="sm dim">${note}</span></div>
         <div class="planToolGrid">
           ${ops.map(op => `<button class="planTool${plan.op && plan.op.id === op.id ? ' on' : ''}" data-planop="${op.id}">
@@ -10605,6 +10710,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         ${lv >= 4 ? '<button class="btn sm" id="btnNation" style="min-height:44px">全国</button>' : ''}
         <button class="btn sm primary" id="btnPlanFS" data-fslabel="${scope.canBuild ? '全屏建设' : '全屏地图'}" style="min-height:44px;margin-left:auto">${fs ? '退出全屏' : (scope.canBuild ? '全屏建设' : '全屏地图')}</button>
       </div>
+      <div class="sm" style="padding:6px 10px 0;line-height:1.65"><b>${scope.note}</b><br><span class="dim">三类权限：可建设＝能选地建项目决策；可审批＝能批项目立项用地；可承办＝能承办具体建设事务。按岗位判定，不看职级。</span></div>
       <div class="sm dim" style="padding:4px 10px 0">口径说明：人口、GDP、面积为<b>局部地图示意口径</b>（本图网格测算），与首页全辖区统计分开、不混用；财政余额为全辖区唯一数据源，与首页、底部栏、采购一致。建设权限按岗位职责判定，不按职级解锁。</div>
       ${scope.legacy ? '<div class="note" style="margin:8px 10px 0">你当前岗位已转入 NPC 池（无完整业务循环）：保留当前任职到期，地图只读查看；下次考核/调岗时从九条业务线任职池选岗，不清档。</div>' : ''}
       ${scope.virtual ? '<div class="note" style="margin:8px 10px 0">虚职无建设决策权：地图只读查看，政绩称职以上下次考核可调回实职。</div>' : ''}
@@ -11409,6 +11515,14 @@ window.__EXAM = FAVOR.QUESTIONS;
         planInfoBar(g, window.GOV_SCOPE(g));
         planSelBar(g, window.GOV_SCOPE(g));
         if (window.__planDraw) window.__planDraw();
+      };
+    });
+    document.querySelectorAll('[data-permact]').forEach(b => {
+      b.onclick = () => {
+        const [id, act] = b.dataset.permact.split(':');
+        const r = permAct(g, id, act);
+        if (window.__toast) window.__toast(r.msg);
+        rerender();
       };
     });
     document.querySelectorAll('[data-approve]').forEach(b => {
@@ -17266,6 +17380,8 @@ function seededRand(str) {
   /* ---------- 工具 ---------- */
   function toast(t) {
     const box = $('#toast');
+    if ([...box.children].some(c => c.textContent === t)) return; /* 同文案去重单显 */
+    box.innerHTML = ''; /* 单显: 新提示替换旧提示, 不叠两个 */
     const d = document.createElement('div');
     d.textContent = t;
     box.appendChild(d);
@@ -17286,7 +17402,9 @@ function seededRand(str) {
     if (host !== document.getElementById('modalHost')) {
       w.style.position = 'absolute'; w.style.zIndex = '5';
     }
-    const closeW = () => { if (w.parentNode) w.parentNode.removeChild(w); };
+    const _pageScrollY = window.scrollY || 0;
+    const closeW = () => { if (w.parentNode) w.parentNode.removeChild(w);
+      window.scrollTo(0, _pageScrollY); };
     w.innerHTML = `<div class="box"><div class="hd"><h3>${title}</h3><button class="x" aria-label="关闭">✕</button></div>
       <div class="bd">${body}</div><div class="ft"></div></div>`;
     w.addEventListener('click', function (ev) { if (ev.target === w) closeW(); });
@@ -17300,6 +17418,7 @@ function seededRand(str) {
     });
     w.querySelector('.x').onclick = closeW;
     host.appendChild(w);
+    const _bd = w.querySelector('.bd'); if (_bd) _bd.scrollTop = 0;
     setTimeout(function () { if (window.__linkNames) window.__linkNames(w.querySelector('.bd')); }, 30);
   }
 
@@ -17320,6 +17439,7 @@ function seededRand(str) {
     if (root && root.closest && root.closest('#modalHost') && window.__cardCurName) delete titles[window.__cardCurName];
     (g.candidates || []).forEach(c => add(c.name, c.role || ''));
     if (g.spouse) add(g.spouse.name, '配偶');
+    try { if (window.RELMAP) RELMAP.roster(g).list.forEach(u => { if (u.rel === 'family') add(u.name, u.title || u.relation); }); } catch (e) {}
     const names = Object.keys(titles).sort((a, b) => b.length - a.length);
     if (!names.length) return;
     const re = new RegExp(names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
@@ -17415,13 +17535,20 @@ function seededRand(str) {
   } catch (e) {}
   /* FIX3F 存档体积：>3MB 一次性提示；>4MB/配额满先精简冗余日志再写。
      精简只截断可再生/历史日志数组，不动玩家/岗位/关系/履历关键字段。 */
+  window.__expandSave = function (obj) {
+    if (obj && obj.npcMeta) Object.keys(obj.npcMeta).forEach(function (pid) {
+      if (typeof obj.npcMeta[pid] === 'string')
+        obj.npcMeta[pid] = { identityId: obj.npcMeta[pid] };
+    });
+    return obj;
+  };
   window.__saveBytesOf = function (json) {
     try { return new Blob([json]).size; } catch (e) { return String(json).length; }
   };
   window.__compactSave = function (aggressive) {
     const caps = aggressive
-      ? { news: 50, messages: 50, notices: 50, chronicle: 120, appointLog: 80, vacancyLog: 80, events: 50, logs: 50, changeLog: 40, caseHandovers: 30 }
-      : { news: 90, messages: 90, notices: 90, chronicle: 220, appointLog: 150, vacancyLog: 150, events: 90, logs: 90, changeLog: 60, caseHandovers: 50 };
+      ? { news: 30, messages: 30, notices: 30, chronicle: 60, appointLog: 40, vacancyLog: 40, events: 30, logs: 30, changeLog: 20, caseHandovers: 15 }
+      : { news: 50, messages: 50, notices: 50, chronicle: 120, appointLog: 80, vacancyLog: 80, events: 50, logs: 50, changeLog: 40, caseHandovers: 30 };
     let trimmed = 0;
     Object.keys(caps).forEach(function (k) {
       if (Array.isArray(G[k]) && G[k].length > caps[k]) {
@@ -17429,7 +17556,7 @@ function seededRand(str) {
       }
     });
     const p = G.player || {};
-    const pcaps = aggressive ? { history: 200, commLog: 60 } : { history: 500, commLog: 150 };
+    const pcaps = aggressive ? { history: 100, commLog: 30 } : { history: 250, commLog: 80 };
     Object.keys(pcaps).forEach(function (k) {
       if (Array.isArray(p[k]) && p[k].length > pcaps[k]) {
         trimmed += p[k].length - pcaps[k]; p[k] = p[k].slice(-pcaps[k]);
@@ -17535,12 +17662,40 @@ function seededRand(str) {
     if (window.__checkTabLock && window.__checkTabLock()) return false;
     try {
       const _stringify = () => JSON.stringify(G, function (k, v) {
-        if (k === '__regCache' || k === '__gwCache' || k === '__gw' || k === '__roster' || k === '__orgX2' || k === '__rankV') return undefined;
+        if (k === 'npcMeta' && v && typeof v === 'object') {
+          const out = {};
+          Object.keys(v).forEach(function (pid) {
+            const m = Object.assign({}, v[pid]);
+            delete m.avatarSeed; delete m.avatarOrgId;
+            delete m.personality; delete m.values; delete m.createdAbs;
+            if (m.kin && !Object.keys(m.kin).length) delete m.kin;
+            if (Array.isArray(m.moves) && !m.moves.length) delete m.moves;
+            const ks = Object.keys(m);
+            out[pid] = (ks.length === 1 && ks[0] === 'identityId') ? m.identityId : m;
+          });
+          return out;
+        }
+        if (k.indexOf('__') === 0 || k === 'romPool' || k === 'candidates') return undefined; /* 全部__缓存可重算不入档 */
+        if (k === 'posts' && v && typeof v === 'object' && this && this.chronicle) {
+          /* 默认在岗且无历史的岗位读档由VAC.ensure按底册重建,不入档 */
+          const out = {};
+          Object.keys(v).forEach(function (pid) {
+            const post = v[pid];
+            if (post && post.status === '在岗' && !(post.former && post.former.length)
+                && !post.stage && !post.hostId) return;
+            out[pid] = post;
+          });
+          return out;
+        }
         /* B17 存档瘦身: vac.posts 可再生字段(qual/organ/spec/模板)不落盘, 读档 VAC.ensure 回填;
            holderSnap 只留年龄/级别/身份, former 只留最近3任。 */
         if (v && typeof v === 'object' && v.postId && v.kind && 'holderSnap' in v) {
           const c = Object.assign({}, v);
           delete c.qual; delete c.organ; delete c.spec; delete c.level; delete c.duty;
+          delete c.scope; delete c.area; delete c.path; delete c.key;
+          delete c.levelNum; delete c.holderName;
+          if (c.status === '在岗') delete c.status;
+          if (Array.isArray(c.former) && !c.former.length) delete c.former;
           delete c.mainTemplate; delete c.concTemplate;
           ['vacReason','vacDate','hostId','hostName','hostTitle','stage'].forEach(function (f) {
             if (!c[f]) delete c[f]; });
@@ -17557,10 +17712,10 @@ function seededRand(str) {
         return v; });
       let json = _stringify();
       let bytes = window.__saveBytesOf(json);
-      if (bytes > 700 * 1024) {
+      if (bytes > 300 * 1024) {
         window.__compactSave(false);
         json = _stringify(); bytes = window.__saveBytesOf(json);
-        if (bytes > 700 * 1024) {
+        if (bytes > 300 * 1024) {
           window.__compactSave(true);
           json = _stringify(); bytes = window.__saveBytesOf(json);
         }
@@ -17599,7 +17754,17 @@ function seededRand(str) {
         localStorage.setItem(SAVE, json);
       } catch (e1) {
         if (!e1 || e1.name !== 'QuotaExceededError') throw e1;
-        /* FIX3F 配额满降级：强精简冗余日志后重试一次，仍失败才报错 */
+        /* 配额满自动瘦身重试: 先清旧保留槽腾空间, 强精简后重试, 不让玩家清浏览器数据 */
+        try {
+          const prevKeys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.indexOf('fy_v2_save_prev_') === 0) prevKeys.push(k);
+          }
+          try { localStorage.removeItem('av60_assign_v2'); } catch (e3) {}
+          prevKeys.sort().slice(0, Math.max(0, prevKeys.length - 2))
+            .forEach(k => localStorage.removeItem(k));
+        } catch (e2) {}
         window.__compactSave(true);
         json = _stringify(); bytes = window.__saveBytesOf(json);
         window.__lastSaveBytes = bytes;
@@ -17630,7 +17795,7 @@ function seededRand(str) {
       if (!SAVE_ERR_SHOWN) {
         SAVE_ERR_SHOWN = true;
         const msg = e.name === 'QuotaExceededError'
-          ? '浏览器存储空间已满，存档失败！请清理浏览器数据或换设备。'
+          ? '存档空间不足，系统已自动瘦身重试仍未成功。不要清理浏览器数据（会丢档），请先导出备份再联系群主。'
           : '存档失败：' + e.message;
         setTimeout(function () { if (window.toast) toast('⚠ ' + msg); }, 100);
         /* 弹出备份提示 */
@@ -17641,7 +17806,7 @@ function seededRand(str) {
               '<p class="sm" style="margin-top:10px">建议立刻：</p>' +
               '<ol class="sm" style="padding-left:18px;line-height:1.8">' +
               '<li>点顶栏「备份」下载 json 文件</li>' +
-              '<li>清理浏览器缓存或换浏览器</li>' +
+              '<li>不要清理浏览器数据，会丢存档和激活记录</li>' +
               '<li>在新环境「导入」那个 json</li></ol>',
               [{ n: '我知道了', c: 'primary' }]);
           }
@@ -17664,6 +17829,7 @@ function seededRand(str) {
       if (!raw) return null;
       const obj = JSON.parse(raw);
       if (!obj || typeof obj !== 'object') return null;
+      if (window.__expandSave) window.__expandSave(obj);
       return obj;
     } catch (e) {
       const msg = '存档损坏，已跳过。' + (e.message || '');
@@ -17841,6 +18007,8 @@ function seededRand(str) {
     ordered.forEach(t => addNews(t));
   }
   function addNews(t) {
+    t = String(t).replace(/本周必办/g, '本月必办').replace(/本周/g, '本月')
+      .replace(/推进一周/g, '推进一月').replace(/上周/g, '上月');
     G.news.unshift({ t, date: `${G.year}/${G.month}/${G.day}` });
     if (G.news.length > 90) G.news.pop();
   }
@@ -19704,7 +19872,7 @@ function seededRand(str) {
       <div class="ch"><span class="ic green">记</span><h3>最新动态</h3><span class="tail">共 ${G.news.length} 条</span></div>
       <div class="news">
         ${G.news.slice(0, 12).map(n => `<div class="nw"><span class="dot" style="background:${n.kind === 'bad' ? '#a5463e' : n.kind === 'good' ? '#4a8c5c' : '#b9a6cc'}"></span>
-          <span class="grow">${n.t}${n.eff ? `<div class="sm" style="color:${n.effColor || '#7a7186'}">${n.eff}</div>` : ''}</span>
+          <span class="grow">${String(n.t).replace(/本周必办/g,'本月必办').replace(/本周/g,'本月').replace(/推进一周/g,'推进一月').replace(/上周/g,'上月')}${n.eff ? `<div class="sm" style="color:${n.effColor || '#7a7186'}">${n.eff}</div>` : ''}</span>
           <span class="tm">${n.date}</span></div>`).join('')}
       </div>
       <button class="btn sm ghost" style="width:100%;margin-top:6px" data-nav="chron">展开全部 ${G.news.length} 条（还藏着 ${Math.max(0, G.news.length - 12)} 条）</button>
@@ -19763,9 +19931,9 @@ function seededRand(str) {
       const rows = _cv.list.map(({ cs, i }) => {
         const n = caseCount(pc.line, i);
         return `<div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fffdfa">
-          <b style="font-size:20px;min-width:44px;text-align:center;color:var(--plum)">${n}</b>
-          <div class="grow"><b>${cs.name}</b><div class="sm dim">来文：${cs.from} · 对象：${cs.obj}</div></div>
-          <button class="btn sm ${n > 0 && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="case:${i}" ${n > 0 && (p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px">查看办理</button>
+          <b style="font-size:20px;flex:0 0 40px;width:40px;text-align:center;color:var(--plum);white-space:nowrap">${n}</b>
+          <div class="grow" style="flex:1 1 auto;min-width:0;overflow:hidden"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cs.name}</b><div class="sm dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">来文：${cs.from} · 对象：${cs.obj}</div></div>
+          <button class="btn sm ${n > 0 && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="case:${i}" ${n > 0 && (p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px;flex:none;white-space:nowrap">查看办理</button>
         </div>`;
       }).join('');
       /* 政民互动留言进入对应业务线办件池 */
@@ -19774,8 +19942,8 @@ function seededRand(str) {
         const d = window.GW ? GW.data(G, 'district') : null;
         const mine = d ? d.msgs.filter(m => m.line === (pc && pc.line) && m.status !== '已办结') : [];
         gwRows = mine.map(m => `<div style="display:flex;align-items:center;gap:10px;border:1px solid #e8dcc4;border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fffdf5">
-          <b style="font-size:13px;min-width:44px;text-align:center;color:#8a6a33">留言</b>
-          <div class="grow"><b>${m.title}</b><div class="sm dim">群众留言 ${m.date} · 承办：${m.dept} · ${m.status}（政府网站政民互动转办）</div></div>
+          <b style="font-size:13px;flex:0 0 40px;width:40px;text-align:center;color:#8a6a33;white-space:nowrap">留言</b>
+          <div class="grow" style="flex:1 1 auto;min-width:0;overflow:hidden"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.title}</b><div class="sm dim">群众留言 ${m.date} · 承办：${m.dept} · ${m.status}（政府网站政民互动转办）</div></div>
           <button class="btn sm ${(p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="gwmsg:${encodeURIComponent(m.id)}" ${(p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px">办理答复</button>
         </div>`).join('');
       } catch (e) {}
@@ -19799,14 +19967,14 @@ function seededRand(str) {
         <p class="sm dim" style="margin:0 0 10px">本业务线共 ${_cv.total} 类办件模板，本月轮换显示 ${_cv.list.length} 类（同模板办结后2个月冷却防重复${_cv.cooled ? '，冷却中 ' + _cv.cooled + ' 类' : ''}）；每件随机叠加对象/舆情/批示/历史/期限/资源/关联人物等变量，真实改变选项、行动点与后果，重大件分受理→核查→处置→回访链式推进。${_cv.central ? '中央岗位办件对象为省级部门与巡视督导，不办基层件。' : ''}</p>
         ${gwRows}
         <div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fffdfa">
-          <b style="font-size:20px;min-width:44px;text-align:center;color:var(--plum)">${b.meeting || 0}</b>
-          <div class="grow"><b>会议</b><div class="sm dim">本业务线专题会议：看议题、选参会方式</div></div>
-          <button class="btn sm ${(b.meeting || 0) > 0 && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="meeting" ${(b.meeting || 0) > 0 && (p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px">查看议题</button>
+          <b style="font-size:20px;flex:0 0 40px;width:40px;text-align:center;color:var(--plum);white-space:nowrap">${b.meeting || 0}</b>
+          <div class="grow" style="flex:1 1 auto;min-width:0;overflow:hidden"><b>会议</b><div class="sm dim">本业务线专题会议：看议题、选参会方式</div></div>
+          <button class="btn sm ${(b.meeting || 0) > 0 && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="meeting" ${(b.meeting || 0) > 0 && (p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px;flex:none;white-space:nowrap">查看议题</button>
         </div>
         <div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fffdfa">
-          <b style="font-size:20px;min-width:44px;text-align:center;color:var(--plum)">${b.week || '0/6'}</b>
-          <div class="grow"><b>本月排班</b><div class="sm dim">值班 / 巡查 / 窗口：选班次落实</div></div>
-          <button class="btn sm ${parseInt(b.week) < 6 && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="week" ${parseInt(b.week) < 6 && (p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px">查看班次</button>
+          <b style="font-size:20px;flex:0 0 40px;width:40px;text-align:center;color:var(--plum);white-space:nowrap">${b.week || '0/6'}</b>
+          <div class="grow" style="flex:1 1 auto;min-width:0;overflow:hidden"><b>本月排班</b><div class="sm dim">值班 / 巡查 / 窗口：选班次落实</div></div>
+          <button class="btn sm ${parseInt(b.week) < 6 && (p.ap || 0) >= 1 ? 'primary' : ''}" data-govact="week" ${parseInt(b.week) < 6 && (p.ap || 0) >= 1 ? '' : 'disabled'} style="min-height:44px;flex:none;white-space:nowrap">查看班次</button>
         </div>
         ${(p.ap || 0) < 1 ? '<p class="sm dim">行动点用完了，去「任务」页推进一月再来。</p>' : ''}
         ${rel.length ? `<div class="ch" style="margin-top:12px"><span class="ic">门</span><h3>相关入口</h3></div>
@@ -20233,6 +20401,25 @@ function seededRand(str) {
   };
   CASEVAR.effOptions = function (cs, inst) {
     const v = inst.vars;
+    /* 重大件四阶段各有选项: 受理/核查/回访只花1点小收益, 处置阶段才用原选项全额落账,
+       避免四阶段重复同一选项、重复扣点与四倍数值 */
+    if (inst.chain && inst.chainStage !== 2) {
+      const STAGE_OPTS = [
+        [{ n: '登记受理并告知办理时限', fx: { stable: .2 }, out: '已登记受理，书面告知当事人办理时限与补正要求，台账编号生成。' },
+         { n: '材料初审，缺件一次性告知', fx: { exam: .2 }, out: '材料初审完成，缺件清单一次性告知，避免群众反复跑。' },
+         { n: '先安抚情绪，约谈听取诉求', fx: { stable: .4, perf: -.1 }, out: '先约谈听取诉求、安抚情绪，对方同意按程序等待核查结果。' }],
+        [{ n: '现场核查并固定证据', fx: { exam: .3 }, out: '现场核查完成，照片、笔录与台账互相印证，事实链闭合。' },
+         { n: '调阅档案与原始凭证', fx: { exam: .2, perf: .1 }, out: '原始档案调阅完毕，历史经办过程与责任边界查清。' },
+         { n: '约谈相关人员核实情况', fx: { stable: .2, exam: .2 }, out: '相关人员逐一约谈，口径与证据对照后形成核查报告。' }],
+        null,
+        [{ n: '回访当事人确认结果', fx: { stable: .4 }, out: '回访当事人，对方确认处置结果落实，表示满意。' },
+         { n: '公开处置结果接受监督', fx: { stable: .3, exam: .2 }, out: '处置结果在政务公开栏公示，接受群众监督，无异议。' },
+         { n: '满意度测评并归档销号', fx: { perf: .2, stable: .2 }, out: '满意度测评达标，全部材料归档，重大件正式销号。' }]
+      ];
+      return STAGE_OPTS[inst.chainStage].map(o => Object.assign({}, o,
+        { apCost: 1, __proper: true, __suffix: '重大件第' + (inst.chainStage + 1) + '阶段「' +
+          CV_STAGE[inst.chainStage] + '」，花1行动点。' }));
+    }
     const opts = cs.options.map((o, oi) => {
       const fx = JSON.parse(JSON.stringify(o.fx || {}));
       let ap = o.apCost || 1, suffix = '';
@@ -20575,7 +20762,7 @@ function seededRand(str) {
       dueAbsMonth: G.year * 12 + G.month + 14 });
     if (ev.person) EVENTSYS.registerPerson(ev.person.personId, ev.person.name,
       ev.person.kind, ev.date + '「' + ev.title + '」中你选择：' + o.n);
-    if (window.addNews) addNews('事件「' + ev.title + '」：' + o.out + (fxTxt ? '（' + fxTxt + '）' : ''));
+    if (window.addNews) addNews('「' + ev.title + '」已处理。' + fxTxt);
     if (ev.era) EVENTSYS.resolveDelayed(ev.era);
     if (window.save) save();
     if (window.renderGame) renderGame();
@@ -20587,7 +20774,7 @@ function seededRand(str) {
     if (!ev) return '';
     const tierName = { small: '日常插曲 · 可一键妥善处理', mid: '突发事件 · 分支选择无唯一正确答案',
       era: '时代节点', big: '重大突发' }[ev.tier] || '事件';
-    return '<div class="card" style="border:1px solid #e8dcc4;background:#fffdf5">' +
+    return '<div class="card" data-eventcard="1" style="border:1px solid #e8dcc4;background:#fffdf5">' +
       '<div class="ch"><span class="ic orange">事</span><h3>' + ev.title + '</h3>' +
       '<span class="tail">' + ev.layer + ' · ' + tierName + '</span></div>' +
       (ev.person ? '<p class="sm" style="margin:0 0 6px;color:#8a6a33">人物回归：<b>' + ev.person.name +
@@ -20602,8 +20789,15 @@ function seededRand(str) {
     window.__eventsysBound = true;
     document.addEventListener('click', function (e) {
       const b = e.target.closest && e.target.closest('[data-eventopt]');
-      if (!b) return;
+      if (!b || b.disabled) return;
+      /* 防重复点击: 立即禁用全部选项并移除卡片, 不等整页重渲染 */
+      const card = b.closest('[data-eventcard]');
+      if (card) {
+        card.querySelectorAll('[data-eventopt]').forEach(x => { x.disabled = true; });
+        card.setAttribute('data-eventdone', '1');
+      }
       const r = EVENTSYS.choose(Number(b.getAttribute('data-eventopt')));
+      if (card && card.parentNode) card.parentNode.removeChild(card);
       if (r && window.toast) toast(r.out.slice(0, 60));
     });
   }
@@ -20733,7 +20927,7 @@ function seededRand(str) {
             const fxTxt = POSTSYS.applyFx(G, fx);
             const outTxt = o.out + (cvRes.stageText ? ' ' + cvRes.stageText : '') + (bonus.notes.length ? '（' + bonus.notes.join('；') + '）' : '') +
               (coopFx ? '（人际协作生效：补充材料/部门会签已计入办理效果）' : '');
-            addNews(pc.lineName + '办件「' + cs.name + '」：' + outTxt + '（' + fxTxt + '）');
+            addNews('「' + cs.name + '」' + (cvRes.done ? '办结' : '已推进') + '。' + fxTxt);
             save(); renderGame();
             modal('办理结果 · ' + cs.name,
               '<p style="margin:0;line-height:1.8">' + outTxt + '</p>' +
@@ -23582,7 +23776,7 @@ function seededRand(str) {
             if (!k || k.indexOf('fy_v2_save_') !== 0 || k.indexOf('fy_v2_save_prev_') === 0 || k.slice(-5) === '_meta') continue;
             try {
               var o = JSON.parse(localStorage.getItem(k) || 'null');
-              if (o && o.player) cands.push({ save: o, user: k.slice('fy_v2_save_'.length),
+              if (o && o.player) cands.push({ save: window.__expandSave ? window.__expandSave(o) : o, user: k.slice('fy_v2_save_'.length),
                 at: (function () { try { var m = JSON.parse(localStorage.getItem(k + '_meta') || 'null'); return (m && m.at) || 0; } catch (e) { return 0; } })() });
             } catch (e) {}
           }
@@ -27037,6 +27231,18 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       var p = V.posts[k];
       if (!p) return;
       if (p.quota == null) p.quota = 1;
+      if (!p.scope || !p.path || !p.key) {
+        const parts = String(p.postId || k).split('|');
+        p.scope = p.scope || parts[0] || '';
+        p.key = p.key || parts[parts.length - 1] || '';
+        p.path = p.path || parts.slice(1, -1).join('|');
+        p.area = p.area || parts[parts.length - 2] || '';
+      }
+      if (!p.status) p.status = '在岗';
+      if (!p.holderName && p.holderSnap) p.holderName = p.holderSnap.name || '';
+      if (p.levelNum == null && p.holderSnap) p.levelNum = p.holderSnap.levelNum;
+      if (!p.title && p.holderSnap) p.title = p.holderSnap.title || '';
+      if (!p.org && p.holderSnap) p.org = p.holderSnap.org || '';
       if (!p.level) p.level = lvName(p.levelNum);
       if (p.duty == null) p.duty = p.kind === 'dept' ? '主持本部门全面工作' : '';
       ['vacReason','vacDate','hostId','hostName','hostTitle','stage'].forEach(function (f) {
@@ -27136,9 +27342,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         + '，正式人选按组织程序研究。',
     });
     if (msg) pushMsg(g, post, 'vacancy', post.area + post.title + '岗位空缺',
-      post.title + '因' + reason + '空缺（' + vacDate + '）'
-      + (post.hostName ? '，暂由' + post.hostTitle + post.hostName + '主持工作' : '')
-      + '。正式配备须经组织程序。');
+      post.title + '空缺，正式配备按组织程序推进。');
   }
   function ensureVisibleVacancies(g, V) {
     var week = absW(g);
@@ -29431,6 +29635,10 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     if (g.player && g.player.spouse) push(FIX.enrichCandidate(g, g.player.spouse), 'spouse');
     if (g.romance && g.romance.partnerSnapshot) push(g.romance.partnerSnapshot, 'partner');
     if (window.ROM && ROM.allNpcs) ROM.allNpcs(g).forEach(function (p) { push(FIX.enrich(g, p), 'reg'); });
+    try { if (window.RELMAP) RELMAP.roster(g).list.forEach(function (x) {
+      if (x && x.rel === 'family') push(FIX.enrich(g, Object.assign({}, x,
+        { title: x.title || x.relation || '亲属', tag: x.relation || '亲属' })), 'family');
+    }); } catch (e) {}
     return out;
   };
   FIX.byId = function (g, personId) {
@@ -30443,7 +30651,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         esc(shortT) + '</span></span></span></span>';
     }
     var expandHtml = '';
-    if (opened) {
+    { /* 展开内容常驻DOM隐藏, 点击只局部切换display, 不整页重渲染 */
       var headFull;
       if (isVac) {
         var hn = (dpost && dpost.hostName) || (head && head.hostName) || '';
@@ -30504,7 +30712,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
           '" aria-expanded="false">' + deps.length + '名副职 ▸</button></div>' +
           '<div class="orgSecDeps" hidden>' + depList + '</div></div>';
       }).join('');
-      expandHtml = '<div class="orgDeptExpand">' + headFull +
+      expandHtml = '<div class="orgDeptExpand" data-orgdeptbody="1"' + (opened ? '' : ' hidden') + '>' + headFull +
         (depRows ? '<div class="orgDepLabel">副职</div>' + depRows : '') +
         playerStaffCard(g, d, head) +
         '<div class="orgDepLabel">内设机构</div>' + secRows + '</div>';
@@ -33945,6 +34153,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     '.careerNode .ct{flex:none;width:112px;color:#8A827B;font-size:12.5px;padding-top:1px;white-space:nowrap}',
     '.careerNode .cb{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
     '.careerNode .cb b{font-weight:400}',
+    '.careerNode .clv{flex:none;width:40px;text-align:center;color:#6D5BD6;font-size:11.5px;white-space:nowrap}',
     '.careerNode .ctype{display:inline-block;font-size:10.5px;background:#F0EDFF;color:#6D5BD6;',
     'border-radius:5px;padding:0 5px;margin-left:5px;vertical-align:1px;white-space:nowrap}',
     '.careerNode .ctype.warn{background:#FBF0D9;color:#A97A2B}',
@@ -33985,6 +34194,13 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       : ctx.prov + '·' + ctx.city + '·' + ctx.county;
     var h = '<div class="careerHead">历史履历（' + nodes.length + '条 · 工作' + workSeg + '段）</div>' +
       '<div class="careerRegion">地区：' + esc(region) + ' · 点任意一条展开完整单位、经办与任免机关</div>';
+    var curNode = nodes.filter(function (n) { return n.current && !n.concurrent; }).pop();
+    if (curNode) {
+      var curMonths = Math.max(0, ((g.year || 2024) * 12 + (g.month || 1)) - curNode.fromAbs);
+      h += '<div class="careerRegion">任现职时长：' +
+        (curMonths >= 12 ? Math.floor(curMonths / 12) + '年' + (curMonths % 12 ? (curMonths % 12) + '个月' : '') : curMonths + '个月') +
+        '（自' + fmtAbs(curNode.fromAbs) + '起）</div>';
+    }
     h += nodes.map(function (n) {
       var line = nodeLine(n);
       var warn = /破格|免职|处分/.test(n.type) ? ' warn' : '';
@@ -33999,31 +34215,15 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       ].filter(Boolean).map(function (kv) {
         return '<div><span style="color:#8A827B">' + kv[0] + '：</span>' + esc(kv[1]) + '</div>';
       }).join('');
+      var lvTxt = n.levelNum != null ? LV_NAME[Math.max(0, Math.min(8, n.levelNum))].replace(/级$/, '')
+        : n.levelName ? String(n.levelName).replace(/级$/, '') : '—';
       return '<details class="careerNode"><summary>' +
         '<span class="ct">' + line.time + '</span>' +
-        '<span class="cb">' + esc(line.unit) + ' · <b>' + esc(n.post) + '</b>' +
-        '<span class="ctype' + warn + '">' + esc(n.type) + '</span></span></summary>' +
+        '<span class="cb" title="' + esc(line.unit + ' · ' + n.post) + '">' + esc(line.unit) + ' · <b>' + esc(n.post) + '</b></span>' +
+        '<span class="clv">' + esc(lvTxt) + '</span>' +
+        '<span class="ctype' + warn + '">' + esc(n.type) + '</span></summary>' +
         '<div class="careerDetail">' + detail + '</div></details>';
     }).join('');
-    /* 本局以来 */
-    var events = REL.sinceEvents(g, p, (o && o.moves) || []);
-    h += '<div class="careerHead">本局以来</div>';
-    if (ctx.isPlayer) {
-      if (!events.length) h += '<div class="sinceOne">本局以来无职务变动</div>';
-      else h += events.map(function (e) {
-        return '<div class="sinceRow" title="' + esc(e.date + '　' + e.text) + '">' +
-          '<span class="sd">' + e.date + '</span>' + esc(e.text) + '</div>';
-      }).join('');
-    } else if (!events.length) {
-      h += '<div class="sinceOne">本局以来：无变动</div>';
-    } else {
-      h += '<details class="sinceOne"><summary>本局以来：' + events.length + '条变动' +
-        '（最新 ' + events[0].date + ' ' + esc(events[0].text.slice(0, 18)) + '…）点开看全部</summary>' +
-        events.map(function (e) {
-          return '<div class="sinceRow" title="' + esc(e.date + '　' + e.text) + '">' +
-            '<span class="sd">' + e.date + '</span>' + esc(e.text) + '</div>';
-        }).join('') + '</details>';
-    }
     return h;
   };
 
@@ -37927,8 +38127,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     if (person && typeof person === 'object') {
       person.avatarSeed = rec.avatarSeed; person.identityId = rec.identityId;
     }
-    try { if (typeof localStorage !== 'undefined')
-      localStorage.setItem('av60_assign_v2', JSON.stringify(st.byPerson)); } catch (e) {}
+    /* av60_assign_v2 镜像只写不读还占配额, 已停写; 权威在存档 npcMeta */
   }
   function occupy(st, orgId, identityId, pid, stg) {
     if (!orgId || orgId === 'unscoped') return;
@@ -42664,24 +42863,33 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
             label + '·风险' + risk + (target ? '（空缺：' + esc(target.org + target.title) + '）' : '（无空缺）') + '</button>';
         }
         var firstReasons = F05.check(g, rel, 'recommend', F05.targets(g, rel, 'recommend')[0] || null);
+        var wantLv = rel.placed ? rel.lv + 1 : 0;
+        var noQual = (p.level || 0) <= wantLv; /* 科员等级别不够: 安排区折叠, 不铺灰按钮红字 */
+        var relDesc = { '哥哥': '你的哥哥', '弟弟': '你的弟弟', '姐姐': '你的姐姐', '妹妹': '你的妹妹',
+          '表哥': '你的表哥', '表弟': '你的表弟', '表姐': '你的表姐', '表妹': '你的表妹',
+          '堂哥': '你的堂哥', '堂弟': '你的堂弟', '配偶': '你的配偶', '儿子': '你的儿子', '女儿': '你的女儿',
+          '侄子': '你的侄子', '侄女': '你的侄女', '外甥': '你的外甥', '外甥女': '你的外甥女' }[rel.relation] || ('你的' + rel.relation);
+        var refuseBtn = (function () {
+            var cd = (p.f05Cooldown || {})[rel.id] || 0;
+            var nowM = (typeof absM === 'function') ? absM(g) : 0;
+            if (cd > nowM) return '<button class="btn sm" disabled>已拒绝请托（' + (cd - nowM) + '个月内不再请托）</button>';
+            return '<button class="btn sm" data-f05refuse="' + esc(rel.id) + '">拒绝请托</button>';
+          })();
         return '<div style="border-top:1px dashed #EDE6DA;padding:9px 2px">' +
           '<b>' + esc(rel.name) + '</b><span class="relTag">' + esc(rel.relation) + '</span>' +
           (req ? '<span class="relTag" style="background:#fdf4e4;color:#8a6a33">托你帮忙</span>' : '') +
-          '<div class="sm dim" style="margin:3px 0;line-height:1.7">' + esc(rel.dept) + ' · ' + esc(rel.title) +
-          ' · ' + (rel.placed ? LV[rel.lv] : '未入编') + ' · ' + rel.age + '岁 · ' + esc(rel.edu) +
-          '。条件：目标岗位有空缺、亲属资格匹配、你的级别高于目标岗位。</div>' +
-          '<div style="display:flex;gap:5px;flex-wrap:wrap">' +
-          (rel.relation === '配偶' ? btn('transfer', '合规随调', '低') : '') +
-          btn('recommend', rel.placed ? '公开推荐提拔（你回避）' : '公开推荐报考/公开招聘（你回避）', '中') +
-          btn('lobby', '私下打招呼', '高') +
-          (function () {
-            var cd = (p.f05Cooldown || {})[rel.id] || 0;
-            var nowM = (typeof absM === 'function') ? absM(g) : 0;
-            if (cd > nowM) return '<button class="btn sm" disabled>已拒绝请托（' + (cd - nowM) + '个月内不再请托）</button></div>';
-            return '<button class="btn sm" data-f05refuse="' + esc(rel.id) + '">拒绝请托</button></div>';
-          })() +
-          (firstReasons.length ? '<div class="sm" style="color:#a5463e;margin-top:4px">' +
-            esc(firstReasons.join('；')) + '</div>' : '') +
+          '<div class="sm" style="margin:3px 0;line-height:1.7">' + relDesc + '，' + rel.age + '岁，' + esc(rel.edu) + '学历，' +
+          (rel.placed ? '现任' + esc(rel.dept) + esc(rel.title) + '（' + LV[rel.lv] + '）。'
+                      : '尚未入编' + (rel.title && rel.title !== '待业' ? '，目前在' + esc(rel.dept) + '做' + esc(rel.title) : '，目前待业') + '。') + '</div>' +
+          (noQual
+            ? '<div class="sm dim" style="margin:2px 0 6px">级别不够，暂不能安排亲属（你的级别须高于目标岗位，升上去再说）。</div>' +
+              '<div style="display:flex;gap:5px;flex-wrap:wrap">' + refuseBtn + '</div>'
+            : '<div style="display:flex;gap:5px;flex-wrap:wrap">' +
+              (rel.relation === '配偶' ? btn('transfer', '合规随调', '低') : '') +
+              btn('recommend', rel.placed ? '公开推荐提拔（你回避）' : '公开推荐报考/公开招聘（你回避）', '中') +
+              btn('lobby', '私下打招呼', '高') + refuseBtn + '</div>' +
+              (firstReasons.length ? '<div class="sm" style="color:#a5463e;margin-top:4px">' +
+                esc(firstReasons.join('；')) + '</div>' : '')) +
           (rel.history && rel.history.length ? '<div class="sm dim" style="margin-top:4px">' +
             esc(rel.history[0].date) + '：' + esc(rel.history[0].text) + '</div>' : '') +
           '</div>';
@@ -42690,13 +42898,15 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       return '<div class="card" id="f05Card"><div class="ch"><span class="ic">亲</span><h3>' +
         (married ? '配偶与亲属名册 · 升职调动' : '亲属名册 · 升职调动') + '</h3>' +
         '<span class="tail">线索积累：' + clueTxt + '</span></div>' +
-        '<p class="sm dim" style="margin:4px 0;line-height:1.75">' +
+        ((p.level || 0) <= 1
+          ? '<p class="sm dim" style="margin:4px 0;line-height:1.75">这是你的家人。级别不够，暂不能安排亲属，升上去后再说；有人托你帮忙可以直接拒绝请托。</p>'
+          : '<p class="sm dim" style="margin:4px 0;line-height:1.75">' +
         (married ? '配偶可升职调动、亲属同理' : '亲属可升职调动') +
         '，前提是职位有空缺、资格匹配、你的级别高于目标岗位。' +
         '公务员编制必须公开考试、不能直接安排，公开推荐只是推荐报考或参加公开招聘、不保证录用。' +
         (married ? '合规随调风险低、' : '') +
         '公开推荐须全程回避风险中、私下打招呼属违规请托风险高并积累问题线索，可能被核查、冻结晋升并撤销违规任用。' +
-        '目标岗位在本单位的一律任职回避。拒绝请托不留风险，但影响家庭关系。</p>' +
+        '目标岗位在本单位的一律任职回避。拒绝请托不留风险，但影响家庭关系。</p>') +
         (rows || '<p class="sm dim">' + (married ? '暂无配偶亲属记录。' : '暂无亲属记录。') + '</p>') + '</div>';
     }
   };
@@ -43378,11 +43588,27 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       if (window.confirm('确认办理离婚并分割共同房产？房产归配偶，你支付净值一半折价补偿。')) {
         var rd = F02.divorce(g); toast(rd.msg); rerender(); setTimeout(inject, 60);
       }
-    } else if ((t = e.target.closest('[data-f05]'))) {
-      var parts = t.getAttribute('data-f05').split(':');
-      var r5 = F05.act(g, parts.slice(1).join(':'), parts[0]); toast(r5.msg); rerender(); setTimeout(inject, 60);
-    } else if ((t = e.target.closest('[data-f05refuse]'))) {
-      t.disabled = true; var rr = F05.refuse(g, t.getAttribute('data-f05refuse')); toast(rr.msg); if (window.save) save(); rerender(); setTimeout(inject, 60);
+    } else if ((t = e.target.closest('[data-f05],[data-f05refuse]'))) {
+      var card0 = document.getElementById('f05Card');
+      var cardTop0 = card0 ? card0.getBoundingClientRect().top : null;
+      var scroll0 = window.scrollY || document.documentElement.scrollTop || 0;
+      if (t.hasAttribute('data-f05refuse')) {
+        t.disabled = true; var rr = F05.refuse(g, t.getAttribute('data-f05refuse')); toast(rr.msg); if (window.save) save();
+      } else {
+        var parts = t.getAttribute('data-f05').split(':');
+        var r5 = F05.act(g, parts.slice(1).join(':'), parts[0]); toast(r5.msg);
+      }
+      rerender();
+      var restoreTries = 0;
+      var restoreTimer = setInterval(function () {
+        inject();
+        var card1 = document.getElementById('f05Card');
+        if (card1 && cardTop0 != null) {
+          var dy = card1.getBoundingClientRect().top - cardTop0;
+          if (Math.abs(dy) > 1) window.scrollTo(0, (window.scrollY || 0) + dy);
+        } else if (Math.abs((window.scrollY || 0) - scroll0) > 1) window.scrollTo(0, scroll0);
+        if (++restoreTries >= 12) clearInterval(restoreTimer);
+      }, 60);
     } else if ((t = e.target.closest('[data-famvisit],[data-famhelp]'))) {
       e.preventDefault(); e.stopPropagation();
       var p = g.player;
@@ -44193,11 +44419,8 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
         ' · 发布日期：' + esc(n.date) + ' · 生效日期：' + esc(n.effDate) +
         '<br>' + esc(n.fromPost || '—') + ' → <b>' + esc(n.toPost || '—') + '</b></p>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">' +
-        (n.who === 'me' ? '<button class="btn sm primary" data-noticemeet="' + esc(n.id) +
-          '" style="min-height:44px">看任免大会</button>' : '') +
         (n.personId && n.personId !== 'player' ? '<button class="btn sm" data-fixperson="' +
           encodeURIComponent(n.personId) + '" data-noticeperson="1" style="min-height:44px">人物卡</button>' : '') +
-        (n.who === 'me' ? '<button class="btn sm" data-noticeresume="1" style="min-height:44px">本人履历</button>' : '') +
         '</div></div>';
     }
     function open(g, tab, highlightId) {
@@ -45781,6 +46004,7 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     if(!g||!g.player||!window.REG||!window.ORGX2)return;
     if(preInfo.running)return; /* 防重入: 已在整理不重来 */
     preInfo.running=true;preInfo.done=false;preInfo.progress=0;preInfo.paused=false;
+    loadUI(18,'读取存档…');
     wrapRender();
     var t0=performance.now(),saved=window.__orgViewScope,savedOpen=window.__orgOpen;
     var scopes=['province','city','district'],idx=0;
@@ -45794,10 +46018,13 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
         preInfo.done=true;preInfo.running=false;preInfo.progress=scopes.length;
         preInfo.ms=Math.round(performance.now()-t0);
         preInfo.scopes=scopes.slice();preInfo.at=Date.now();
+        loadUI(86,'预载头像…');
         if(window.__avPreloadAll)__avPreloadAll();
+        loadUI(100,'整理组织架构与政府网站…');
         return;
       }
       preInfo.progress=idx;
+      loadUI(30+idx*18,'装订干部底册…（'+(idx+1)+'/3）');
       var sc=scopes[idx++];
       try{
         REG.team(g,sc);
@@ -45812,6 +46039,27 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     step();
   }
   window.__orgPrecomputeNow=precompute;
+  /* 可见加载进度: 首次进游戏显示, 真实进度驱动, 整理完自动消失 */
+  var loadEl=null;
+  function loadUI(pct,label){
+    if(window.__loadShownDone)return;
+    if(!loadEl){
+      loadEl=document.createElement('div');loadEl.id='worldLoad';
+      loadEl.style.cssText='position:fixed;inset:0;z-index:99998;background:#F4F1EC;'+
+        'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px';
+      loadEl.innerHTML='<div style="font-size:26px;letter-spacing:8px;color:#2F2A33">仕 途</div>'+
+        '<div style="width:min(280px,80vw);height:6px;border-radius:3px;background:#E7E0D4;overflow:hidden">'+
+        '<div id="worldLoadBar" style="height:100%;width:0;background:#6D5BD6;border-radius:3px;transition:width .25s"></div></div>'+
+        '<div id="worldLoadTxt" style="font-size:13px;color:#8A827B"></div>';
+      document.body.appendChild(loadEl);
+    }
+    var bar=document.getElementById('worldLoadBar'),txt=document.getElementById('worldLoadTxt');
+    if(bar)bar.style.width=Math.min(100,pct)+'%';
+    if(txt)txt.textContent=label;
+    if(pct>=100){window.__loadShownDone=true;
+      setTimeout(function(){if(loadEl&&loadEl.parentNode)loadEl.parentNode.removeChild(loadEl);loadEl=null;},350);}
+  }
+  window.__worldLoadUI=loadUI;
   var scheduled=false;
   function schedule(){
     if(scheduled)return;scheduled=true;
@@ -45826,7 +46074,8 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
   setInterval(function(){
     var g=window.G;if(!g||!g.player)return;
     var f=fp(g,'all');
-    if(lastFp&&f!==lastFp)schedule();
+    if(!preInfo.done&&!preInfo.running)schedule();
+    else if(lastFp&&f!==lastFp)schedule();
     lastFp=f;
   },4000);
   document.addEventListener('click',function(e){
@@ -45895,7 +46144,7 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
 </script>
 
 <script>
-/* 人物卡左右翻动: 档案/关系/履历页签, 触摸滑动 + 上一页/下一页按钮兜底 */
+/* 人物卡左右翻动: 只留档案/关系/履历三页签, 触摸滑动 */
 (function () {
   if (window.__cardTabs) return; window.__cardTabs = true;
   function enhance() {
@@ -45922,21 +46171,15 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     if (panes.length < 2) return;
     var bar = document.createElement('div');
     bar.className = 'cardTabBar';
-    bar.style.cssText = 'display:flex;gap:6px;align-items:center;margin:0 0 8px';
-    var prev = document.createElement('button'); prev.className = 'btn sm'; prev.textContent = '‹ 上一页';
-    prev.setAttribute('data-cardtab-prev', '1');
-    var next = document.createElement('button'); next.className = 'btn sm'; next.textContent = '下一页 ›';
-    next.setAttribute('data-cardtab-next', '1');
-    bar.appendChild(prev);
+    bar.style.cssText = 'display:flex;gap:5px;align-items:center;margin:0 0 8px;width:100%;box-sizing:border-box;overflow:hidden';
     var tabBtns = panes.map(function (pn, i) {
       var b = document.createElement('button');
       b.className = 'btn sm'; b.textContent = pn.name;
       b.setAttribute('data-cardtab', String(i));
-      b.style.flex = '1';
+      b.style.cssText = 'flex:1 1 0;min-width:0;padding:4px 0;font-size:12.5px;white-space:nowrap;overflow:hidden';
       bar.appendChild(b);
       return b;
     });
-    bar.appendChild(next);
     var wrap = document.createElement('div');
     wrap.className = 'cardTabPanes';
     var paneEls = panes.map(function (pn) {
@@ -45957,13 +46200,9 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
         b.style.background = j === idx ? 'var(--primary,#6D5BD6)' : '';
         b.style.color = j === idx ? '#fff' : '';
       });
-      prev.disabled = idx === 0;
-      next.disabled = idx === panes.length - 1;
       modal.__tabIdx = idx;
     }
     tabBtns.forEach(function (b, i) { b.onclick = function () { show(i); }; });
-    prev.onclick = function () { show(idx - 1); };
-    next.onclick = function () { show(idx + 1); };
     var sx = null, sy = null;
     wrap.addEventListener('touchstart', function (e) {
       var t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY;
@@ -45981,13 +46220,18 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
   if (_open && !_open.__tabsWrapped) {
     var wrapped = function (p, extra) {
       var r = _open(p, extra);
-      setTimeout(enhance, 30);
+      enhance(); /* 同步替换内容, 中间帧单层 */
       return r;
     };
     wrapped.__tabsWrapped = true;
     window.openPersonCard = wrapped;
   }
   window.__cardTabsEnhance = enhance;
+  /* FIX.openPerson直调origOpenCard绕过包装: 观察弹窗出现同步增强页签 */
+  if (window.MutationObserver) {
+    var cardMo = new MutationObserver(function () { enhance(); });
+    if (document.body) cardMo.observe(document.body, { childList: true, subtree: true });
+  }
 })();
 </script>
 
@@ -45998,12 +46242,13 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
   if (window.__permNoticeInit) return; window.__permNoticeInit = true;
   var RANK = { none: 0, undertake: 1, approve: 2, organize: 3, decide: 4 };
   var DESC = {
-    decide: '新岗位有建设决策权限：可研究决定项目、打开完整建设抽屉选地建设。点底栏「建设」开始。',
-    organize: '新岗位有建设组织权限：可在额度内组织小型项目。点底栏「建设」查看额度与项目。',
-    approve: '新岗位有建设审批权限：可对项目立项、核准、备案或否决（不能直接施工）。点底栏「建设」处理立项清单。',
-    undertake: '新岗位有建设承办权限：只承担本环节职责（如用地/许可/拨付），不能替主官拍板。点底栏「建设」办理本环节事项。',
-    none: '新岗位无建设权限：建设页变为只读，只能查看本业务图层，不能建设、审批或承办。'
+    decide: '你当前是【可建设】：能选地建项目、作建设决策。点底栏「建设」选地开始。',
+    organize: '你当前是【可建设】：能在额度内选地组织小型项目、作建设决策。点底栏「建设」查看额度与项目。',
+    approve: '你当前是【可审批】：能批项目立项、用地等审批事项，不能直接选地施工。点底栏「建设」处理立项清单。',
+    undertake: '你当前是【可承办】：能承办用地、许可、拨付等具体建设事务，不能替主官拍板。点底栏「建设」办理本环节事项。',
+    none: '你当前无建设权限：建设页只读，不能建设、审批或承办。'
   };
+  var LABEL = { decide: '可建设', organize: '可建设', approve: '可审批', undertake: '可承办', none: '无建设权限' };
   var style = document.createElement('style');
   style.textContent = '#permNoticeBar{position:fixed;left:10px;right:10px;bottom:74px;z-index:9990;' +
     'background:#FFF8E8;border:1px solid #E3C98A;border-radius:12px;padding:10px 12px;' +
@@ -46056,7 +46301,7 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     bar.setAttribute('data-perm-to', newPerm);
     var gain = (RANK[newPerm] || 0) > (RANK[oldPerm] || 0);
     bar.innerHTML = '<button aria-label="关闭">✕</button><b>' +
-      (gain ? '建设权限已开通' : (newPerm === 'none' ? '建设权限已收回' : '建设权限已调整')) +
+      (gain ? '建设权限已开通：' + LABEL[newPerm] : (newPerm === 'none' ? '建设权限已收回' : '建设权限已调整：' + LABEL[newPerm])) +
       '</b><br>' + DESC[newPerm];
     bar.querySelector('button').onclick = function () { bar.remove(); };
     if (gain) {
@@ -46086,7 +46331,7 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     for (var i = 0; i < 24; i++) cells += '<i style="animation-delay:' + (i * 0.045) + 's"></i>';
     ov.innerHTML = '<div class="paCard"><div class="paPhoto"><img src="anim/construction.jpg" alt="新区建设航拍"></div>' +
       '<div class="paMap" style="display:none">' + cells + '</div>' +
-      '<div class="paIcon">建</div><h3 class="paLine" style="animation-delay:.25s">建设权限已开通</h3>' +
+      '<div class="paIcon">建</div><h3 class="paLine" style="animation-delay:.25s">建设权限已开通：' + LABEL[newPerm] + '</h3>' +
       '<p class="paLine" style="animation-delay:.55s">' + DESC[newPerm] + '</p>' +
       '<button class="paSkip paLine" style="animation-delay:.85s">跳过</button></div>';
     var paImg = ov.querySelector('.paPhoto img');
@@ -46153,6 +46398,133 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
   setInterval(sync, 300);
   window.addEventListener('resize', sync);
   setTimeout(sync, 60);
+})();
+</script>
+
+<style id="org-ghost-rootfix">
+/* 组织跳码根治: 身份条常驻不消失 */
+html body.orgImmersive #game .top,html body #game .top{display:block!important;visibility:visible!important;opacity:1!important;
+  position:sticky!important;top:0!important;z-index:60!important;background:#F4F1EC!important}
+html body #setup.hidden{display:none!important}
+/* 禁content-visibility/虚拟占位: 滚动不跳位 */
+html body .orgGroup,html body .f04Group,html body .orgLeader,html body .orgStaff,html body .orgVacCard,
+html body [data-orgdeptwrap],html body .orgDeptExpand,html body .orgSecWrap{
+  content-visibility:visible!important;contain-intrinsic-size:none!important;contain:none!important}
+/* 组织页/人物卡禁过渡动画: 中间帧单层无双影 */
+html body.orgImmersive *,html body.orgImmersive *::before,html body.orgImmersive *::after,
+html body .modal,html body .modal .box,html body .cardTabPane,html body .cardTabBar *{
+  transition:none!important;animation:none!important}
+html body .cardTabPane{position:static!important;transform:none!important;opacity:1!important}
+html body .modal .box{transform:none!important;opacity:1!important;box-shadow:0 10px 30px rgba(60,45,20,.18)!important}
+/* 空缺统一组件: 常委名单/机构行/展开层同一灰虚线头像+空缺+职务+主持人, 同字号不裁切 */
+html body .orgVacAv,html body .orgVacAv.sm{width:34px!important;height:34px!important;min-width:34px!important;
+  flex:none!important;border-radius:8px!important;border:1.5px dashed #B9BDC7!important;background:#F1F2F5!important;
+  display:grid!important;place-items:center!important;color:#8A8F9C!important;font-size:11px!important;
+  line-height:1!important;white-space:nowrap!important;overflow:visible!important;padding:0!important;box-sizing:border-box!important}
+html body .orgVacCard,html body .orgVacPlate{border-style:dashed!important}
+html body .orgVacPlate .orgHeadLine b{font-size:15px!important}
+html body .orgVacPlate .orgHeadPost{font-size:12.5px!important}
+html body .orgHostSm{font-size:11.5px!important}
+/* 下设机构框架法: 以最长机构名(自治区委全面深化改革委员会办公室15字)定框架, 全行等宽等高 */
+html body .orgDeptRow{height:54px!important;min-height:54px!important;max-height:54px!important;
+  display:flex!important;align-items:center!important;gap:6px!important;padding:4px 6px!important;box-sizing:border-box!important;overflow:hidden!important}
+html body .orgDeptPlate{flex:0 0 132px!important;width:132px!important;min-width:132px!important;max-width:132px!important;
+  height:44px!important;min-height:44px!important;max-height:44px!important;box-sizing:border-box!important;
+  display:flex!important;align-items:center!important;font-size:12px!important;line-height:1.2!important;
+  white-space:normal!important;word-break:break-all!important;overflow:hidden!important}
+html body .orgHeadPlate{flex:1 1 auto!important;min-width:0!important;height:44px!important;max-height:44px!important;
+  display:flex!important;align-items:center!important;overflow:hidden!important}
+html body .orgDeptRight{flex:0 0 46px!important;width:46px!important;text-align:right!important;white-space:nowrap!important}
+html body .orgHeadTxt{min-width:0!important;overflow:hidden!important}
+html body .orgHeadLine{display:flex!important;flex-wrap:nowrap!important;align-items:baseline!important;gap:5px!important;
+  white-space:nowrap!important;overflow:hidden!important}
+html body .orgHeadLine b{flex:none!important}
+html body .orgHeadPost{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;white-space:nowrap!important}
+/* 履历持平框架: 日期列定宽/职务列定宽省略号/级别列定宽/标签列右对齐定宽/等高 */
+html body .careerNode summary{display:flex!important;align-items:center!important;gap:6px!important;
+  height:34px!important;min-height:34px!important;max-height:34px!important;box-sizing:border-box!important;
+  padding:4px 6px!important;overflow:hidden!important;list-style:none!important}
+html body .careerNode .ct{flex:0 0 104px!important;width:104px!important;white-space:nowrap!important;
+  overflow:hidden!important;font-size:11.5px!important}
+html body .careerNode .cb{flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;font-size:12.5px!important}
+html body .careerNode .clv{flex:0 0 40px!important;width:40px!important;text-align:center!important;
+  white-space:nowrap!important;overflow:hidden!important;font-size:11.5px!important;color:#6D5BD6!important}
+html body .careerNode .ctype{flex:0 0 54px!important;width:54px!important;text-align:center!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;margin-left:auto!important}
+html body .orgHeadLine .concTxt{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;white-space:nowrap!important}
+/* 内设机构框架法: 以最长内设名(教育科学文化卫生工作委员会13字)定框架, 全行等宽等高 */
+html body .orgSecRow{height:44px!important;min-height:44px!important;max-height:44px!important;
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;
+  padding:2px 0!important;box-sizing:border-box!important;overflow:hidden!important}
+html body .orgSecPlate{flex:0 0 132px!important;width:132px!important;min-width:132px!important;max-width:132px!important;
+  height:36px!important;min-height:36px!important;max-height:36px!important;box-sizing:border-box!important;
+  display:flex!important;align-items:center!important;gap:4px!important;font-size:11.5px!important;line-height:1.2!important;
+  white-space:normal!important;word-break:break-all!important;overflow:hidden!important}
+html body .orgSecPerson{flex:1 1 auto!important;min-width:0!important;height:36px!important;max-height:36px!important;
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:5px!important;
+  white-space:nowrap!important;overflow:hidden!important;box-sizing:border-box!important}
+html body .orgSecPerson .orgDepPost{flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important}
+html body .orgSecPerson .concTxt{flex:0 1 auto!important;min-width:0!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important}
+html body .orgSecDepBtn{flex:0 0 58px!important;width:58px!important;text-align:right!important;
+  white-space:nowrap!important;overflow:hidden!important}
+/* 人物卡标题固定两行: 姓名+职务省略号 / 级别+地区 */
+html body .modal .hd h3{min-width:0!important;overflow:hidden!important}
+html body .cardHdL1{display:block!important;white-space:nowrap!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;line-height:1.35!important}
+html body .cardHdL2{display:block!important;white-space:nowrap!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;font-size:11.5px!important;color:#8A827B!important;line-height:1.35!important}
+html body .modal .box{min-width:0!important;max-width:96vw!important;box-sizing:border-box!important}
+html body .modal .bd{overflow-x:hidden!important;min-width:0!important;box-sizing:border-box!important}
+html body .modal .hd{position:relative!important;padding-right:52px!important;box-sizing:border-box!important}
+html body .modal .hd .x{position:absolute!important;right:8px!important;top:50%!important;
+  transform:translateY(-50%)!important;width:36px!important;height:36px!important;min-width:36px!important;
+  min-height:36px!important;display:grid!important;place-items:center!important;padding:0!important;line-height:1!important}
+html body .visAv{display:flex!important;align-items:center!important;justify-content:center!important;flex:none!important}
+html body .visAv img,html body .visAv>span{border-radius:50%!important;object-fit:cover!important;
+  display:block!important;margin:auto!important}
+html body .cardTabBar{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+</style>
+<script>/* 组织展开局部切换 + 人物卡关闭去重 */
+(function(){
+  if(window.__orgGhostFix)return; window.__orgGhostFix=true;
+  document.addEventListener('click',function(e){
+    var row=e.target&&e.target.closest?e.target.closest('[data-orgdept]'):null;
+    if(row&&!e.target.closest('[data-depthead],[data-orgvac]')){
+      var wrap=row.closest('[data-orgdeptwrap]');
+      var body=wrap?wrap.querySelector('[data-orgdeptbody]'):null;
+      if(body){
+        e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+        var open=body.hidden;
+        body.hidden=!open;
+        window.__orgOpen=window.__orgOpen||{};
+        window.__orgOpen[row.getAttribute('data-orgdept')]=open;
+        var right=row.querySelector('.orgDeptRight');
+        if(right)right.textContent=right.textContent.replace(/[▴▾]\s*$/,open?'▴':'▾');
+        return;
+      }
+    }
+    /* 人物卡关闭双影: 有×时隐藏页脚重复关闭按钮 */
+    var modal=document.querySelector('#modalHost .modal');
+    if(modal&&modal.querySelector('.x')){
+      modal.querySelectorAll('.ft button').forEach(function(b){
+        if((b.textContent||'').trim()==='关闭')b.style.display='none';
+      });
+    }
+  },true);
+  var mo=new MutationObserver(function(){
+    var modal=document.querySelector('#modalHost .modal');
+    if(modal&&modal.querySelector('.x')){
+      modal.querySelectorAll('.ft button').forEach(function(b){
+        if((b.textContent||'').trim()==='关闭'&&b.style.display!=='none')b.style.display='none';
+      });
+    }
+  });
+  if(document.body)mo.observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 </body>
