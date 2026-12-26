@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest7',
+  buildId: '20261226-grouptest8',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T08:59:00Z'
+  expiresAt: '2026-12-26T09:02:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -15184,7 +15184,6 @@ window.__EXAM = FAVOR.QUESTIONS;
             'data-orglvv="' + ['province','city','district'][i] + '">' + n + '</button>').join('') +
           '<button class="btn sm ' + (!window.__orgViewScope ? 'primary' : '') + '" data-orglvv="auto">跟随职级</button>' +
           '<button class="btn sm" data-unmarried="1" style="margin-left:auto;min-height:44px" title="私人关系视图，政府网站不出现">未婚</button>' +
-          '<button class="btn sm ' + (window.__vacView ? 'primary' : '') + '" data-vacview="1" style="min-height:44px">岗位动态' + (window.VAC && VAC.unreadCount(g) ? '·未读' + VAC.unreadCount(g) : '') + '</button>' +
         '</div>' +
       '</div>';
 
@@ -19356,15 +19355,13 @@ function seededRand(str) {
     if (G.busy.petition == null) G.busy.petition = Math.max(0, Math.round((100 - (G.stable || 80)) / 6));
     try { ensureCarPlatform(); } catch (e) { /* 公车台账补齐失败不挡主界面 */ }
     const govBadge = (G.busy.pending || 0) + (G.busy.meeting || 0) + (G.busy.appoint || 0);
-    const orgBadge = window.VAC && VAC.unreadCount ? VAC.unreadCount(G) : 0; /* FIX3E F12 与岗位动态未读同源同数 */
     if (MORE.some(m => m[0] === PAGE) && !pageAllowed(PAGE)) PAGE = 'more';
     const inMore = PAGE === 'more' || (PAGE !== 'plan' && MORE.some(m => m[0] === PAGE));
     $('#tabBar').innerHTML = TAB.map(([k, i, n]) => {
       const on = k === 'more' ? inMore : PAGE === k;
       const badge = k === 'gov' && govBadge > 0
         ? `<em title="政务待办 ${govBadge} 件（待办${G.busy.pending || 0}·会议${G.busy.meeting || 0}·约谈${G.busy.appoint || 0}）" aria-label="政务待办${govBadge}件">${govBadge > 99 ? '99+' : govBadge}</em>`
-        : k === 'org' && orgBadge > 0
-        ? `<em title="岗位动态未读 ${orgBadge} 条" aria-label="岗位动态未读${orgBadge}条">${orgBadge > 99 ? '99+' : orgBadge}</em>` : '';
+        : '';
       return `<a href="#" data-maintab="${k}" class="${on ? 'on' : ''}"><i>${i}</i>${n}${badge}</a>`;
     }).join('');
     $$('#tabBar a').forEach(a => a.onclick = ev => { ev.preventDefault(); PAGE = a.dataset.maintab; if (PAGE === 'org') { window.__orgTable = false; window.__vacView = false; } renderGame(); window.scrollTo(0, 0); });
@@ -28920,16 +28917,9 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var t = e.target;
     function closest(sel) { return t.closest ? t.closest(sel) : null; }
     var el;
-    if ((el = closest('[data-vacview]'))) {
-      window.__vacView = !window.__vacView;
-      window.__vacShowChron = false;
-      saveRender(); return;
-    }
     if ((el = closest('[data-vacgoto]'))) {
-      var orgBtn = document.querySelector('[data-maintab="org"]');
-      if (orgBtn) orgBtn.click();
-      window.__vacView = true;
-      saveRender();
+      /* 岗位动态只留任免通知页签一个入口 */
+      if (window.NOTICES) NOTICES.open(g, 'vac');
       return;
     }
     if ((el = closest('[data-vacfilter]'))) {
@@ -30723,10 +30713,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         if (a.length > 5) { try { var dv2 = DIVADAPT.derive(a, x.scope);
           return (dv2.docShort || a) + (dv2.shortChar || ''); } catch (e) {} }
         return a; })()) + ' · ' + esc(scopeName) + '</b></div>' +
-      '<button type="button" class="btn sm orgVacBadgeBtn' + (_vacMode ? ' on' : '') +
-      '" data-vacview="1">岗位动态' +
-      (_unreadH ? '<span class="vacBadge" aria-label="未读' + _unreadH + '条">' + _unreadH + '</span>' : '') +
-      '</button>' +
       '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>' +
       '<div class="orgSeg" role="tablist" aria-label="组织层级">' +
       [['province', '省级'], ['city', (function () { var c = pos.city || '市级';
@@ -34423,7 +34409,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     if (!t.closest) return;
     var main = t.closest('[data-maintab]');
     var nav = t.closest('[data-nav],[data-navto],[data-relentry]');
-    var orgSubClick = t.closest('[data-vacview],[data-orgtable],[data-orgdept]');
+    var orgSubClick = t.closest('[data-orgtable],[data-orgdept]');
     if (main) {
       stack = [];
       setTimeout(function () {
@@ -40333,8 +40319,8 @@ overflow:hidden;text-overflow:ellipsis;pointer-events:none!important}
       gov:{total:(b.pending||0)+(b.meeting||0)+(b.appoint||0),
         pending:b.pending||0,meeting:b.meeting||0,appoint:b.appoint||0,
         source:'busy.pending+meeting+appoint（待办件数，非未读消息）'},
-      org:{total:window.VAC&&VAC.unreadCount?VAC.unreadCount(g):0,
-        source:'VAC.unreadCount（岗位动态真实未读，与组织内按钮同源）'},
+      org:{total:0,
+        source:'岗位动态未读已并入任免通知入口角标（NOTICES.totalUnread）'},
       life:0,more:0};
   };
 })();
@@ -44183,6 +44169,10 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       return n;
     }
     function unread(g) { return ensure(g).filter(function (n) { return !n.read; }).length; }
+    /* 未读角标合并: 任免通知未读 + 岗位动态未读, 只在任免通知入口显示 */
+    function totalUnread(g) {
+      return unread(g) + (window.VAC && VAC.unreadCount ? VAC.unreadCount(g) : 0);
+    }
     function trackOf(g) {
       var p = g.player, pos = p.position || {};
       var pers = null, roster = [];
@@ -44277,13 +44267,12 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
     function open(g, tab, highlightId) {
       ensure(g);
       var meet = document.getElementById('apptMeet'); if (meet) meet.remove();
-      tab = tab || window.__noticeTab || 'all';
+      tab = tab || window.__noticeTab || 'mine';
+      if (['mine', 'peer', 'team', 'vac'].indexOf(tab) < 0) tab = 'mine';
       window.__noticeTab = tab;
       var old = document.getElementById('apptNoticeModal');
       if (old) old.remove();
-      var list = g.apptNotices.filter(function (n) {
-        return tab === 'all' || n.group === tab;
-      });
+      var list = g.apptNotices.filter(function (n) { return n.group === tab; });
       var wrap = document.createElement('div');
       wrap.id = 'apptNoticeModal';
       wrap.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(30,25,40,.45);' +
@@ -44291,22 +44280,31 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       wrap.innerHTML = '<div style="background:#F4F1EC;width:100%;max-width:520px;max-height:90vh;' +
         'overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 26px;box-sizing:border-box">' +
         '<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;font-size:18px;flex:1">任免通知</h3>' +
-        '<span class="sm dim">未读 ' + unread(g) + '</span>' +
+        '<span class="sm dim">未读 ' + totalUnread(g) + '</span>' +
         '<button class="btn sm" data-noticeclose="1" aria-label="返回" style="min-width:44px;min-height:44px">×</button></div>' +
         '<p class="sm dim" style="line-height:1.7;margin:6px 0 10px">事件文档中心：本人、直接领导、团队与班子成员、配偶的任免即时成文；' +
         '履历纪事只记本人长期档案，两处不重复。他人职务调整对外只写「经研究决定调整职务」。</p>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">' +
-        [['all', '全部'], ['mine', '我的任免'], ['peer', '班子动态'], ['team', '团队动态']].map(function (t) {
-          var c = g.apptNotices.filter(function (n) {
-            return !n.read && (t[0] === 'all' || n.group === t[0]);
-          }).length;
+        [['mine', '我的任免'], ['peer', '班子动态'], ['team', '团队动态'], ['vac', '岗位动态']].map(function (t) {
+          var c = t[0] === 'vac'
+            ? (window.VAC && VAC.unreadCount ? VAC.unreadCount(g) : 0)
+            : g.apptNotices.filter(function (n) { return !n.read && n.group === t[0]; }).length;
           return '<button class="btn sm' + (tab === t[0] ? ' primary' : '') + '" data-noticetab="' + t[0] +
             '" style="min-height:44px;flex:1">' + t[1] + (c ? '·未读' + c : '') + '</button>';
         }).join('') + '</div>' +
-        (list.length ? list.map(cardHtml).join('')
+        (tab === 'vac'
+          ? (window.VAC && VAC.page ? VAC.page(g)
+             : '<p class="sm dim" style="text-align:center;padding:24px 0">岗位动态未加载。</p>')
+          : list.length ? list.map(cardHtml).join('')
           : '<p class="sm dim" style="text-align:center;padding:24px 0">该页签暂无任免通知。升职、平调、降职、领导更换与团队补位发生时即时生成。</p>') +
         '</div>';
       document.body.appendChild(wrap);
+      /* 岗位动态页签内筛选/收藏: 全局委托先改状态, 再重开本页签刷新内容 */
+      wrap.addEventListener('click', function (e) {
+        if (tab !== 'vac') return;
+        if (e.target.closest('[data-vacfilter],[data-vacchron],[data-vacfav]'))
+          setTimeout(function () { open(g, 'vac'); }, 0);
+      });
       if (highlightId) {
         var el = wrap.querySelector('[data-noticeid="' + highlightId + '"]');
         if (el) { el.style.outline = '2px solid #6D5BD6'; el.scrollIntoView({ block: 'center' }); }
@@ -44314,7 +44312,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       /* 打开即已读: 只清任免通知未读, 岗位动态未读独立保留 */
       setTimeout(function () {
         g.apptNotices.forEach(function (n) {
-          if (tab === 'all' || n.group === tab) n.read = true;
+          if (n.group === tab) n.read = true;
         });
         if (window.save) save();
         updateEntry(g);
@@ -44325,9 +44323,10 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
     }
     function updateEntry(g) {
       document.querySelectorAll('[data-apptnotice-entry]').forEach(function (b) {
-        b.innerHTML = entryHtml(g) + (unread(g)
-          ? ' <span style="background:#C0392B;color:#fff;border-radius:999px;padding:0 7px;font-size:12px">' +
-            unread(g) + '</span>' : '');
+        var _tu = totalUnread(g);
+        b.innerHTML = entryHtml(g) + (_tu
+          ? ' <span style="background:#C0392B;color:#fff;border-radius:999px;padding:0 7px;font-size:12px" aria-label="任免与岗位动态未读' + _tu + '条">' +
+            _tu + '</span>' : '');
       });
     }
     function injectEntry(g) {
@@ -44374,7 +44373,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
         '他人任免不进本人履历，在任免通知中心查看，点他人进其人物卡看其履历。</p>';
       col.appendChild(div);
     }
-    return { ensure: ensure, add: add, check: check, open: open, unread: unread,
+    return { ensure: ensure, add: add, check: check, open: open, unread: unread, totalUnread: totalUnread,
       injectEntry: injectEntry, injectResume: injectResume, updateEntry: updateEntry,
       syncTrack: function (g) { try { g.__noticeTrack = trackOf(g); } catch (e) {} } };
   })();
@@ -44382,7 +44381,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
   document.addEventListener('click', function (e) {
     var g = G(); if (!g || !g.player) return;
     var t;
-    if ((t = e.target.closest('[data-apptnotice-entry]'))) { NOTICES.open(g, 'all'); return; }
+    if ((t = e.target.closest('[data-apptnotice-entry]'))) { NOTICES.open(g, 'mine'); return; }
     if ((t = e.target.closest('[data-career-notice]'))) { NOTICES.open(g, 'mine'); return; }
     if ((t = e.target.closest('[data-noticeclose]'))) {
       var m = document.getElementById('apptNoticeModal'); if (m) m.remove(); return;
