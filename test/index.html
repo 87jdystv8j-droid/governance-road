@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest5',
+  buildId: '20261226-grouptest6',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T08:55:00Z'
+  expiresAt: '2026-12-26T09:00:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -1360,10 +1360,6 @@ window.__archivePlaceOf = function (area, scope) {
   .orgFilterRow .btn{min-height:36px;padding:5px 12px}
   .orgFilterRow input{flex:1;min-width:0;min-height:36px;padding:6px 11px;border:1px solid var(--border);
     border-radius:10px;font:inherit;font-size:14px;background:#fff;box-sizing:border-box}
-  .orgDrawer{display:none;gap:6px;flex-wrap:wrap;padding:8px;border:1px solid var(--border);
-    border-radius:12px;background:#fff;margin-bottom:8px}
-  .orgDrawer.open{display:flex}
-  .orgDrawer .btn{min-height:36px}
   .orgGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   @media (min-width:700px){.orgGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (min-width:1024px){.orgGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -1378,7 +1374,7 @@ window.__archivePlaceOf = function (area, scope) {
   .orgCard .tt{font-size:13.5px;font-weight:400;color:var(--text-main);line-height:1.45;margin-top:2px;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .orgCard .sub{font-size:12px;color:var(--text-sub);margin-top:3px;line-height:1.45;word-break:break-all}
-  .orgVac{border-style:dashed;background:#fffdf5}
+  .orgVac{border:1px dashed #C9CDD6;background:#FAFAFB}
   .orgSecHd{display:flex;align-items:center;gap:7px;margin:14px 0 8px;cursor:pointer}
   .orgSecHd b{font-size:16px;color:var(--text-main);flex:none;white-space:nowrap}
   .orgSecHd .cnt{min-width:0}
@@ -15161,22 +15157,6 @@ window.__EXAM = FAVOR.QUESTIONS;
     const _tl = DIVADAPT.tierLabels(g.player.position || {});
     const lvNames = { province: _tl[0], city: _tl[1], district: _tl[2] };
     const cnt = x.cols.reduce((a, c) => a + c.seats.length + c.depts.length, 0);
-    /* 搜索过滤 */
-    const kw = (window.__orgSearch || '').trim();
-    let cnt2 = 0;
-    if (kw) {
-      x = JSON.parse(JSON.stringify(x));
-      x.cols.forEach(c => {
-        c.seats = c.seats.filter(s => s.name.indexOf(kw) >= 0 || s.title.indexOf(kw) >= 0);
-        c.depts = c.depts.filter(dp => {
-          if (dp.name.indexOf(kw) >= 0) return true;
-          dp.secs = dp.secs.filter(sc => sc.head.indexOf(kw) >= 0 || sc.name.indexOf(kw) >= 0);
-          return dp.secs.length > 0;
-        });
-        cnt2 += c.seats.length + c.depts.length;
-      });
-    }
-
     window.__orgUnmarried = function (g, s) {
     if (!s || s.vacant || !s.name) return false;
     if (s.isPlayer || s.personId === 'player') return false;
@@ -15187,7 +15167,6 @@ window.__EXAM = FAVOR.QUESTIONS;
     if (!window.ROM || !ROM.maritalOf) return false;
     return ROM.maritalOf(g, s) === '单身';
   };
-  const of = window.__orgFilter || (window.__orgFilter = { unmarried:false, ageSort:false, level:'' });
     const head =
       '<div class="orgAreaFull" style="padding:7px 12px;margin-bottom:6px;border:1px solid #E7E0D4;border-radius:12px;background:#FBF7EE">' +
       '<div style="font-size:16px;font-weight:400;color:#2F2A33;line-height:1.3">' + esc(x.area || '') + '</div>' +
@@ -15205,20 +15184,7 @@ window.__EXAM = FAVOR.QUESTIONS;
             'data-orglvv="' + ['province','city','district'][i] + '">' + n + '</button>').join('') +
           '<button class="btn sm ' + (!window.__orgViewScope ? 'primary' : '') + '" data-orglvv="auto">跟随职级</button>' +
           '<button class="btn sm" data-unmarried="1" style="margin-left:auto;min-height:44px" title="私人关系视图，政府网站不出现">未婚</button>' +
-          '<button class="btn sm" data-orgdrawer="1" style="min-height:44px">筛选</button>' +
           '<button class="btn sm ' + (window.__vacView ? 'primary' : '') + '" data-vacview="1" style="min-height:44px">岗位动态' + (window.VAC && VAC.unreadCount(g) ? '·未读' + VAC.unreadCount(g) : '') + '</button>' +
-        '</div>' +
-        '<div class="orgFilterRow" style="margin-bottom:0">' +
-          '<input id="orgSearch" placeholder="搜机构 / 职务 / 人名" value="' + (window.__orgSearch || '') + '">' +
-          '<span id="orgHint" class="sm dim" style="flex:none">' +
-            (window.__orgSearch ? '命中 ' + (cnt2 || 0) + ' 条' : '点卡看人物卡') + '</span>' +
-        '</div>' +
-        '<div class="orgDrawer' + (window.__orgDrawerOpen ? ' open' : '') + '" id="orgDrawer">' +
-          '<button class="btn sm ' + (window.__orgTable ? 'primary' : '') + '" data-orgtable="1">含权量表</button>' +
-          '<button class="btn sm ' + (of.ageSort ? 'primary' : '') + '" data-orgfilter="age">按年龄排序</button>' +
-          ['正部级','副部级','正厅级','副厅级','正处级','副处级'].map(l =>
-            '<button class="btn sm ' + (of.level === l ? 'primary' : '') + '" data-orgfilter="level:' + l + '">' + l + '</button>').join('') +
-          '<button class="btn sm" data-orgfilter="clear">清除筛选</button>' +
         '</div>' +
       '</div>';
 
@@ -15272,7 +15238,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         if (vac) {
           const vp = (vacPost && (vacPost.status === '空缺' || vacPost.status === '空缺但有人主持工作')) ? vacPost : null;
           return '<button class="orgCard orgVac" data-orgvac="' + encodeURIComponent(vp ? vp.postId : s.title) + '">' +
-            '<span style="width:48px;height:56px;border-radius:8px;border:1.5px dashed var(--warning);display:grid;place-items:center;color:var(--warning);font-weight:400;font-size:13px;flex:none;background:#fffdf5">空缺</span>' +
+            '<span style="width:48px;height:56px;border-radius:8px;border:1px dashed #C9CDD6;display:grid;place-items:center;color:var(--warning);font-weight:400;font-size:13px;flex:none;background:#fffdf5">空缺</span>' +
             '<span style="min-width:0;flex:1"><span style="display:flex;gap:6px;align-items:center">' +
               '<span class="nm">空缺</span><span class="lv">' + s.level + '</span></span>' +
               '<span class="tt">' + shortTitle(s.title) + '空缺</span>' +
@@ -15301,12 +15267,7 @@ window.__EXAM = FAVOR.QUESTIONS;
             '<span class="sub">' + s.age + '岁 · ' + (s.major || '公共管理') + '专业' + (window.ROM ? ROM.seatTag(g, s) : '') + '</span>' +
           '</span></button>';
       };
-      /* 筛选：未婚/级别/年龄排序（班子顺序为默认：正职→副书记→常委→非常委副职，生成顺序即班子顺序） */
-      let seatsView = col.seats.slice();
-      const of2 = window.__orgFilter || {};
-      if (of2.level) seatsView = seatsView.filter(s2 => s2.level === of2.level);
-      if (of2.ageSort) seatsView = seatsView.slice().sort((a, b) => b.age - a.age);
-      col.__seatsView = seatsView;
+      col.__seatsView = col.seats.slice();
 
       /* 机构卡 */
       const deptCard = d => {
@@ -15499,78 +15460,6 @@ window.__EXAM = FAVOR.QUESTIONS;
           else if (act === 'suggest') { window.__doSuggest && window.__doSuggest(per.id, info); }
         },
       });
-    });
-    /* 搜索：DOM 级过滤，不重绘（避免输入框失焦/清空） */
-    const si = document.getElementById('orgSearch');
-    if (si) {
-      const applyFilter = function (kw) {
-        kw = (kw || '').trim();
-        let hit = 0;
-        document.querySelectorAll('[data-orgperson]').forEach(el => {
-          const txt = el.textContent || '';
-          const show = !kw || txt.indexOf(kw) >= 0;
-          /* 用移除方式彻底不占位 */
-          if (!show) { el.style.display = 'none'; el.setAttribute('data-hidden', '1'); }
-          else { el.style.display = ''; el.removeAttribute('data-hidden'); }
-          if (show && kw) hit++;
-        });
-        document.querySelectorAll('[data-orgdept]').forEach(el => {
-          const txt = el.textContent || '';
-          const show = !kw || txt.indexOf(kw) >= 0;
-          el.style.display = show ? '' : 'none';
-          if (show && kw) hit++;
-        });
-        document.querySelectorAll('[data-orgsecperson]').forEach(el => {
-          const txt = el.textContent || '';
-          const show = !kw || txt.indexOf(kw) >= 0;
-          el.style.display = show ? '' : 'none';
-          if (show && kw) hit++;
-        });
-        /* 机构被过滤时，整个机构块（含边框）一起隐藏 */
-        document.querySelectorAll('[data-orgdeptwrap]').forEach(el => {
-          const body = el.querySelector('[data-orgdept]');
-          const vis = body && body.style.display !== 'none';
-          el.style.display = vis ? '' : 'none';
-        });
-        /* 更新命中数 */
-        const hint = document.getElementById('orgHint');
-        if (hint) hint.textContent = kw ? ('命中 ' + hit + ' 条') : '点人看人物卡 · 点机构展开全班人马（排不下自动换行）';
-        /* 列保留，但没命中的列加灰色提示 */
-        document.querySelectorAll('[data-orgcolbody]').forEach(cb => {
-          const any = Array.from(cb.querySelectorAll('[data-orgperson],[data-orgdept]'))
-            .some(x => x.style.display !== 'none');
-          const sec = cb.closest('section');
-          if (!sec) return;
-          sec.style.opacity = (kw && !any) ? '0.45' : '1';
-        });
-      };
-      si.oninput = function () { window.__orgSearch = si.value; applyFilter(si.value); };
-      /* 重绘后恢复过滤 */
-      if (window.__orgSearch) applyFilter(window.__orgSearch);
-      si.onkeydown = function (ev) { if (ev.key === 'Enter') ev.preventDefault(); };
-    }
-    document.querySelectorAll('[data-orgdrawer]').forEach(b => b.onclick = () => {
-      window.__orgDrawerOpen = !window.__orgDrawerOpen;
-      const d = document.getElementById('orgDrawer');
-      if (d) d.classList.toggle('open', window.__orgDrawerOpen);
-    });
-    document.querySelectorAll('[data-orgfilter]').forEach(b => b.onclick = () => {
-      window.__orgUnmarried = function (g, s) {
-    if (!s || s.vacant || !s.name) return false;
-    if (s.isPlayer || s.personId === 'player') return false;
-    var _psex = (g.player && g.player.sex) || '男';
-    var _want = _psex === '女' ? '男' : '女';
-    if (s.sex && s.sex !== _want) return false;
-    if (!s.sex) return false;
-    if (!window.ROM || !ROM.maritalOf) return false;
-    return ROM.maritalOf(g, s) === '单身';
-  };
-  const of = window.__orgFilter || (window.__orgFilter = { unmarried:false, ageSort:false, level:'' });
-      const k = b.dataset.orgfilter;
-      if (k === 'age') of.ageSort = !of.ageSort;
-      else if (k === 'clear') { of.unmarried = false; of.ageSort = false; of.level = ''; of.levelSel = 'auto'; of.ageMin = ''; of.ageMax = ''; }
-      else if (k.indexOf('level:') === 0) of.level = of.level === k.slice(6) ? '' : k.slice(6);
-      window.__render && window.__render();
     });
     document.querySelectorAll('[data-orgsec]').forEach(b => b.onclick = () => {
       window.__orgSecClosed = window.__orgSecClosed || {};
@@ -16094,7 +15983,7 @@ window.__EXAM = FAVOR.QUESTIONS;
             '</span></div>' +
           g.items.map(l => l.vacant
             ? '<div style="display:flex;gap:7px;padding:5px 0;border-bottom:1px dotted #e6dcc8;opacity:.8">' +
-              '<span style="width:28px;height:33px;border:1.5px dashed #D9B96A;border-radius:7px;display:grid;place-items:center;color:#A97A2B;font-size:10px;font-weight:400;flex:none;background:#FFFDF3">空缺</span>' +
+              '<span style="width:28px;height:33px;border:1px dashed #C9CDD6;border-radius:7px;display:grid;place-items:center;color:#A97A2B;font-size:10px;font-weight:400;flex:none;background:#FFFDF3">空缺</span>' +
               '<div style="min-width:0;line-height:1.55"><div style="font-size:18px;font-weight:400;line-height:1.55;color:#8A827B">空缺</div>' +
               '<div style="font-size:14.5px;line-height:1.55;color:#8b2020">' + l.post + ' · 空缺待任用</div>' +
               '<div style="font-size:13px;line-height:1.55;color:#6F6479">职数空缺 · 待任用'
@@ -28813,7 +28702,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       return '<div style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;background:#fff">'
         + '<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">'
         + '<span style="width:40px;height:46px;border-radius:8px;display:grid;place-items:center;flex:none;font-weight:400;font-size:12px;'
-        + (vacant ? 'border:1.5px dashed var(--warning);color:var(--warning);background:#fffdf5'
+        + (vacant ? 'border:1px dashed #C9CDD6;color:var(--warning);background:#fffdf5'
                   : 'background:var(--primary-light);color:var(--primary)') + '">'
         + (vacant ? '空缺' : esc((p.holderName || '').slice(0, 2))) + '</span>'
         + '<span style="min-width:0;flex:1"><b>' + esc(p.area + p.title) + '</b>'
@@ -30126,8 +30015,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     '.btn.sm{min-height:40px}',
     /* 选中态一律浅紫底+紫描边+紫字（层级/沟通对象/事项/筛选），不大面积实心 */
     '[data-orglvv].primary,[data-comm-target].primary,[data-commt].primary,[data-comma].primary,',
-    '[data-orgfilter].primary,[data-vacview].primary,[data-orgtable].primary,',
-    '.orgDrawer .btn.primary{background:#F0EDFF!important;border:1.5px solid #6D5BD6!important;',
+    '[data-vacview].primary,[data-orgtable].primary{background:#F0EDFF!important;border:1.5px solid #6D5BD6!important;',
     'color:#6D5BD6!important;box-shadow:none!important;font-weight:400}',
     '[data-comm-target],[data-commt]{min-height:44px;white-space:normal;line-height:1.35;text-align:left}',
     '[data-move].act,[data-comma]{min-height:44px;background:#FFFDF8;border:1px solid #E7E0D4;border-radius:12px;color:#2F2A33;padding:8px 12px}',
@@ -30191,8 +30079,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     '#orgSearch{width:100%;box-sizing:border-box;min-height:46px;padding:9px 14px;border:1px solid #E7E0D4;',
     'border-radius:13px;font:inherit;font-size:16px;background:#FFFDF8;color:#2F2A33}',
     '.orgHintLine{font-size:11.5px;color:#8A827B;margin:5px 2px 4px;line-height:1.55}',
-    '.orgDrawer{display:none;gap:6px;flex-wrap:wrap;padding:9px;border:1px solid #E7E0D4;border-radius:13px;background:#FBF7EE;margin:7px 0}',
-    '.orgDrawer.open{display:flex}.orgDrawer .btn{min-height:40px;border-radius:999px}',
     '.orgGroup{margin-top:16px}',
     '.orgGroupHd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;cursor:pointer;min-height:44px;align-items:center}',
     '.orgGroupHd .sys{font-size:12px;color:#8A827B;letter-spacing:1px}',
@@ -30214,7 +30100,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     '.orgLeader .tt{font-size:14px;line-height:1.6;margin-top:2px;word-break:break-all}',
     '.orgLeader .duty{font-size:12.5px;color:#7A6A3A;line-height:1.6;word-break:break-all}',
     '.orgLeader .sub{font-size:12px;color:#8A827B;line-height:1.65;word-break:break-all}',
-    '.orgVacCard{border-style:dashed!important;background:#FFFDF3!important}',
+    '.orgVacCard{border:1px dashed #C9CDD6!important;background:#FAFAFB!important}',
     '.orgVacTag{display:inline-block;background:#FBF0D9;color:#A97A2B;border:1px dashed #D9B96A;border-radius:6px;',
     'font-size:11px;font-weight:400;padding:1px 7px;margin-left:7px;vertical-align:2px}',
     /* 下设机构行 */
@@ -30656,13 +30542,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     { /* 展开内容常驻DOM隐藏, 点击只局部切换display, 不整页重渲染 */
       var headFull;
       if (isVac) {
-        var hn = (dpost && dpost.hostName) || (head && head.hostName) || '';
-        var ht = (dpost && dpost.hostTitle) || (head && head.hostTitle) || '';
-        headFull = '<div class="orgHeadFull orgVacFull" data-orgvac="' +
-          encodeURIComponent((dpost && dpost.postId) || (head && head.vacPostId) || d.name) + '">' +
-          '<span class="orgVacAv">虚位</span><span class="bd">' +
-          '<span class="orgLine1"><span class="nm">空缺</span><span class="tt">' + esc(d.name + shortT.replace(/^.*?((?:组织部|宣传部|统战部|政法委)部长|秘书长|部长|厅长|局长|主任|主席|院长|检察长)$/, '$1')) + '</span></span>' +
-          '<span class="sub">' + (hn ? esc(ht + hn) + '主持工作 · ' : '') + '点看空缺详情</span></span></div>';
+        headFull = ''; /* 同岗空缺只在机构行显示一行, 展开层不重复 */
       } else if (head && head.name) {
         var concF = headConcDisplay(d, head, shortT);
         headFull = '<button type="button" class="orgHeadFull" data-depthead="' + encodeURIComponent(head.name) +
@@ -30816,7 +30696,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       : (pos.city === pos.province ? ((pos.province || '') + ' / ' + (pos.county || x.area))
           : pos.county === pos.city ? ((pos.province || '') + ' / ' + (pos.city || x.area))
           : ((pos.province || '') + ' / ' + (pos.city || '') + ' / ' + (pos.county || x.area)));
-    var of = window.__orgFilter || (window.__orgFilter = { unmarried: false, ageSort: false, level: '' });
     var fold = foldState(g);
     /* 默认展开与玩家最相关系统（本人所在机构所属列），其余默认折叠；
        玩家手动折叠/展开后以存档偏好为准 */
@@ -30859,31 +30738,8 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       }).join('') +
       '<button type="button" class="' + (window.__orgTable ? 'on' : '') +
       '" data-orgtable="1" aria-pressed="' + !!window.__orgTable + '">含权量表</button></div>' +
-      '<div class="orgRow2"><span class="orgSpecLab">岗位规格</span>' +
-      '<select id="orgLevelSel" aria-label="岗位规格与级别">' +
-      [['auto', '跟随职级'], ['all', '全部级别'], ['正部级', '正部级'], ['副部级', '副部级'],
-       ['正厅级', '正厅级'], ['副厅级', '副厅级'], ['正处级', '正处级'], ['副处级', '副处级'],
-       ['正科级', '正科级'], ['副科级', '副科级']].map(function (o) {
-        var cur = of.levelSel || 'auto';
-        return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-      }).join('') + '</select>' +
-      '<input id="orgSearch" placeholder="搜机构/职务/人名" value="' +
-      esc(window.__orgSearch || '') + '">' +
-      '<button type="button" class="orgChip" data-unmarried="1" title="私人关系视图，政府网站不出现">未婚</button>' +
-      '<button type="button" class="orgChip" data-orgdrawer="1" aria-expanded="' +
-      !!window.__orgDrawerOpen + '">筛选</button></div>' +
-      '<div class="orgRow3"><span>年龄下限</span>' +
-      '<input id="orgAgeMin" type="number" inputmode="numeric" placeholder="空=不限" title="年龄下限，留空不限" value="' +
-      esc(of.ageMin || '') + '"><span>年龄上限</span>' +
-      '<input id="orgAgeMax" type="number" inputmode="numeric" placeholder="空=不限" title="年龄上限，留空不限" value="' +
-      esc(of.ageMax || '') + '"><span class="orgHintMini">' +
-      (window.__orgSearch ? '关键词过滤中' : '点人看人物卡') + '</span></div>' +
-      '<div class="orgAgeErr" id="orgAgeErr" style="display:' +
-      ((parseInt(of.ageMin, 10) > parseInt(of.ageMax, 10)) ? 'block' : 'none') +
-      '">年龄下限不能大于上限，请改一下（未自动纠正）。</div>' +
-      '<div class="orgDrawer' + (window.__orgDrawerOpen ? ' open' : '') + '" id="orgDrawer">' +
-      '<span class="sm dim">点机构展开全班人马（排不下自动换行）。</span>' +
-      '<button class="btn sm" data-orgfilter="clear">清除筛选</button></div></div>';
+      '<div class="orgRow2">' +
+      '<button type="button" class="orgChip" data-unmarried="1" title="私人关系视图，政府网站不出现">未婚</button></div></div>';
 
     if (_vacMode) {
       var _unread2 = VAC.unreadCount ? VAC.unreadCount(g) : 0;
@@ -30896,14 +30752,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       /* 党委系统默认展开（班子点名），本人所在系统默认展开，其余折叠 */
       if (fold[col.key] == null && (col.key === 'party' || isMine)) collapsed = false;
       var seats = col.seats.slice();
-      if (of.level) seats = seats.filter(function (s) { return s.level === of.level; });
-      var _amin = parseInt(of.ageMin, 10), _amax = parseInt(of.ageMax, 10);
-      if (!isNaN(_amin) && !isNaN(_amax) && _amin > _amax) { /* 冲突只提示不静默纠正，不过滤 */ }
-      else {
-        if (!isNaN(_amin)) seats = seats.filter(function (s) { return (s.age || 0) >= _amin; });
-        if (!isNaN(_amax)) seats = seats.filter(function (s) { return (s.age || 0) <= _amax; });
-      }
-      if (of.ageSort) seats = seats.slice().sort(function (a, b) { return b.age - a.age; });
       /* 席位口径：以本列编制席位为准，空缺数读 VAC 岗位表 */
       var vacN = col.seats.filter(function (s) { return !!isVacSeat(g, x.scope, s); }).length;
       var seatInfo = col.seatLabel
@@ -30934,28 +30782,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     ORGX2.render = orgRender;
     ORGX2.__visWrapped = true;
   }
-  /* FIX3F 段3 筛选控件事件（委托，防重绘丢绑定） */
-  document.addEventListener('change', function (e) {
-    if (e.target && e.target.id === 'orgLevelSel') {
-      var of = window.__orgFilter || (window.__orgFilter = { unmarried: false, ageSort: false, level: '' });
-      of.levelSel = e.target.value;
-      of.level = (e.target.value === 'auto' || e.target.value === 'all') ? '' : e.target.value;
-      if (window.__render) __render();
-    }
-  });
-  document.addEventListener('input', function (e) {
-    if (!e.target || (e.target.id !== 'orgAgeMin' && e.target.id !== 'orgAgeMax')) return;
-    var of = window.__orgFilter || (window.__orgFilter = { unmarried: false, ageSort: false, level: '' });
-    of.ageMin = (document.getElementById('orgAgeMin') || {}).value || '';
-    of.ageMax = (document.getElementById('orgAgeMax') || {}).value || '';
-    var err = document.getElementById('orgAgeErr');
-    var a = parseInt(of.ageMin, 10), b = parseInt(of.ageMax, 10);
-    var bad = !isNaN(a) && !isNaN(b) && a > b;
-    if (err) err.style.display = bad ? 'block' : 'none';
-    if (bad) return; /* 冲突只提示，不静默纠正、不重绘丢输入 */
-    clearTimeout(window.__orgAgeT);
-    window.__orgAgeT = setTimeout(function () { if (window.__render) __render(); }, 450);
-  });
   /* 分组折叠（偏好存本存档 g.__orgFold）+ 负责人点击不触发展开 */
   document.addEventListener('click', function (e) {
     var t = e.target;
@@ -37310,7 +37136,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         var level = (t.match(/(正部级|副部级|正厅级|副厅级|正处级|副处级|正科级|副科级)/) || [])[1] || '';
         div.dataset.f3jVacDone = '1';
         div.innerHTML =
-          '<span style="width:28px;height:33px;border:1.5px dashed #D9B96A;border-radius:7px;' +
+          '<span style="width:28px;height:33px;border:1px dashed #C9CDD6;border-radius:7px;' +
           'display:grid;place-items:center;color:#A97A2B;font-size:10px;font-weight:400;flex:none;background:#FFFDF3">空缺</span>' +
           '<div style="min-width:0;line-height:1.55"><div style="font-size:14.5px;font-weight:400;line-height:1.55;color:#8A827B">' +
           cleanTxt(post) + '（空缺）</div>' +
@@ -37981,8 +37807,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         imp(close, 'max-height', '40px'); imp(close, 'width', '40px');
         var vac = f.querySelector('.orgVacBadgeBtn');
         imp(vac, 'height', '40px'); imp(vac, 'min-height', '40px');
-        imp(f.querySelector('#orgSearch'), 'width', '104px');
-        imp(f.querySelector('#orgLevelSel'), 'width', '96px');
       });
       document.querySelectorAll('.orgGroup').forEach(function (grp) {
         imp(grp, 'margin', '0 12px'); imp(grp, 'padding', '0 8px 8px');
@@ -38726,7 +38550,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     /* 筛选行换行，禁止横向溢出，按钮不挤出视口 */
     '.orgFilterRow{flex-wrap:wrap!important;overflow:visible!important}',
     '.orgFilterRow .btn{flex:none;white-space:nowrap}',
-    '.orgDrawer{flex-wrap:wrap}',
     '.orgPath{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.5}',
     /* ---- 选岗底部：安全区 + 内联提示 ---- */
     '.takebar{bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}',
@@ -41091,7 +40914,6 @@ html body .orgRow3 input{width:58px;height:36px;min-height:36px!important;font-s
   border-radius:10px;padding:0 8px;box-sizing:border-box}
 html body .orgHintMini{margin-left:auto;font-size:12px;color:#8A8A8A;white-space:nowrap}
 html body .orgAgeErr{font-size:12.5px;margin:2px 0 4px}
-html body .orgDrawer{padding:6px;margin-bottom:6px}
 html body .orgGroup{background:#EEF1F8!important;border:1px solid #DCE3F2!important;
   border-radius:14px!important;padding:2px 8px 8px!important;margin:4px 12px 0!important}
 html body .orgGroupHd{display:flex;align-items:center;gap:8px;min-height:26px!important;height:26px;
@@ -43177,7 +42999,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       '.f04Chip.on{background:#8b2020;color:#fff;border-color:#8b2020}' +
       '.f04Chip.me{border:1.5px solid #6D5BD6;background:#F1EDFF}' +
       '.f04Chip.me.on{background:#6D5BD6;color:#fff}' +
-      '.f04Chip.vac{color:#8A827B;border-style:dashed;cursor:default}' +
+      '.f04Chip.vac{color:#8A827B;border:1px dashed #C9CDD6;cursor:default}' +
       '.f04GroupHd{background:#2b4c7e;color:#fff;border-radius:7px;padding:5px 11px;font-size:13px;margin:10px 0 8px}' +
       '.f04Large{display:flex;gap:14px;border:1px solid #e6dcc8;border-radius:12px;background:#fffdf8;padding:14px;margin:4px 0 10px}' +
       '.f04Large.me{border:1.5px solid #6D5BD6;background:#F1EDFF;box-shadow:0 0 0 2px rgba(109,91,214,.16)}' +
@@ -45565,7 +45387,7 @@ html body .f04GroupHd{font-size:13px!important;padding:5px 10px!important;margin
 html body .f04Large{gap:10px!important;padding:10px!important;margin:0 0 8px!important}
 html body .f04Large img{width:60px!important;height:60px!important}
 html body .f04Chip{font-size:13px!important;padding:5px 12px!important;margin:0 6px 7px 0!important;min-height:36px}
-html body .f04Chip.vac{cursor:pointer!important;color:#8A827B!important;border-style:dashed!important;background:#FBF7EE!important}
+html body .f04Chip.vac{cursor:pointer!important;color:#8A827B!important;border:1px dashed #C9CDD6!important;background:#FAFAFB!important}
 html body .gwNm{font-size:15px!important}
 html body .gwPost{font-size:12.5px!important}
 html body .gwConc,html body .gwSub{font-size:12px!important}
@@ -45586,8 +45408,6 @@ button:active,a:active,[role=button]:active{filter:brightness(.94);transform:tra
 .modal .ft .btn{min-height:44px}
 body:has(.modal) #f3jBuildBadge{display:none!important}
 /* 组织密度: 年龄行收进筛选抽屉, 面包屑元信息隐藏, 页签40px触控 */
-.orgRow3{display:none!important}
-.orgFilter:has(.orgDrawer.open) .orgRow3{display:flex!important}
 .orgCrumbMeta{display:none!important}
 html body .orgSeg{height:40px!important;max-height:40px!important}
 html body .orgSeg button{height:38px!important;min-height:38px!important}
@@ -45673,11 +45493,7 @@ html body .orgBackBtn{min-height:30px!important;height:30px!important;font-size:
 html body .orgSeg{flex:1 1 auto!important;height:34px!important;min-height:34px!important;max-height:34px!important;margin:0!important}
 html body .orgSeg button{height:32px!important;min-height:32px!important;font-size:12.5px!important;padding:2px 1px!important}
 html body .orgRow2{flex:0 0 auto!important;height:34px!important;min-height:34px!important;margin:0 0 0 5px!important;padding:0!important;gap:5px!important}
-html body .orgRow2 select,html body .orgRow2 input{display:none!important}
-html body .orgFilter:has(.orgDrawer.open) .orgRow2 select{display:block!important;width:96px!important}
-html body .orgFilter:has(.orgDrawer.open) .orgRow2 input{display:block!important;width:110px!important}
 html body .orgRow2 .orgChip{height:32px!important;min-height:32px!important;font-size:12.5px!important;padding:2px 9px!important}
-html body .orgDrawer{flex:1 1 100%!important}
 html body .orgGroup{margin:4px 0 0!important;padding:0!important}
 html body .orgGroupHd{height:28px!important;min-height:28px!important;padding:0 6px!important;flex-wrap:nowrap!important;overflow:hidden!important}
 html body .orgGroupHd .cnt{display:none!important}
@@ -45776,7 +45592,7 @@ html body .orgLeader .tt{font-size:12.5px!important;line-height:1.25!important;m
   white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;min-width:0}
 html body .orgLeader .sub{display:block!important;font-size:11.5px!important;line-height:1.3!important;color:#8A827B;
   white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-html body .orgVacAv{width:34px;height:34px;flex:none;border-radius:8px;border:1.5px dashed #B9BDC7;
+html body .orgVacAv{width:34px;height:34px;flex:none;border-radius:8px;border:1px dashed #C9CDD6;
   display:grid;place-items:center;color:#8A8F9C;font-size:11px;background:#F1F2F5}
 html body .orgVacAv.sm{width:24px;height:24px;font-size:9px;border-radius:6px}
 html body .orgVacTag{font-size:10.5px;color:#A97A2B;background:none;border:1px dashed #D9B96A;
@@ -46468,10 +46284,10 @@ html body .cardTabPanes,html body .cardTabPane,html body .cardTabPane *{
 html body .modal .box{transform:none!important;opacity:1!important;box-shadow:0 10px 30px rgba(60,45,20,.18)!important}
 /* 空缺统一组件: 常委名单/机构行/展开层同一灰虚线头像+空缺+职务+主持人, 同字号不裁切 */
 html body .orgVacAv,html body .orgVacAv.sm{width:34px!important;height:34px!important;min-width:34px!important;
-  flex:none!important;border-radius:8px!important;border:1.5px dashed #B9BDC7!important;background:#F1F2F5!important;
+  flex:none!important;border-radius:8px!important;border:1px dashed #C9CDD6!important;background:#F1F2F5!important;
   display:grid!important;place-items:center!important;color:#8A8F9C!important;font-size:11px!important;
   line-height:1!important;white-space:nowrap!important;overflow:visible!important;padding:0!important;box-sizing:border-box!important}
-html body .orgVacCard,html body .orgVacPlate{border-style:dashed!important}
+html body .orgVacCard,html body .orgVacPlate,html body .orgVacFull{border:1px dashed #C9CDD6!important;background:#FAFAFB!important;box-shadow:none!important;outline:none!important}
 html body .orgVacPlate .orgHeadLine b{font-size:15px!important}
 html body .orgVacPlate .orgHeadPost{font-size:12.5px!important}
 html body .orgHostSm{font-size:11.5px!important}
@@ -46629,5 +46445,10 @@ html body .pane-resume .careerDetail>div>span:first-child{flex:0 0 76px!importan
   if(document.body)mo.observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<style>/* 组织架构系统行: 文字居中, 展开右对齐 */
+html body .orgGroupHd{position:relative!important;justify-content:center!important;text-align:center!important}
+html body .orgGroupHd .fold{position:absolute!important;right:6px!important;top:50%!important;transform:translateY(-50%)!important;margin-left:0!important;text-align:right!important}
+html body .orgGroupHd .orgTag.mine{position:absolute!important;left:6px!important;top:50%!important;transform:translateY(-50%)!important}
+</style>
 </body>
 </html>
