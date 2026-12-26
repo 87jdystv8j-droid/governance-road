@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest',
+  buildId: '20261226-grouptest2',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T04:15:00Z'
+  expiresAt: '2026-12-26T05:30:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -20026,11 +20026,66 @@ function seededRand(str) {
     ],
   };
   CASEVAR.centralCases = function (line) { return CV_CENTRAL[line] || CV_CENTRAL._generic; };
+
+  /* 职级分层: 科员经办核查→科长审核把关→处长审批协调拍板→厅级督导问责。
+     同模板在不同职级标题动作词/对象规模/选项权限/资金倍率全部不同, 不是换名。 */
+  const CV_BANDS = [
+    { verb: '经办核查', role: '经办人', scope: '单件材料与个案', objLv: '窗口/科室受理对象',
+      act: '逐项核查材料、登记台账，提出办理建议报科长审定', fx: .7, money: .3 },
+    { verb: '复核把关', role: '副科长', scope: '科室一批次事项', objLv: '科室经办事项与下级报送材料',
+      act: '复核经办意见、退回补正，报科长审定', fx: .85, money: .5 },
+    { verb: '审核把关', role: '科长', scope: '全科业务与辖区乡镇批次', objLv: '乡镇/街道与科室承办事项',
+      act: '组织科室会审、审核把关并签发办理意见', fx: 1, money: .8 },
+    { verb: '分管审批', role: '分管副职', scope: '分管领域与区县事项', objLv: '区县部门与分管科室',
+      act: '分管审定方案、协调跨部门事项并督办落实', fx: 1.15, money: 1.2 },
+    { verb: '主持审定', role: '部门主要负责人', scope: '全县（区）系统与市直部门事项', objLv: '县直部门/乡镇主要负责人',
+      act: '主持专题会拍板定案、明确责任与时限并问责', fx: 1.3, money: 2 },
+    { verb: '督导问责', role: '市级分管领导', scope: '全市系统与各区县', objLv: '区县政府与市直部门主要负责人',
+      act: '带队督导、约谈滞后区县并启动问责程序', fx: 1.6, money: 4 },
+    { verb: '统筹督导', role: '市级主要领导/省直厅局负责人', scope: '全市系统或全省条线', objLv: '设区市与省直部门',
+      act: '统筹部署专项行动、通报排名并约谈主要负责人', fx: 1.9, money: 7 },
+    { verb: '省级督导', role: '省级领导', scope: '全省系统与各设区市', objLv: '设区市党委政府与省直部门',
+      act: '省级督导检查、听取汇报并对重大问题拍板', fx: 2.3, money: 12 },
+    { verb: '全省统筹', role: '省委省政府主要领导', scope: '全省大局', objLv: '各设区市与省直部门主要负责人',
+      act: '主持全省部署、定方向定责任并督查问责', fx: 2.8, money: 20 },
+  ];
+  CASEVAR.band = function (lv) {
+    const l = lv == null ? ((G.player && G.player.level) || 0) : lv;
+    return CV_BANDS[Math.max(0, Math.min(8, l))];
+  };
+  CASEVAR.decorate = function (cs, lv) {
+    if (!cs || cs.__banded) return cs;
+    if (CASEVAR.isCentral()) return cs; /* 中央池本身即层级专属 */
+    const b = CASEVAR.band(lv);
+    const scaleFx = fx => {
+      const out = {};
+      Object.keys(fx || {}).forEach(k => {
+        if (k === 'metrics') { out.metrics = {}; Object.keys(fx.metrics).forEach(m =>
+          out.metrics[m] = Math.round(fx.metrics[m] * b.fx * 10) / 10); }
+        else if (k === 'finance') out.finance = Math.round(fx.finance * b.money * 1000) / 1000;
+        else if (k === 'risk') out.risk = Math.round(fx.risk * (0.8 + b.fx * 0.3) * 10) / 10;
+        else out[k] = Math.round(fx[k] * b.fx * 10) / 10;
+      });
+      return out;
+    };
+    return Object.assign({}, cs, {
+      __banded: b.verb,
+      name: b.verb + '·' + cs.name,
+      obj: cs.obj + '（' + b.scope + '口径，对象层级：' + b.objLv + '）',
+      facts: cs.facts + '【层级口径】你以' + b.role + '身份办理，范围为' + b.scope +
+        '，涉及资金规模约为基层单件基准的' + b.money + '倍，权限为' + b.act + '。',
+      options: (cs.options || []).map((o, oi) => Object.assign({}, o, {
+        n: (oi === 0 ? b.act.split('、')[0] + '：' : '') + o.n,
+        fx: scaleFx(o.fx),
+        out: o.out + '（以' + b.role + '权限办结，' + b.scope + '口径落账。）',
+      })),
+    });
+  };
   CASEVAR.visible = function (pc) {
     const st = cvState();
     const now = G.absWeek || 0;
     const cases = CASEVAR.isCentral() ? CASEVAR.centralCases(pc.line) : (pc.def.cases || []);
-    const idx = cases.map((cs, i) => ({ cs, i }));
+    const idx = cases.map((cs, i) => ({ cs: CASEVAR.decorate(cs), i }));
     const fresh = idx.filter(x => !(st.cool[pc.line + ':' + x.i] > now));
     const cooled = idx.filter(x => st.cool[pc.line + ':' + x.i] > now)
       .sort((a, b) => st.cool[pc.line + ':' + a.i] - st.cool[pc.line + ':' + b.i]);
@@ -20494,7 +20549,8 @@ function seededRand(str) {
     /* ---- 专属办件详情 ---- */
     if (String(kind).indexOf('case:') === 0) {
       const i = Number(String(kind).slice(5));
-      const cs = (window.__casevar && __casevar.isCentral() ? __casevar.centralCases(pc.line) : (pc.def.cases || []))[i];
+      const csRaw = (window.__casevar && __casevar.isCentral() ? __casevar.centralCases(pc.line) : (pc.def.cases || []))[i];
+      const cs = (window.__casevar && __casevar.decorate) ? __casevar.decorate(csRaw) : csRaw;
       if (!cs || caseCount(pc.line, i) <= 0) { toast('这一项暂时没有待办'); return; }
       const roleNote = clerk
         ? '你当前是经办人员：负责审核材料、提出办理建议，重大事项报科室负责人和分管领导审定，不单独拍板。'
@@ -22084,12 +22140,17 @@ function seededRand(str) {
         : _lv >= 3 && pc.line === 'local'
           ? ['政府办公室','乡镇党委','县直部门','重点项目指挥部']
           : (TARGETS[pc.line] || TARGETS.local);
+      const BAND_T = [['经办','单件材料与个案',1],['复核','科室一批次事项',1.2],['审核','全科业务与乡镇批次',1.5],
+        ['分管推进','分管领域与区县事项',1.9],['主持推进','全县系统与市直部门事项',2.4],
+        ['督导','全市系统与各区县',3.2],['统筹督导','全市系统或全省条线',4.2],
+        ['省级督导','全省系统与各设区市',5.5],['全省统筹','全省大局',7]];
+      const bandT = BAND_T[Math.max(0, Math.min(8, _lv))];
       p.tasks = pool.map((t, i) => {
         const routine = i < 2;
         const need = routine ? 4 : 2;
-        return { id:i, key:pc.line+':'+i, name:t[0], need, done:0, unit:'件',
-          ap: routine ? 1 : 2, reward:{ exam: routine?4:7, perf: routine?3:6 },
-          desc:t[1], target:targets[i % targets.length],
+        return { id:i, key:pc.line+':'+i, name:bandT[0]+'·'+t[0], need, done:0, unit:'件',
+          ap: routine ? 1 : 2, reward:{ exam: Math.round((routine?4:7)*bandT[2]), perf: Math.round((routine?3:6)*bandT[2]) },
+          desc:t[1]+'（'+bandT[1]+'口径）', target:targets[i % targets.length],
           deadline:'本月内（'+(routine?'常规时限':'重要办件，单独处理')+'）',
           quality:t[3], routine, line:pc.line,
           result:'办结形成履职记录与绩效，不直接等同提拔条件' };
@@ -35810,13 +35871,26 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       else if (/政法委书记/.test(p)) add('legalSec');
       else if (/(党委|省委|市委|县委|区委|州委|盟委)秘书长/.test(p)) add('partyOffice');
       else if (/办公室主任/.test(p) && /(党委|省委|市委|县委|区委|州委|盟委)/.test(p)) add('partyOffice');
+      else if (/纪委副书记|监委副主任/.test(p)) add('cdiVice');
+      else if (/纪委常委|监委委员/.test(p)) add('cdiMember');
+      else if (/人大常委会副主任|人大副主任/.test(p)) add('npcVice');
       else if (/人大常委会主任/.test(p) && !/副/.test(p)) add('npcChair');
+      else if (/人大秘书长/.test(p)) add('npcSecGen');
+      else if (/政协副主席/.test(p)) add('cppccVice');
       else if (/政协主席/.test(p) && !/副/.test(p)) add('cppccChair');
+      else if (/政协秘书长/.test(p)) add('cppccSecGen');
+      else if (/政府副秘书长/.test(p)) add('govSecGen');
       else if (/政府秘书长|办公厅主任/.test(p)) add('govSecGen');
+      else if (/人民法院副院长|法院副院长/.test(p)) add('courtVice');
       else if (/人民法院院长/.test(p)) add('courtPres');
+      else if (/人民检察院副检察长|检察院副检察长/.test(p)) add('procVice');
       else if (/人民检察院检察长/.test(p)) add('procChief');
+      else if (/总工会主席|工会主席/.test(p)) add('unionChair');
+      else if (/团委书记/.test(p)) add('youthSec');
+      else if (/妇联主席/.test(p)) add('womenChair');
+      else if (/工商联主席/.test(p)) add('ficChair');
       else if (/常务副/.test(p)) add('exec');
-      else if (/副(省长|市长|县长|区长|州长|盟长|专员)/.test(p)) add(/常委/.test(t) ? 'depGov1' : 'depGov2');
+      else if (/副(省长|市长|县长|区长|州长|盟长|专员)/.test(p)) add(/常委/.test(t) ? 'depGov1' : 'depGov');
       else if (/(省长|市长|县长|区长|州长|盟长|专员|自治区主席)$/.test(p)) add('govHead');
       else if (/(党委|省委|市委|县委|区委|州委|盟委)书记$/.test(p)) add('sec');
       else if (/副书记/.test(p) && !hasGovHead && !hasExec) add('depSec');
@@ -35847,11 +35921,46 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     if (key === 'sec' || key === 'govHead') return lv >= 7 ? 'province' : lv >= 5 ? 'city' : 'district';
     return lv >= 7 ? 'province' : lv >= 5 ? 'city' : 'district';
   }
+  var SEAT_GROUPS = { cppccVice: ['cppccVice1', 'cppccVice2', 'cppccVice3'],
+    npcVice: ['npcVice1', 'npcVice2', 'npcVice3'],
+    cdiVice: ['cdiVice1', 'cdiVice2'], cdiMember: ['cdiMember1', 'cdiMember2'],
+    depGov: ['depGov2', 'depGov3', 'depGov4'] };
+  function resolveSeatKey(g, sc, group, title, allKeys) {
+    var cands = SEAT_GROUPS[group];
+    if (!cands) return group;
+    /* 统战部长兼政协副主席固定第三席（兼任席），不抢专职副主席席位 */
+    if (group === 'cppccVice' && allKeys.indexOf('unitedMin') >= 0) return 'cppccVice3';
+    var pos = (g.player && g.player.position) || {};
+    var saved = pos.__seatChoice;
+    if (saved && saved.scope === sc && saved.group === group &&
+        saved.title === title && cands.indexOf(saved.key) >= 0) return saved.key;
+    var area = sc === 'district' ? pos.county : sc === 'city' ? pos.city : pos.province;
+    var posts = (g.vac && g.vac.posts) ? Object.values(g.vac.posts) : [];
+    function postOf(k) {
+      return posts.find(function (x) {
+        return x.scope === sc && x.key === k && (!area || x.area === area ||
+          (x.path || '').indexOf(area) >= 0);
+      });
+    }
+    var pick = null;
+    cands.forEach(function (k) { var x = postOf(k);
+      if (!pick && x && x.holderId === 'player') pick = k; });
+    if (!pick) cands.forEach(function (k) { var x = postOf(k);
+      if (!pick && x && /空缺|待补|暂缺/.test(x.status || '')) pick = k; });
+    if (!pick) pick = cands[0];
+    try { pos.__seatChoice = { scope: sc, group: group, title: title, key: pick }; } catch (e) {}
+    return pick;
+  }
   function playerSeatSet(g) {
     var set = {}; /* scope|key -> title */
-    playerTitles(g).forEach(function (t) {
-      titleKeys(t).forEach(function (k) {
-        var sc = scopeOfPlayer(g, k);
+    var titles = playerTitles(g);
+    var allKeys = [];
+    titles.forEach(function (t) { titleKeys(t).forEach(function (k) {
+      if (allKeys.indexOf(k) < 0) allKeys.push(k); }); });
+    titles.forEach(function (t) {
+      titleKeys(t).forEach(function (k0) {
+        var sc = scopeOfPlayer(g, k0);
+        var k = resolveSeatKey(g, sc, k0, t, allKeys);
         if (!set[sc + '|' + k]) set[sc + '|' + k] = t;
       });
     });
