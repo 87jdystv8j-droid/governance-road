@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest11',
+  buildId: '20261226-grouptest12',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T09:39:00Z'
+  expiresAt: '2026-12-26T09:46:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -34487,8 +34487,8 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
   /* ---------- 全局返回 / history ---------- */
   var MORE_PAGES = ['market', 'rank', 'chron', 'web', 'faction', 'city', 'county',
     'people', 'social', 'appoint', 'discipline', 'transfer', 'project', 'archive',
-    'career', 'second', 'map', 'plan', 'tutor', 'updates'];
-  var MAIN_PAGES = ['task', 'gov', 'org', 'life', 'more', 'home'];
+    'career', 'second', 'map', 'tutor', 'updates'];
+  var MAIN_PAGES = ['task', 'gov', 'org', 'plan', 'life', 'more', 'home'];
   var PAGES = MORE_PAGES.concat(['人物卡弹窗', '设置弹窗', '组织下设展开', '岗位动态',
     '含权量表', '入仕登记', '选岗', '婚恋流程弹窗', '卡密激活页', '政府网站', '履历纪事']);
   var stack = [];
@@ -34530,7 +34530,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
   function syncBtn() {
     var c = context();
     var show = !c.modal && !c.entry && !c.auth && !c.cover && !c.rel && !document.querySelector('.orgFilter') && /* FIX3E F10 组织页只用面包屑行返回，悬浮胶囊不叠筛选行 */
-      (c.secondary || c.job || c.orgSub);
+      (MAIN_PAGES.indexOf(c.page) < 0 && (c.secondary || c.job || c.orgSub));
     btn.classList.toggle('on', !!show);
     document.body.classList.toggle('navBackOn', !!(show && c.secondary && !c.job));
     if (show) {
@@ -37458,8 +37458,11 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         if (row.lastElementChild !== close) row.appendChild(close);
       }
     });
+    var __mainPg = ['task','gov','org','plan','life','more','home'].indexOf(window.__PAGE || '') >= 0;
     document.querySelectorAll('button,a').forEach(function (el) {
       if (el.closest('#modalHost')) return;
+      if (el.id === 'navBackBtn') { if (__mainPg) el.classList.remove('on'); return; }
+      if (__mainPg && (el.classList.contains('f3jBackX') || el.hasAttribute('data-orgclose'))) { el.remove(); return; }
       var t = (el.textContent || '').trim().replace(/\s+/g, '');
       if (/^‹?返回(组织架构|上一级|首页|列表)?$/.test(t) ||
           el.hasAttribute('data-gwback') || el.hasAttribute('data-back')) {
@@ -46951,5 +46954,95 @@ document.addEventListener('click', function (e) {
 .jp-card{box-sizing:border-box!important;width:100%!important}
 #apptNoticeModal select{font-size:12px!important;padding:0 4px!important}
 </style>
+<style id="rel-simple-css">
+.relSimplePage{width:100%;box-sizing:border-box}
+.relSimplePage+.card{display:none!important}
+.relSimplePage #b27PersonnelCard,.relSimplePage #favorCard{display:none!important}
+.relSimpleHead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.relSimpleHead h2{flex:1;text-align:center;font-size:17px;margin:0;color:#2F2A33}
+.relSimpleHead button{width:64px;height:40px;border:1px solid #E7E0D4;background:#FFFDF8;border-radius:10px;font:inherit;font-size:13px;color:#6D5BD6;cursor:pointer}
+.relSimpleSec{background:#FFFDF8;border:1px solid #E7E0D4;border-radius:14px;margin:0 0 10px;overflow:hidden}
+.relSimpleSecHd{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#FAF7F0;border-bottom:1px solid #EDE6DA;font-size:14px;color:#2F2A33;box-sizing:border-box}
+.relSimpleSecHd span{margin-left:auto;font-size:11px;color:#8A827B}
+.relSimpleRow{width:100%;height:56px;min-height:56px;max-height:56px;display:grid;grid-template-columns:36px minmax(0,1fr) 54px;align-items:center;gap:9px;padding:0 12px;border:0;border-top:1px solid #F0E9DC;background:#FFFDF8;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;overflow:hidden}
+.relSimpleRow:first-of-type{border-top:0}
+.relSimpleRow .av{width:36px;height:36px;line-height:0;overflow:hidden;border-radius:8px}
+.relSimpleRow .av img{width:36px!important;height:36px!important;object-fit:cover}
+.relSimpleRow .main{min-width:0}
+.relSimpleRow .nm{display:block;font-size:14px;line-height:20px;color:#2F2A33;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.relSimpleRow .tt{display:block;font-size:12px;line-height:18px;color:#8A827B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.relSimpleRow .fav{text-align:right;font-size:12px;line-height:18px;color:#6D5BD6;white-space:nowrap}
+.relSimpleRow .fav small{display:block;font-size:10px;color:#8A827B}
+.relSimpleEmpty{height:56px;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:#8A827B;box-sizing:border-box}
+</style>
+<script>
+/* 人物关系页简单框架：直接领导/班子同级/下属团队/家庭四区 */
+(function () {
+  function esc2(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function favorOf(g, x) {
+    if (x.rel === 'family' || x.__family) return { label: '亲情', value: Math.round(x.kin != null ? x.kin : (x.favor || 0)) };
+    var v = (g.favorById && x.personId && g.favorById[x.personId] != null) ? g.favorById[x.personId] : x.favor;
+    return { label: '好感', value: v == null ? '—' : Math.round(v) };
+  }
+  function row(g, x) {
+    var f = favorOf(g, x);
+    var title = x.title || x.role || x.relation || '';
+    try { if (window.RELMAP && RELMAP.normalizePostTitle) title = RELMAP.normalizePostTitle(title); } catch (e) {}
+    var age = null;
+    try { age = window.RELMAP && RELMAP.ageOf ? RELMAP.ageOf(g, x) : x.age; } catch (e) { age = x.age; }
+    var av = window.AV ? AV.box(x.name || '', { size: 36, age: age, sex: x.sex, personId: x.personId }) : esc2((x.name || '?')[0]);
+    return '<button type="button" class="relSimpleRow" data-fixperson="' + encodeURIComponent(x.personId || '') + '">' +
+      '<span class="av">' + av + '</span>' +
+      '<span class="main"><span class="nm">' + esc2(x.name || '') + '</span>' +
+      '<span class="tt">' + esc2(title) + '</span></span>' +
+      '<span class="fav"><small>' + f.label + '</small>' + f.value + '</span></button>';
+  }
+  function sec(g, title, list, empty) {
+    return '<section class="relSimpleSec"><div class="relSimpleSecHd">' + title +
+      '<span>' + list.length + '人</span></div>' +
+      (list.length ? list.map(function (x) { return row(g, x); }).join('')
+        : '<div class="relSimpleEmpty">' + empty + '</div>') + '</section>';
+  }
+  window.renderPeoplePage = function (g) {
+    document.body.classList.add('relFull');
+    var list = [];
+    try { list = (window.RELMAP ? RELMAP.roster(g).list : []) || []; } catch (e) {}
+    var byRel = function (r) { return list.filter(function (x) { return x.rel === r; }); };
+    var leader = null;
+    try { leader = window.FAVOR2 ? FAVOR2.leader(g) : null; } catch (e) {}
+    var direct = leader ? list.filter(function (x) { return x.personId === leader.personId; }) : [];
+    if (leader && !direct.length) direct = [{ personId: leader.personId, name: leader.name, title: leader.title, sex: leader.sex, age: leader.age }];
+    var directId = direct.length ? direct[0].personId : '';
+    var seen = {};
+    var peers = byRel('up').concat(byRel('peer')).filter(function (x) {
+      if (!x.personId || x.personId === directId || seen[x.personId]) return false;
+      seen[x.personId] = 1; return true;
+    });
+    var down = byRel('down');
+    var family = byRel('family').slice();
+    var famSeen = {};
+    family.forEach(function (x) { if (x.personId) famSeen[x.personId] = 1; });
+    var spouse = g.player && g.player.spouse;
+    if (spouse && spouse.personId && !famSeen[spouse.personId])
+      family.unshift({ personId: spouse.personId, name: spouse.name, title: spouse.title || spouse.role || '配偶', sex: spouse.sex, age: spouse.age, __family: true, kin: spouse.kin });
+    else if (!spouse && window.ROM && ROM.partnerPerson) {
+      try {
+        var partner = ROM.partnerPerson(g);
+        if (partner && partner.personId && !famSeen[partner.personId])
+          family.unshift({ personId: partner.personId, name: partner.name, title: partner.title || partner.role || '恋爱对象', sex: partner.sex, age: partner.age, __family: true, kin: partner.kin });
+      } catch (e) {}
+    }
+    return '<div id="relPage" class="relSimplePage">' +
+      '<div class="relSimpleHead"><button type="button" data-relback="1" aria-label="返回">‹</button>' +
+      '<h2>人物关系</h2><button type="button" data-relclose="1">关闭</button></div>' +
+      sec(g, '直接领导', direct, (g.player && (g.player.level || 0) >= 8) ? '无直接领导（本级最高）' : '直接领导岗位空缺') +
+      sec(g, '班子同级', peers, '暂无班子同级') +
+      sec(g, '下属团队', down, '暂无下属') +
+      sec(g, '家庭', family, '暂无家庭成员') +
+      '</div>';
+  };
+})();
+</script>
 </body>
 </html>
