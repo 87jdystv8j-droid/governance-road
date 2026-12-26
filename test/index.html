@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest6',
+  buildId: '20261226-grouptest7',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T09:00:00Z'
+  expiresAt: '2026-12-26T08:59:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -28926,9 +28926,10 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       saveRender(); return;
     }
     if ((el = closest('[data-vacgoto]'))) {
-      window.__vacView = true;
       var orgBtn = document.querySelector('[data-maintab="org"]');
-      if (orgBtn) orgBtn.click(); else saveRender();
+      if (orgBtn) orgBtn.click();
+      window.__vacView = true;
+      saveRender();
       return;
     }
     if ((el = closest('[data-vacfilter]'))) {
@@ -44129,7 +44130,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
   }
 
   /* ===== 任免通知中心(事件文档) + 履历纪事(个人档案) 两层不重复 =====
-     自己+直接领导/团队/班子/配偶任免即时生成正式通知; 岗位动态入口合并至此;
+     自己+直接领导/团队/班子/配偶任免即时生成正式通知; 岗位动态与任免通知分开,互不合并;
      履历只记本人, 每条点回通知原文; 他人问责降职对外中性文案。 */
   var NOTICES = (function () {
     function dateStr(g) { return g.year + '年' + g.month + '月' + (g.day || 1) + '日'; }
@@ -44283,28 +44284,6 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       var list = g.apptNotices.filter(function (n) {
         return tab === 'all' || n.group === tab;
       });
-      var vacLine = '';
-      try {
-        var posts = g.vac && g.vac.posts ? Object.keys(g.vac.posts).map(function (k) {
-          return g.vac.posts[k];
-        }) : [];
-        var pos2 = g.player.position || {};
-        var areas = [pos2.province, pos2.city, pos2.county].filter(Boolean);
-        var vacs = posts.filter(function (p) {
-          return p && /空缺/.test(p.status || '') &&
-            areas.some(function (a) { return p.area === a || String(p.path || '').indexOf(a) >= 0; });
-        }).slice(0, 8);
-        vacLine = '<div style="border-top:1px dashed #E7E0D4;margin-top:12px;padding-top:10px">' +
-          '<b style="font-size:14px">岗位空缺动态（原岗位动态已合并至本中心）</b>' +
-          (vacs.length ? vacs.map(function (p) {
-            return '<p class="sm" style="line-height:1.75;margin:5px 0 0">' +
-              esc((p.area || '') + (p.title || '')) + ' · ' + esc(p.status || '') +
-              (p.hostName ? ' · ' + esc(p.hostName) + '主持工作' : '') +
-              (p.stage ? ' · ' + esc(p.stage) : '') + '</p>';
-          }).join('') : '<p class="sm dim" style="margin:5px 0 0">当前无空缺岗位动态。</p>') +
-          '<button class="btn sm" data-noticevac="1" style="min-height:44px;margin-top:9px">' +
-          '查看空缺岗位明细</button></div>';
-      } catch (e) {}
       var wrap = document.createElement('div');
       wrap.id = 'apptNoticeModal';
       wrap.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(30,25,40,.45);' +
@@ -44326,20 +44305,17 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
         }).join('') + '</div>' +
         (list.length ? list.map(cardHtml).join('')
           : '<p class="sm dim" style="text-align:center;padding:24px 0">该页签暂无任免通知。升职、平调、降职、领导更换与团队补位发生时即时生成。</p>') +
-        vacLine + '</div>';
+        '</div>';
       document.body.appendChild(wrap);
       if (highlightId) {
         var el = wrap.querySelector('[data-noticeid="' + highlightId + '"]');
         if (el) { el.style.outline = '2px solid #6D5BD6'; el.scrollIntoView({ block: 'center' }); }
       }
-      /* 打开即已读: 通知未读与原岗位动态未读同清, 徽标一致归零 */
+      /* 打开即已读: 只清任免通知未读, 岗位动态未读独立保留 */
       setTimeout(function () {
         g.apptNotices.forEach(function (n) {
           if (tab === 'all' || n.group === tab) n.read = true;
         });
-        try {
-          if (g.vac && g.vac.msgs) g.vac.msgs.forEach(function (m) { m.read = true; m.unread = false; });
-        } catch (e) {}
         if (window.save) save();
         updateEntry(g);
       }, 400);
@@ -44444,23 +44420,9 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       }, 700);
       return;
     }
-    if (e.target.closest('[data-noticevac]')) {
-      var m5 = document.getElementById('apptNoticeModal'); if (m5) m5.remove();
-      window.__noticeVacPass = 1;
-      var vb2 = document.querySelector('[data-vacview]');
-      if (vb2) vb2.click();
-      setTimeout(function () { window.__noticeVacPass = 0; }, 600);
-      return;
-    }
     if (e.target.closest('[data-noticeperson]')) {
       var m4 = document.getElementById('apptNoticeModal'); if (m4) m4.remove();
       return;
-    }
-    /* 岗位动态入口合并: 点组织页岗位动态先开任免通知中心(空缺明细仍可从组织子视图进) */
-    var vb = e.target.closest('[data-vacview]');
-    if (vb && !window.__noticeVacPass) {
-      e.preventDefault(); e.stopPropagation();
-      NOTICES.open(g, 'all');
     }
   }, true);
 
