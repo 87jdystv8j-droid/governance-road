@@ -43480,7 +43480,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
     if (/副市长/.test(t)) return '中共' + (pos.city || '市') + '委决定提名';
     if (/区委书记|县委书记/.test(t)) return '中共' + (pos.city || '市') + '委决定';
     if (/(区长|县长)/.test(t) && !/(副区长|副县长)/.test(t)) return '中共' + (pos.city || '市') + '委决定提名';
-    if (/副区长|副县长/.test(t)) return '中共' + (pos.county || '区县') + '委决定提名';
+    if (/副区长|副县长/.test(t)) return '中共' + (pos.city || '上级市') + '委决定提名';
     if (lv >= 8) return '中共中央决定';
     if (lv >= 7) return '中共中央批准';
     if (lv >= 5) return '中共' + (pos.province || '省') + '委组织部决定';
@@ -44100,7 +44100,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       try { if (window.__appointOrgan) return __appointOrgan({ toTitle: postName, toLevel: lv }); } catch (e) {}
       try { return B26B27.personnel(g).appointOrgan; } catch (e) { return '党委组织部'; }
     }
-    function docNoOf(g, organ, lv) {
+    function docNoOf(g, organ, lv, issuedDate) {
       var pos = g.player.position || {};
       var pre = '组发';
       if (/中央/.test(organ)) pre = '中组发';
@@ -44108,7 +44108,9 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       else if (lv >= 3) pre = String(pos.city || '市').replace(/市$/, '') + '组发';
       else pre = String(pos.county || pos.city || '区').replace(/[区县市]$/, '') + '组发';
       var seq = (g.apptNotices || []).length + 1;
-      return pre + '〔' + g.year + '〕' + seq + '号';
+      var match = String(issuedDate || '').match(/(?:^|\D)(\d{4})(?:\D|$)/);
+      var year = match ? Number(match[1]) : g.year;
+      return pre + '〔' + year + '〕' + seq + '号';
     }
     function ensure(g) {
       g.apptNotices = g.apptNotices || [];
@@ -44122,7 +44124,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
               : /交流|平调|转任/.test(r.type || '') ? '平调交流' : '任命',
             fromPost: r.from || '—', toPost: r.to || '—',
             reason: /降/.test(r.type || '') ? '考核调整' : /交流|平调/.test(r.type || '') ? '交流轮岗' : '晋升',
-            organ: r.organ || '党委组织部', docNo: docNoOf(g, r.organ || '', r.toLevel || 0),
+            organ: r.organ || '党委组织部', docNo: docNoOf(g, r.organ || '', r.toLevel || 0, r.date),
             date: r.date || dateStr(g), effDate: r.date || dateStr(g), read: true,
             fromLevel: r.fromLevel, toLevel: r.toLevel });
         });
@@ -44137,7 +44139,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       n.date = n.date || dateStr(g); n.effDate = n.effDate || n.date;
       n.organ = (n.organ || organOf(g, n.toPost, n.toLevel != null ? n.toLevel : g.player.level || 0))
         .replace(/决定提名$/, '（提名）').replace(/决定$/, '');
-      n.docNo = n.docNo || docNoOf(g, n.organ, n.toLevel != null ? n.toLevel : g.player.level || 0);
+      n.docNo = n.docNo || docNoOf(g, n.organ, n.toLevel != null ? n.toLevel : g.player.level || 0, n.date);
       n.read = !!n.read;
       g.apptNotices.unshift(n);
       if (g.apptNotices.length > 120) g.apptNotices.length = 120;
@@ -47021,6 +47023,7 @@ html body #colRight:empty{display:none!important}
   }};
 })();
 </script>
+
 <!-- INTERNAL_MAP_PREVIEW_START -->
 <script>
 (function(){
@@ -47046,9 +47049,11 @@ html body #colRight:empty{display:none!important}
  }
  function sync(){
   if(!allowed()){close();if(button){button.remove();button=null;}return;}
-  if(!button){button=document.createElement('button');button.id='internalMapLaunch';button.textContent='地图原型';
-   button.style.cssText='position:fixed;right:10px;top:calc(110px + env(safe-area-inset-top));z-index:85;padding:7px 12px;min-height:40px;border:1px solid #d6c9b4;border-radius:12px;background:#fffaf0;color:#784734;font:14px system-ui;box-shadow:0 2px 9px #0002';
-   button.onclick=open;document.body.appendChild(button);}
+  var col=window.__PAGE==='more'?document.getElementById('colMid'):null;
+  if(button&&(!col||!button.isConnected)){button.remove();button=null;}
+  if(col&&!button){button=document.createElement('button');button.id='internalMapLaunch';button.textContent='地图原型 · 独立预览';
+   button.className='btn wide';button.style.cssText='margin:8px 0;min-height:44px';
+   button.onclick=open;col.prepend(button);}
   if(!opened&&new URLSearchParams(location.search).get('map-preview')==='1'){opened=true;open();}
  }
  setInterval(sync,1500);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync);else sync();
