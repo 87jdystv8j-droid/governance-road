@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest4',
+  buildId: '20261226-grouptest5',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T08:45:00Z'
+  expiresAt: '2026-12-26T08:55:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -17417,6 +17417,8 @@ function seededRand(str) {
       ft.appendChild(el);
     });
     w.querySelector('.x').onclick = closeW;
+    /* 单弹窗: 打开新弹窗先移除旧弹窗, 防双X双标题叠层 */
+    host.querySelectorAll('.modal').forEach(function (m) { m.remove(); });
     host.appendChild(w);
     const _bd = w.querySelector('.bd'); if (_bd) _bd.scrollTop = 0;
     setTimeout(function () { if (window.__linkNames) window.__linkNames(w.querySelector('.bd')); }, 30);
@@ -30755,6 +30757,32 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
           });
         });
       });
+      /* 去重: 同人同职只一行(副书记/县长在党委政府两列各出现一次合并, 兼任并入) */
+      (function () {
+        var chiefOf = function (s) { var m = String(s || '').match(/(省长|市长|县长|区长|州长|旗长)$/); return m ? m[1] : ''; };
+        var out = [];
+        rows.forEach(function (r) {
+          var dup = null;
+          if (r.pid && !r.vac) {
+            dup = out.filter(function (o) {
+              if (!o.pid || o.pid !== r.pid || o.vac) return false;
+              if (o.seat === r.seat) return true;
+              var oc = chiefOf(o.seat.replace(/（.*?）/g, '')), rc = chiefOf(r.seat.replace(/（.*?）/g, ''));
+              if (oc && oc === rc) return true;
+              if (o.seat.indexOf(r.seat) >= 0 || r.seat.indexOf(o.seat) >= 0) return true;
+              var oc2 = (o.conc || []).join('、'), rc2 = (r.conc || []).join('、');
+              if (oc2 && (oc2.indexOf(r.seat) >= 0 || r.seat.indexOf(oc2.split('、')[0]) >= 0)) return true;
+              if (rc2 && (rc2.indexOf(o.seat) >= 0 || o.seat.indexOf(rc2.split('、')[0]) >= 0)) return true;
+              return false;
+            })[0];
+          }
+          if (dup) {
+            if (r.seat.length > dup.seat.length) dup.seat = r.seat;
+            dup.conc = (dup.conc || []).concat(r.conc || []).filter(function (c, i, a) { return a.indexOf(c) === i; });
+          } else out.push(r);
+        });
+        rows = out;
+      })();
       rows.forEach(function (r) {
         var w = lvW[r.level] || 6;
         if (/书记/.test(r.seat) && !/副书记/.test(r.seat)) w += 6;
@@ -46182,11 +46210,17 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     });
     var wrap = document.createElement('div');
     wrap.className = 'cardTabPanes';
+    /* 禁滑动位移动画: 只允许纵向滚动, 横向手势仅作切换触发, 不产生位移/橡皮筋双影 */
+    wrap.style.cssText = 'touch-action:pan-y;overscroll-behavior-x:none;background:#FFFDF8;' +
+      'transition:none!important;animation:none!important;transform:none!important';
+    modal.classList.add('personCardModal');
     var paneEls = panes.map(function (pn) {
       var d = document.createElement('div');
-      d.className = 'cardTabPane';
+      d.className = 'cardTabPane pane-' + (pn.name === '档案' ? 'archive' : pn.name === '关系' ? 'relation' : 'resume');
+      d.style.cssText = 'transition:none!important;animation:none!important;transform:none!important;' +
+        'opacity:1!important;background:#FFFDF8';
       pn.nodes.forEach(function (n) { d.appendChild(n); });
-      wrap.appendChild(d);
+      d.querySelectorAll('.fxNew').forEach(function (n) { n.classList.remove('fxNew'); });
       return d;
     });
     body.innerHTML = '';
@@ -46195,7 +46229,11 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
     var idx = 0;
     function show(i) {
       idx = Math.max(0, Math.min(panes.length - 1, i));
-      paneEls.forEach(function (d, j) { d.style.display = j === idx ? '' : 'none'; });
+      /* 瞬间替换: DOM中只保留当前一层, 其余页签节点全部摘除, 无双层重影 */
+      if (wrap.firstChild !== paneEls[idx] || wrap.childNodes.length !== 1) {
+        wrap.innerHTML = '';
+        wrap.appendChild(paneEls[idx]);
+      }
       tabBtns.forEach(function (b, j) {
         b.style.background = j === idx ? 'var(--primary,#6D5BD6)' : '';
         b.style.color = j === idx ? '#fff' : '';
@@ -46203,17 +46241,22 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
       modal.__tabIdx = idx;
     }
     tabBtns.forEach(function (b, i) { b.onclick = function () { show(i); }; });
-    var sx = null, sy = null;
+    var sx = null, sy = null, swiped = false;
     wrap.addEventListener('touchstart', function (e) {
-      var t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY;
+      var t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; swiped = false;
     }, { passive: true });
-    wrap.addEventListener('touchend', function (e) {
-      if (sx == null) return;
+    wrap.addEventListener('touchmove', function (e) {
+      if (sx == null || swiped) return;
       var t = e.changedTouches[0];
       var dx = t.clientX - sx, dy = t.clientY - sy;
-      sx = null;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) show(idx + (dx < 0 ? 1 : -1));
-    }, { passive: true });
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) e.preventDefault();
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        swiped = true;
+        show(idx + (dx < 0 ? 1 : -1)); /* 只触发切换, 内容不跟随手指位移 */
+      }
+    }, { passive: false });
+    wrap.addEventListener('touchend', function () { sx = null; swiped = false; }, { passive: true });
+    wrap.addEventListener('touchcancel', function () { sx = null; swiped = false; }, { passive: true });
     show(0);
   }
   var _open = window.openPersonCard;
@@ -46402,9 +46445,11 @@ html body .orgSecPerson .orgDepPost{white-space:nowrap;overflow:hidden;text-over
 </script>
 
 <style id="org-ghost-rootfix">
-/* 组织跳码根治: 身份条常驻不消失 */
-html body.orgImmersive #game .top,html body #game .top{display:block!important;visibility:visible!important;opacity:1!important;
-  position:sticky!important;top:0!important;z-index:60!important;background:#F4F1EC!important}
+/* 组织跳码根治: 身份条不sticky随页滚(吸顶合成层是真机双影主因), 只保留一份 */
+html body.orgImmersive #game .top{position:static!important;top:auto!important;z-index:auto!important;
+  display:block!important;visibility:visible!important;opacity:1!important;background:#F4F1EC!important;
+  transition:none!important;animation:none!important;transform:none!important;will-change:auto!important}
+html body #game .top{transition:none!important;animation:none!important}
 html body #setup.hidden{display:none!important}
 /* 禁content-visibility/虚拟占位: 滚动不跳位 */
 html body .orgGroup,html body .f04Group,html body .orgLeader,html body .orgStaff,html body .orgVacCard,
@@ -46413,8 +46458,13 @@ html body [data-orgdeptwrap],html body .orgDeptExpand,html body .orgSecWrap{
 /* 组织页/人物卡禁过渡动画: 中间帧单层无双影 */
 html body.orgImmersive *,html body.orgImmersive *::before,html body.orgImmersive *::after,
 html body .modal,html body .modal .box,html body .cardTabPane,html body .cardTabBar *{
+  transition:none!important;animation:none!important;content-visibility:visible!important;
+  contain-intrinsic-size:none!important;will-change:auto!important}
+html body .cardTabPane{position:static!important;transform:none!important;opacity:1!important;background:#FFFDF8!important}
+html body .personCardModal .bd,html body .cardTabPanes{touch-action:pan-y!important;overscroll-behavior-x:none!important;
+  transition:none!important;animation:none!important;transform:none!important}
+html body .cardTabPanes,html body .cardTabPane,html body .cardTabPane *{
   transition:none!important;animation:none!important}
-html body .cardTabPane{position:static!important;transform:none!important;opacity:1!important}
 html body .modal .box{transform:none!important;opacity:1!important;box-shadow:0 10px 30px rgba(60,45,20,.18)!important}
 /* 空缺统一组件: 常委名单/机构行/展开层同一灰虚线头像+空缺+职务+主持人, 同字号不裁切 */
 html body .orgVacAv,html body .orgVacAv.sm{width:34px!important;height:34px!important;min-width:34px!important;
@@ -46488,11 +46538,54 @@ html body .visAv{display:flex!important;align-items:center!important;justify-con
 html body .visAv img,html body .visAv>span{border-radius:50%!important;object-fit:cover!important;
   display:block!important;margin:auto!important}
 html body .cardTabBar{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+/* 人物卡三页同框架(以档案kv行为准): 定宽标签列/等高行/值右对齐/省略号 */
+html body .pane-relation>div,html body .pane-resume .careerDetail{
+  background:#FFFDF8!important;border:0!important;border-radius:0!important;padding:0!important}
+html body .pane-relation [data-cardname]{
+  display:flex!important;align-items:center!important;gap:5px!important;height:34px!important;
+  min-height:34px!important;max-height:34px!important;box-sizing:border-box!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  border:0!important;border-bottom:1px dotted rgba(91,59,111,.12)!important;border-radius:0!important;
+  padding:0 2px!important;font-size:12px!important;background:transparent!important}
+html body .pane-relation [data-cardname] b{flex:0 0 52px!important;width:52px!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-weight:400!important}
+html body .pane-relation [data-cardname] span{flex:1 1 auto!important;min-width:0!important;
+  text-align:right!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+html body .pane-relation div:has(>[data-cardname]){display:block!important}
+html body .pane-resume .careerDetail{margin:0!important}
+html body .pane-resume .careerDetail>div{display:flex!important;gap:6px!important;
+  min-height:30px!important;align-items:center!important;padding:3px 2px!important;box-sizing:border-box!important;
+  border-bottom:1px dotted rgba(91,59,111,.12)!important;font-size:12px!important;line-height:1.45!important}
+html body .pane-resume .careerDetail>div>span:first-child{flex:0 0 76px!important;width:76px!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 </style>
 <script>/* 组织展开局部切换 + 人物卡关闭去重 */
 (function(){
   if(window.__orgGhostFix)return; window.__orgGhostFix=true;
   document.addEventListener('click',function(e){
+    /* 全部展开/收起: 局部切换hidden, 零整页重渲染, 滚动位置不动 */
+    var allBtn=e.target&&e.target.closest?e.target.closest('[data-orgall]'):null;
+    if(allBtn){
+      var group=allBtn.closest('[data-orggroup]')||allBtn.closest('.orgGroup')||document;
+      var bodies=group.querySelectorAll('[data-orgdeptbody]');
+      if(bodies.length){
+        e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+        var anyClosed=false;
+        bodies.forEach(function(b){if(b.hidden)anyClosed=true;});
+        window.__orgOpen=window.__orgOpen||{};
+        bodies.forEach(function(b){
+          b.hidden=!anyClosed;
+          var wrap=b.closest('[data-orgdeptwrap]');
+          var rowEl=wrap?wrap.querySelector('[data-orgdept]'):null;
+          if(rowEl){
+            window.__orgOpen[rowEl.getAttribute('data-orgdept')]=anyClosed;
+            var right=rowEl.querySelector('.orgDeptRight');
+            if(right)right.textContent=right.textContent.replace(/[▴▾]\s*$/,anyClosed?'▴':'▾');
+          }
+        });
+        return;
+      }
+    }
     var row=e.target&&e.target.closest?e.target.closest('[data-orgdept]'):null;
     if(row&&!e.target.closest('[data-depthead],[data-orgvac]')){
       var wrap=row.closest('[data-orgdeptwrap]');
@@ -46517,7 +46610,16 @@ html body .cardTabBar{width:100%!important;max-width:100%!important;box-sizing:b
     }
   },true);
   var mo=new MutationObserver(function(){
+    /* 双X双标题清理: 只留最后一个弹窗/一个X/一个标题 */
+    var modals=document.querySelectorAll('#modalHost .modal');
+    for(var i=0;i<modals.length-1;i++)modals[i].remove();
     var modal=document.querySelector('#modalHost .modal');
+    if(modal){
+      var xs=modal.querySelectorAll('.hd .x');
+      for(var j=1;j<xs.length;j++)xs[j].remove();
+      var hs=modal.querySelectorAll('.hd h3');
+      for(var k=1;k<hs.length;k++)hs[k].remove();
+    }
     if(modal&&modal.querySelector('.x')){
       modal.querySelectorAll('.ft button').forEach(function(b){
         if((b.textContent||'').trim()==='关闭'&&b.style.display!=='none')b.style.display='none';
