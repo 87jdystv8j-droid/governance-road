@@ -230,6 +230,20 @@ window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
   Storage.prototype.setItem = function (k, v) {
     if (isSaveKey(k)) { v = stripCaches(v);
       if (Object.keys(pending).length) window.__F3J_FLUSH_COMPRESS__(); }
+    /* 新写入先完成无损校验，再原子替换。失败时保留原槽。 */
+    if (this === window.localStorage && isSaveKey(k) && typeof v === 'string' &&
+        v.length >= 20000 && !window.__F3J_Z.isCompressed(v)) {
+      var packed = compressStr(v);
+      if (decompressStr(packed) !== v) throw new Error('存档压缩校验失败，原档已保留');
+      if (packed.length < v.length) {
+        rawSet.call(this, k, packed);
+        window.__F3J_LAST_WRITE__ = { key:k, plainBytes:enc.encode(v).length,
+          storedBytes:enc.encode(packed).length, storageBytes:packed.length*2 };
+        window.__F3J_SAVE_STATS__.writes++;
+        window.__F3J_SAVE_STATS__.compressed++;
+        return;
+      }
+    }
     rawSet.call(this, k, v);
     if (this === window.localStorage && isSaveKey(k) &&
         typeof v === 'string' && v.length >= 20000 &&
@@ -17454,6 +17468,10 @@ function seededRand(str) {
       if (typeof obj.npcMeta[pid] === 'string')
         obj.npcMeta[pid] = { identityId: obj.npcMeta[pid] };
     });
+    if (obj && obj.__av60 && obj.__av60.indexOmitted && window.AV60 && AV60.migrate) {
+      delete obj.__av60.indexOmitted;
+      AV60.migrate(obj);
+    }
     return obj;
   };
   window.__saveBytesOf = function (json) {
@@ -17576,68 +17594,18 @@ function seededRand(str) {
     if (window.__checkTabLock && window.__checkTabLock()) return false;
     try {
       const _stringify = () => JSON.stringify(G, function (k, v) {
-        if (k === 'npcMeta' && v && typeof v === 'object') {
-          const out = {};
-          Object.keys(v).forEach(function (pid) {
-            const m = Object.assign({}, v[pid]);
-            delete m.avatarSeed; delete m.avatarOrgId;
-            delete m.personality; delete m.values; delete m.createdAbs;
-            if (m.kin && !Object.keys(m.kin).length) delete m.kin;
-            if (Array.isArray(m.moves) && !m.moves.length) delete m.moves;
-            const ks = Object.keys(m);
-            out[pid] = (ks.length === 1 && ks[0] === 'identityId') ? m.identityId : m;
-          });
-          return out;
-        }
-        if (k.indexOf('__') === 0 || k === 'romPool' || k === 'candidates') return undefined; /* 全部__缓存可重算不入档 */
-        if (k === 'posts' && v && typeof v === 'object' && this && this.chronicle) {
-          /* 默认在岗且无历史的岗位读档由VAC.ensure按底册重建,不入档 */
-          const out = {};
-          Object.keys(v).forEach(function (pid) {
-            const post = v[pid];
-            if (post && post.status === '在岗' && !(post.former && post.former.length)
-                && !post.stage && !post.hostId) return;
-            out[pid] = post;
-          });
-          return out;
-        }
-        /* B17 存档瘦身: vac.posts 可再生字段(qual/organ/spec/模板)不落盘, 读档 VAC.ensure 回填;
-           holderSnap 只留年龄/级别/身份, former 只留最近3任。 */
-        if (v && typeof v === 'object' && v.postId && v.kind && 'holderSnap' in v) {
-          const c = Object.assign({}, v);
-          delete c.qual; delete c.organ; delete c.spec; delete c.level; delete c.duty;
-          delete c.scope; delete c.area; delete c.path; delete c.key;
-          delete c.levelNum; delete c.holderName;
-          if (c.status === '在岗') delete c.status;
-          if (Array.isArray(c.former) && !c.former.length) delete c.former;
-          delete c.mainTemplate; delete c.concTemplate;
-          ['vacReason','vacDate','hostId','hostName','hostTitle','stage'].forEach(function (f) {
-            if (!c[f]) delete c[f]; });
-          ['stageIdx','fillAfterWeek','retireWarnWeek'].forEach(function (f) {
-            if (!c[f]) delete c[f]; });
-          if (!c.concurrentSeat) delete c.concurrentSeat;
-          if (c.quota === 1) delete c.quota;
-          if (Array.isArray(c.former) && c.former.length > 3) c.former = c.former.slice(0, 3);
-          if (c.holderSnap) c.holderSnap = { personId: c.holderSnap.personId, name: c.holderSnap.name,
-            sex: c.holderSnap.sex, age: c.holderSnap.age, level: c.holderSnap.level,
-            levelNum: c.holderSnap.levelNum, isPlayer: c.holderSnap.isPlayer };
-          return c;
-        }
-        return v; });
+        /* 仅排除明确可重建的根级缓存，保留人员、任免与履历原始数据。 */
+        if (this === G && ['__gwCache','__regCache','__roster','__orgX2','__rankV'].indexOf(k) >= 0)
+          return undefined;
+        /* 头像索引由 npcMeta 重建，迁移记录和溢出记录保留。 */
+        if (this === G && k === '__av60' && v && v.v === 2)
+          return { v: 2, indexOmitted: true, moves: v.moves || [], overflow: v.overflow || [] };
+        return v;
+      });
       let json = _stringify();
       let bytes = window.__saveBytesOf(json);
-      if (bytes > 300 * 1024) {
-        window.__compactSave(false);
-        json = _stringify(); bytes = window.__saveBytesOf(json);
-        if (bytes > 300 * 1024) {
-          window.__compactSave(true);
-          json = _stringify(); bytes = window.__saveBytesOf(json);
-        }
-        window.__lastSaveCompacted = { at: Date.now(), bytes: bytes,
-          trimmed: window.__lastCompactTrimmed || 0 };
-      }
-      window.__lastSaveBytes = bytes;
-      window.__warnSaveSize(bytes);
+      /* 保留履历、关系与日志。存储层执行无损压缩。 */
+      window.__F3J_LAST_WRITE__ = null;
       /* 冲突守卫：已有已就任正式档且身份不同、未经玩家确认替换 -> 不写正式槽 */
       try {
         const _existRaw = localStorage.getItem(SAVE);
@@ -17667,25 +17635,13 @@ function seededRand(str) {
       try {
         localStorage.setItem(SAVE, json);
       } catch (e1) {
-        if (!e1 || e1.name !== 'QuotaExceededError') throw e1;
-        /* 配额满自动瘦身重试: 先清旧保留槽腾空间, 强精简后重试, 不让玩家清浏览器数据 */
-        try {
-          const prevKeys = [];
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && k.indexOf('fy_v2_save_prev_') === 0) prevKeys.push(k);
-          }
-          try { localStorage.removeItem('av60_assign_v2'); } catch (e3) {}
-          prevKeys.sort().slice(0, Math.max(0, prevKeys.length - 2))
-            .forEach(k => localStorage.removeItem(k));
-        } catch (e2) {}
-        window.__compactSave(true);
-        json = _stringify(); bytes = window.__saveBytesOf(json);
-        window.__lastSaveBytes = bytes;
-        window.__lastSaveCompacted = { at: Date.now(), bytes: bytes,
-          trimmed: window.__lastCompactTrimmed || 0, quotaRetry: true };
-        localStorage.setItem(SAVE, json);
+        throw e1; /* 保留原槽与备份，由现有失败提示引导备份 */
       }
+      const packedInfo = window.__F3J_LAST_WRITE__;
+      const plainBytes = bytes;
+      bytes = packedInfo ? packedInfo.storageBytes : bytes;
+      window.__lastSaveBytes = bytes;
+      window.__warnSaveSize(bytes);
       _logWrite(SAVE, json);
       window.__allowReplaceSave = false; /* FIX3E F1 替换授权一次性，用后失效 */
       /* 记录元信息：时间、大小、版本、写锁序列号 */
@@ -17693,7 +17649,7 @@ function seededRand(str) {
         const _seq = (window.__knownSaveSeq || 0) + 1;
         localStorage.setItem(SAVE + SAVE_META, JSON.stringify({
           at: Date.now(),
-          size: bytes,
+          size: bytes, plainBytes: plainBytes, encoding: packedInfo ? 'F3JZ1' : 'json',
           seq: _seq, tabId: window.__tabId,
           year: G.year, month: G.month, day: G.day,
           name: G.player && G.player.name,
@@ -30673,11 +30629,19 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     return [rank || per.level, per.age ? per.age + '岁' : '', per.sex, per.edu,
       majorCat(per.major), bgTag(per)].filter(Boolean).join('·');
   }
-  function staffRowsOf(g, d, sc) {
+  /* 每个游戏存档按属地、机构、内设机构建立固定人员名册。 */
+  var staffBooks = new WeakMap();
+  function staffBook(g) {
+    var b = staffBooks.get(g);
+    if (!b) { b = { sections: new Map(), people: new Map(), leaders: new Map() }; staffBooks.set(g, b); }
+    return b;
+  }
+  function staffKey(d, sc) { return [d.name, sc.name].join('|'); }
+  function generateStaffRows(g, d, sc, area, scope) {
     var surn = '王李张刘陈杨黄周吴徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武莫贺赖龚文';
     var givenM = ['伟','强','磊','军','洋','勇','艳','杰','涛','明','超','雪','晨','浩','子豪','一鸣','建国','志强','海峰','文博','天宇','子健','俊杰','晓东','鹏飞','春生','国庆','永强','振华','立新'];
     var givenF = ['芳','娜','敏','静','丽','强','磊','洋','艳','娟','涛','明','雪','晨','婷','佳怡','子涵','雨桐','欣怡','梓萱','一诺','思远','晓梅','春梅','秀英','桂兰','玉珍','红霞','美玲','雪梅'];
-    var seedStr = String((g && g.seed) || '') + '|' + d.name + '|' + sc.name;
+    var seedStr = [g.seed || '', scope, area, d.name, sc.name].join('|');
     var h = 0; for (var i = 0; i < seedStr.length; i++) h = (h * 31 + seedStr.charCodeAt(i)) >>> 0;
     function rnd() { h = (h * 1103515245 + 12345) >>> 0; return h / 4294967296; }
     var n = 3 + Math.floor(rnd() * 3), out = [], used = {};
@@ -30690,20 +30654,45 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       var age = 24 + Math.floor(rnd() * 22);
       var title = age < 28 ? '二级科员' : '一级科员';
       if (rnd() < 0.12) title = '办事员';
-      out.push({ personId: 'staff|' + d.name + '|' + sc.name + '|' + j, name: name,
+      out.push({ personId: ['staff', scope, area, d.name, sc.name, j].join('|'), name: name,
         sex: female ? '女' : '男', age: age, edu: rnd() < 0.7 ? '本科' : '大专',
-        title: title, level: title, org: d.name, dept: sc.name, isStaff: true });
+        title: title, level: title, org: d.name, dept: sc.name, scope: scope, area: area,
+        directLeaderId: (sc.person && sc.person.personId) || sc.personId || '',
+        mainPost: { title: sc.name + '·' + title, org: d.name }, isStaff: true });
     }
+    return out;
+  }
+  function prepareStaff(g, x) {
+    var book = staffBook(g), area = x.area || '', scope = x.scope || '';
+    (x.cols || []).forEach(function (col) { (col.depts || []).forEach(function (d) {
+      (d.secs || []).forEach(function (sc) {
+        var key = [scope, area, staffKey(d, sc)].join('|');
+        var rows = book.sections.get(key);
+        if (!rows) { rows = generateStaffRows(g, d, sc, area, scope); book.sections.set(key, rows); }
+        rows.forEach(function (p) {
+          p.directLeaderId = (sc.person && sc.person.personId) || sc.personId || '';
+          book.people.set(p.personId, p); book.leaders.set(p.personId, sc.person || null);
+        });
+      });
+    }); });
+    book.active = { scope: scope, area: area };
+  }
+  function staffRowsOf(g, d, sc) {
+    var book = staffBook(g), active = book.active || {};
+    var out = (book.sections.get([active.scope, active.area, staffKey(d, sc)].join('|')) || []).slice();
     var pos = g && g.player && g.player.position;
-    if (d.mine && pos && pos.sec === sc.name && !/局长|主任|书记|科长|股长|队长|所长/.test(pos.title || ''))
+    if (d.mine && pos && pos.sec === sc.name && !(sc.person && sc.person.isPlayer) &&
+        !/局长|主任|书记|科长|股长|队长|所长/.test(pos.title || ''))
       out.splice(Math.min(1, out.length), 0, { isPlayer: true });
     return out;
   }
+  if (window.REG) REG.staffById = function (g, id) { return staffBook(g).people.get(id) || null; };
+  if (window.REG) REG.staffLeader = function (g, id) { return staffBook(g).leaders.get(id) || null; };
   function staffHtmlOf(g, d, sc) {
     return staffRowsOf(g, d, sc).map(function (st) {
-      if (st.isPlayer) return playerStaffRow(g, d, sc);
+      if (st.isPlayer) return ''; /* 本人已在所属内设机构下显示 */
       return '<button type="button" class="orgDepRow sm orgStaffRow" data-staffcard="' +
-        esc(JSON.stringify(st)) + '">' +
+        esc(st.personId) + '">' +
         (window.AV ? AV.box(st.name, { size: 22, height: 22, sex: st.sex, age: st.age, personId: st.personId }) : '') +
         '<b>' + esc(st.name) + '</b><span class="orgDepPost">' + esc(sc.name + '·' + st.title) + '</span>' +
         '<span class="orgDepInfo">' + esc(st.level + '·' + st.age + '岁·' + st.sex + '·' + st.edu) + '</span></button>';
@@ -30799,14 +30788,9 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
             '<span class="orgDepInfo">' + esc(infoSegs(dep)) + '</span></button>';
         }).join('');
         var staffList = staffRowsOf(g, d, sc);
-        var staffHtml = staffList.map(function (st) {
-          if (st.isPlayer) return playerStaffRow(g, d, sc);
-          return '<button type="button" class="orgDepRow sm orgStaffRow" data-staffcard="' +
-            esc(JSON.stringify(st)) + '">' +
-            (window.AV ? AV.box(st.name, { size: 22, height: 22, sex: st.sex, age: st.age, personId: st.personId }) : '') +
-            '<b>' + esc(st.name) + '</b><span class="orgDepPost">' + esc(sc.name + '·' + st.title) + '</span>' +
-            '<span class="orgDepInfo">' + esc(st.level + '·' + st.age + '岁·' + st.sex + '·' + st.edu) + '</span></button>';
-        }).join('');
+        var ownStaff = d.mine && g.player && g.player.position &&
+          g.player.position.sec === sc.name && !isMe &&
+          !/局长|主任|书记|科长|股长|队长|所长/.test(g.player.position.title || '');
         return '<div class="orgSecWrap"><div class="orgSecRow">' +
           '<span class="orgSecPlate">' + esc(sc.name) +
           '<span class="orgLvPlate">' + esc(sc.rank || per.level || '') + '</span></span>' +
@@ -30820,6 +30804,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
           '</button>' +
           '<button type="button" class="orgSecDepBtn" data-orgsecdep="' + esc(k + '|' + sc.name) +
           '" aria-expanded="false">副职' + deps.length + '·工作人员' + staffList.length + ' ▸</button></div>' +
+          (ownStaff ? '<div class="orgOwnStaff">' + playerStaffRow(g, d, sc) + '</div>' : '') +
           '<div class="orgSecDeps" hidden>' +
           (depList ? '<div class="orgDepLabel">副职</div>' + depList : '') +
           '<div class="orgDepLabel">工作人员</div><div data-staffslot="' +
@@ -30827,7 +30812,6 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       }).join('');
       expandHtml = '<div class="orgDeptExpand" data-orgdeptbody="1"' + (opened ? '' : ' hidden') + '>' + '<div class="orgDepLabel">负责人</div>' + headFull +
         (depRows ? '<div class="orgDepLabel">副职</div>' + depRows : '') +
-        playerStaffCard(g, d, head) +
         '<div class="orgDepLabel">内设机构</div>' + secRows + '</div>';
     }
     return '<div data-orgdeptwrap="1"' + (d.mine ? ' style="border-color:#D9B96A!important;background:#FFFBEF!important"' : '') + '>' +
@@ -30841,6 +30825,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var OX = window.ORGX2;
     var x = OX.build(g);
     if (!x) return '<p class="sm dim">组织架构未加载</p>';
+    prepareStaff(g, x);
     var _vacMode = !!(window.__vacView && window.VAC);
     if (window.__orgTable) {
       var lvW = { '正部级': 100, '副部级': 85, '正厅级': 70, '副厅级': 58, '正处级': 45,
@@ -38043,37 +38028,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       });
 
 
-      /* B24机构成员挂载: 玩家所在机构展开时本人入列, 旧机构不残留 */
-      var g2 = window.G;
-      if (g2 && g2.player && g2.player.position) {
-        var orgFull = String(g2.player.position.org || '');
-        var orgCore2 = orgFull.replace(/^.*?(省|市|区|县|州|盟|旗)/, '');
-        document.querySelectorAll('[data-orgdept]').forEach(function (row) {
-          var dept = (row.getAttribute('data-orgdept') || '').split('|')[1] || '';
-          var sec2 = String(g2.player.position.sec || '');
-          var mine = !!dept && !!orgCore2 &&
-            (dept === orgCore2 || orgFull.endsWith(dept) ||
-             (sec2 && (dept === sec2 || dept.endsWith(sec2) ||
-               sec2.endsWith(dept))));
-          var sib = row.nextElementSibling;
-          var existing = sib && sib.classList &&
-            sib.classList.contains('f3jPlayerMember') ? sib : null;
-          var expanded = /收起|▴/.test(row.textContent);
-          var wrapEl = row.closest('[data-orgdeptwrap]');
-          var hasPlayerCard = !!(wrapEl && wrapEl.querySelector('.isPlayerCard'));
-          if (mine && expanded && !existing && !hasPlayerCard) {
-            var div = document.createElement('div');
-            div.className = 'f3jPlayerMember';
-            div.style.cssText = 'padding:8px 10px;margin:4px 0;' +
-              'background:#F1EDFF;' +
-              'border:1.5px solid #6D5BD6;border-radius:10px;' +
-              'font-size:14px;color:#2F2A33';
-            div.textContent = g2.player.name + '（你） · ' +
-              window.formatPostName(g2.player);
-            row.after(div);
-          } else if ((!mine || !expanded || hasPlayerCard) && existing) existing.remove();
-        });
-      }
+      /* 本人仅在所属内设机构人员行展示，机构层不再插入独立卡片。 */
 
       /* 职务名文本出口: 组织卡/政府网站/人物卡/关系与消息弹窗标题行统一净化
          (区划前缀去重+业务线名剥离, 与formatPostName同规则) */
@@ -39088,12 +39043,9 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
   }
   function silentAutoSave() {
     var before = saveMetaAt(), ok = false;
-    var oldToast = window.toast;
     try {
-      window.toast = function () {};
-      ok = window.__saveNow ? !!__saveNow() : false;
+      ok = typeof window.__saveNow === 'function' ? !!window.__saveNow() : false;
     } catch (e) { ok = false; }
-    window.toast = oldToast;
     var after = saveMetaAt();
     return ok && after && after >= (before || 0);
   }
@@ -39108,8 +39060,8 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     } finally {
       var saved = silentAutoSave();
       var tick = unsavedTick(saved);
-      if (tick.warn && window.toast)
-        toast('已连续3月未成功存档，建议到「更多→存档」手动存一次');
+      if (tick.warn && typeof window.__toast === 'function')
+        window.__toast('已连续3月未成功存档，建议到「更多→存档」手动存一次');
       /* 锁保持650ms：连点20次也只推一月，期间按钮禁用文案推进中… */
       var btn2 = document.getElementById('btnNextWeekBar');
       if (btn2) { btn2.disabled = true; btn2.textContent = '推进中…'; }
@@ -41369,6 +41321,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
     p.doneDate = g.year + '-' + g.month + '-' + g.day;
     p.after = snapshot(g);
     if (window.__toast) __toast('工程竣工验收「' + p.name + '」，已计入辖区数据与省份排行');
+    if (window.MILESTONE) MILESTONE.show('project', p.name, '竣工验收完成，辖区数据已更新。');
     return true;
   }
   function tick(g, force) {
@@ -43216,6 +43169,8 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
         else log(g, '领导好感', 0, '年度考核基本称职（综合分' + Math.round(scoreA) + '），领导好感不变');
         news(g, '年度考核结果：' + gradeA + '（综合分' + Math.round(scoreA) + '），直接领导评价同步记入好感档案' +
           (deltaA ? '（好感' + (deltaA > 0 ? '+' : '') + deltaA + '）' : '（好感不变）') + '。');
+        if (window.MILESTONE) MILESTONE.show('assessment', gradeA,
+          g.year + '年度综合分 ' + Math.round(scoreA) + '，结果已记入履职记录。');
       }
     } catch (e) {}
     /* 试用期转正 */
@@ -43223,6 +43178,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
       p.probationDone = true;
       news(g, '试用期满考核合格，你已转正定级为科员，任职资格与晋升年限自此正常计算。');
       log(g, '任职', 0, '试用期满转正定级');
+      if (window.MILESTONE) MILESTONE.show('probation', '试用期满转正定级', '任职资格与晋升年限开始正常计算。');
     }
     /* 退休提示 */
     if (ageOf(g) >= retireAge(g) && !p.retireNoted) {
@@ -46719,9 +46675,12 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('[data-staffcard]');
   if (!b) return;
   try {
-    var st = JSON.parse(b.getAttribute('data-staffcard'));
-    if (window.__modal && window.renderPersonCard)
-      __modal('人物档案', renderPersonCard(st, {}), [{ label: '关闭' }]);
+    var id = b.getAttribute('data-staffcard');
+    var st = window.REG && REG.staffById ? REG.staffById(window.G, id) : null;
+    if (!st && id && id.charAt(0) === '{') st = JSON.parse(id);
+    if (st && window.openPersonCard) window.openPersonCard(st, {
+      area: st.area, superior: REG.staffLeader ? REG.staffLeader(window.G, id) : null
+    });
   } catch (err) {}
 });
 </script>
@@ -47016,5 +46975,51 @@ html body #colRight:empty{display:none!important}
 #tabBar a[data-maintab="chron"]{min-width:0;white-space:nowrap}
 @media(max-width:380px){#tabBar a[data-maintab="chron"]{font-size:10px!important}}
 </style>
+<style id="milestone-style">
+.milestoneSheet{border:1px solid #e5d8c3;background:#fffaf0;border-radius:14px;padding:16px;overflow:hidden;color:#40382c}
+.milestoneSheet .msBand{height:5px;background:#a84934;border-radius:4px;margin-bottom:16px;transform-origin:left}
+.milestoneSheet .msCaption{font-size:12px;color:#78694f;letter-spacing:1px}
+.milestoneSheet .msTitle{font-size:21px;font-weight:700;margin:6px 0;overflow-wrap:anywhere}
+.milestoneSheet .msSteps{display:flex;gap:7px;margin:16px 0 10px}
+.milestoneSheet .msSteps span{flex:1;min-width:0;border-top:3px solid #ae6244;padding-top:6px;font-size:12px;color:#765a40}
+.milestoneSheet .msNote{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.milestoneSheet.msFull .msBand{animation:msRule .65s ease-out both}
+.milestoneSheet.msFull .msTitle,.milestoneSheet.msFull .msSteps span{animation:msReveal .45s ease-out both}
+.milestoneSheet.msFull .msSteps span:nth-child(2){animation-delay:.12s}
+.milestoneSheet.msFull .msSteps span:nth-child(3){animation-delay:.24s}
+@keyframes msRule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes msReveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.milestoneSheet *{animation:none!important}}
+</style>
+<script>
+/* 仅展示已结算的节点，弹窗等待现有流程结束。 */
+(function(){
+  var pending=[], timer=0;
+  var kinds={project:['工程竣工验收',['施工完成','验收通过','数据更新']],
+    assessment:['年度考核结果',['考核结算','结果确认','记录归档']],
+    probation:['转正定级',['试用期满','考核合格','转正定级']]};
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function flush(){
+    timer=0;
+    if(!pending.length)return;
+    if(!window.__modal || document.querySelector('.modal,#apptMeet,#lifeAnim,#rsWrap,.enCover.on')){
+      timer=setTimeout(flush,700);return;
+    }
+    var item=pending.shift(), kind=kinds[item.kind], motion=window.CAREER&&CAREER.motion?CAREER.motion():'full';
+    if(motion==='off'){if(window.__toast)window.__toast(kind[0]+' · '+item.title);schedule();return;}
+    var full=motion==='full'&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+    window.__modal(kind[0],'<div class="milestoneSheet '+(full?'msFull':'')+'"><div class="msBand"></div>'+
+      '<div class="msCaption">履职记录</div><div class="msTitle">'+esc(item.title)+'</div>'+
+      '<div class="msSteps">'+kind[1].map(function(s){return '<span>'+esc(s)+'</span>';}).join('')+'</div>'+
+      '<div class="msNote">'+esc(item.note)+'</div></div>', [{n:'知道了',c:'primary'}]);
+    schedule();
+  }
+  function schedule(){if(!timer&&pending.length)timer=setTimeout(flush,700);}
+  window.MILESTONE={show:function(kind,title,note){
+    if(!kinds[kind])return;
+    pending.push({kind:kind,title:String(title||''),note:String(note||'')});schedule();
+  }};
+})();
+</script>
 </body>
 </html>
