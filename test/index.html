@@ -10,10 +10,10 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: '20261226-grouptest8',
+  buildId: '20261226-grouptest9',
   pwHash: 'cd91c5876cd288087223b6e1b844a78dfeb0d2298d56814e3388934274fb9277',
   pwDate: '2026-12-26',
-  expiresAt: '2026-12-26T09:02:00Z'
+  expiresAt: '2026-12-26T09:13:00Z'
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261225.1'; /* F5 与根version.json version比对 */
@@ -4833,6 +4833,8 @@ FY.randomProvince = function (rnd) {
     document.querySelectorAll('[data-cardact]').forEach(b => {
       b.onclick = function () {
         const act = b.getAttribute('data-cardact');
+        if (act === 'favor') { b.disabled = true; b.style.opacity = '.45';
+          if (window.__giftFlow) window.__giftFlow(p); return; }
         if (o.onAction) o.onAction(act, p);
       };
     });
@@ -4901,9 +4903,12 @@ FY.randomProvince = function (rnd) {
       return '<div style="border-top:1px dashed #e6dcc8;margin-top:12px;padding-top:10px">' +
         '<div style="font-size:10.5px;color:#8a8a94;margin-bottom:6px">这是你的上级（' + (person.title || '') + '）· 你动不了他，好感靠工作协作与汇报质量增进</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button data-cardact="favor" style="padding:5px 13px;border-radius:7px;font-size:11.5px;cursor:pointer;background:#fff;border:1px solid #f0c9c9;color:#c0392b">送礼请托（违纪风险，无收益）</button>' +
+          (window.__giftLocked && __giftLocked(g, person.personId || person.name)
+            ? '<button data-cardact="favor" disabled style="padding:5px 13px;border-radius:7px;font-size:11.5px;background:#fff;border:1px solid #e8dcd8;color:#b0806e;opacity:.45">本月已处理（送礼请托）</button>'
+            : '<button data-cardact="favor" style="padding:5px 13px;border-radius:7px;font-size:11.5px;cursor:pointer;background:#fff;border:1px solid #f0c9c9;color:#c0392b">送礼请托（违纪风险）</button>') +
         '</div>' +
-        '<div style="font-size:10px;color:#8a8a94;margin-top:5px">工作关系 ' + fv + '/100 · 提拔只能走八项条件+职数空缺+完整流程，无请托通道</div>' +
+        '<div style="font-size:10px;color:#8a8a94;margin-top:5px">工作关系 ' + fv + '/100 · 推荐倾向：' +
+          (window.__leaderTendency ? __leaderTendency(fv) : '') + ' · 提拔仍走八项条件+职数空缺+完整流程</div>' +
       '</div>';
     }
 
@@ -5953,7 +5958,7 @@ FY.randomProvince = function (rnd) {
         KV('工作任务', '按九条业务线岗位生成，含办理对象/期限/质量要求；完成形成履职记录与绩效，不直接等同提拔条件') +
         KV('批量处理常规事务', '只处理无风险日常事项，可能退回；重要办件、群众诉求、案件项目单独处理') +
         KV('沟通与联系', '先选具体对象再选事项（主动汇报/请示工作/同事协作/了解基层），有冷却与递减，结果写明信息与态度变化') +
-        KV('跑官送礼', '违纪风险事件，无正面收益；拒绝得廉洁记录，接受留线索并可能冻结任职') +
+        KV('跑官送礼', '违纪风险事件：好感+2~4、升职希望提升，但风险线索明显增加；拒绝得廉洁记录，接受留线索并可能冻结任职，对方被查时记录加重') +
       '</div>'
     );
 
@@ -5985,7 +5990,7 @@ FY.randomProvince = function (rnd) {
     h += SEC('⑤', '人物关系：工作协作与用人权限',
       Y('直接领导') + '（不能动）' +
       '<div style="font-size:10.5px;color:#8a8a94;margin:2px 0 7px 10px">' +
-        '好感靠工作协作与汇报质量增进，不能靠送礼刷；请托说情、跑官要官是违纪风险行为，无破格提拔通道' +
+        '好感靠工作协作与汇报质量增进，送礼也能涨+2~4但风险线索大增；请托说情、跑官要官是违纪风险行为，无破格提拔通道' +
       '</div>' +
       Y('同级') + '（无管辖权）' +
       '<div style="font-size:10.5px;color:#8a8a94;margin:2px 0 7px 10px">正常同事协作与沟通联系，不涉及财物</div>' +
@@ -6767,7 +6772,7 @@ FY.randomProvince = function (rnd) {
         <div class="showCard"><div class="ic">事</div><h3>随机事件</h3><p>信访、检查、领导交办、企业诉求、舆情，每月二选一，选错要担责。</p></div>
         <div class="showCard"><div class="ic">车</div><h3>公务用车</h3><p>19 款车型平台台账，采购审批、派车留痕，私用公车纪检找上门。</p></div>
         <div class="showCard"><div class="ic">网</div><h3>政府网站</h3><p>省、市、县三级政府网站，新闻、政务公开、政民互动留言全有。</p></div>
-        <div class="showCard"><div class="ic">纪</div><h3>纪律审查</h3><p>跑官送礼是违纪风险事件，无正面收益；风险攒过头，审查约谈双开一条龙。清廉实绩才是成长路线。</p></div>
+        <div class="showCard"><div class="ic">纪</div><h3>纪律审查</h3><p>跑官送礼好感+2~4但风险线索大增；风险攒过头，审查约谈双开一条龙。清廉实绩才是成长路线。</p></div>
         <div class="showCard"><div class="ic">图</div><h3>全国地图</h3><p>省份排行、区县数据、城市规划、招商引资，你的政绩会带动本省排名升降。</p></div>
         <div class="showCard"><div class="ic">人</div><h3>人物关系</h3><p>上级同事好感经营，结婚生子买房买车，人生系统一并过。</p></div>
         <div class="showCard"><div class="ic">榜</div><h3>政绩档案</h3><p>任免通知、大事记、排行榜，你的每一步都被记下来。</p></div>
@@ -6791,7 +6796,7 @@ FY.randomProvince = function (rnd) {
         <li><b>开局</b>：选籍贯、学历、专业、姓名，系统把你分到某省某市某县的某个科室当科员</li>
         <li><b>晋升</b>：八项条件齐备（政治素质/年限/职级/经历/实绩/群众评价/廉洁/职数空缺）并走推荐考察公示宣誓流程；任务做完只形成履职记录，不自动提拔</li>
         <li><b>做任务</b>：任务按所在业务线生成（组织、公安、财政等各有专属办件），重要办件单独处理、常规事务可批量</li>
-        <li><b>沟通与联系</b>：选具体对象和事项汇报协作，好感靠工作增进；送礼请托无收益只留线索</li>
+        <li><b>沟通与联系</b>：选具体对象和事项汇报协作，好感靠工作增进；送礼请托好感+2~4但风险线索大增</li>
         <li><b>别贪</b>：风险超 60 进审查、超 70 被约谈、超 80 双开游戏结束</li>
       </ol>
       <div class="agMore">进入游戏后点顶栏「教程」看完整 16 章机制说明</div>
@@ -8546,7 +8551,7 @@ window.__EXAM = FAVOR.QUESTIONS;
       <div class="ch"><span class="ic">情</span><h3>人情往来</h3>
         <span class="tail">${leaders.length ? '直接领导/分管领导工作关系' : '暂无直接领导信息'}</span></div>
 
-      <div class="sm dim" style="margin:0 0 8px">直接领导与分管领导来自统一人物底册（与组织架构同一人）。工作关系靠工作协作、主动汇报质量增进；送礼请托、跑官要官无正面收益，只留问题线索并可能冻结任职。提拔走八项条件+职数空缺+完整流程。</div>
+      <div class="sm dim" style="margin:0 0 8px">直接领导与分管领导来自统一人物底册（与组织架构同一人）。工作关系靠工作协作、主动汇报质量增进；送礼请托好感+2~4、升职希望提升，但风险线索明显增加并可能冻结任职，对方被查时记录加重。提拔走八项条件+职数空缺+完整流程。</div>
       ${leaders.map(L => `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:8px;background:#fffdfa">
         <div style="display:flex;align-items:baseline;gap:8px">
           <b style="font-size:13px">${L.name}</b><span class="tag">${L.title}</span>
@@ -8554,7 +8559,7 @@ window.__EXAM = FAVOR.QUESTIONS;
         </div>
         <div class="prog" style="margin:5px 0 6px"><i style="width:${L.favor}%;background:${L.favor >= 70 ? 'linear-gradient(90deg,#c96b5b,#a5463e)' : 'linear-gradient(90deg,#9a79bd,#5b3b6f)'}"></i></div>
         <div style="display:flex;flex-wrap:wrap;gap:4px">
-          <details class="relMoreOps"><summary style="font-size:11px;color:#8a827b;cursor:pointer;padding:5px 0">更多操作</summary><div style="border:1px dashed #e3c9c9;border-radius:8px;padding:8px 10px;margin-top:2px"><span style="font-size:10.5px;color:#a5463e;line-height:1.6">送礼请托属于违纪行为：无正面收益、会留问题线索、风险累积触发审查。正常往来走沟通与联系的具体事项。</span> <button class="btn sm" data-gift-tempt="1" style="color:#b0806e;border-color:#e8dcd8;font-size:11px">送礼请托（违纪风险，无收益）</button></div></details>
+          <details class="relMoreOps"><summary style="font-size:11px;color:#8a827b;cursor:pointer;padding:5px 0">更多操作</summary><div style="border:1px dashed #e3c9c9;border-radius:8px;padding:8px 10px;margin-top:2px"><span style="font-size:10.5px;color:#a5463e;line-height:1.6">送礼请托属于违纪行为：好感+2~4但风险+20、问题线索明显增加，对方被查时记录加重，风险累积触发审查。正常往来走沟通与联系的具体事项。</span> <button class="btn sm" data-gift-tempt="1" data-gift-name="${L.name}" data-gift-title="${L.title}" data-gift-pid="${L.personId || ''}" data-gift-favor="${L.favor}" ${window.__giftLocked && __giftLocked(g, L.personId || L.name) ? 'disabled style="color:#b0806e;border-color:#e8dcd8;font-size:11px;opacity:.45"' : 'style="color:#b0806e;border-color:#e8dcd8;font-size:11px"'}>${window.__giftLocked && __giftLocked(g, L.personId || L.name) ? '本月已处理（送礼请托）' : '送礼请托（违纪风险）'}</button></div></details>
         </div>
       </div>`).join('')}
 
@@ -12555,12 +12560,16 @@ window.__EXAM = FAVOR.QUESTIONS;
       } else if (x.rel === 'up') {
         /* 上级：你动不了他。好感靠工作协作；送礼请托是违纪风险行为，无破格提拔通道 */
         const fv = x.favor || 0;
-        btns = '<button class="btn sm" data-pick="' + x.id + ':favor" style="color:#c0392b;border-color:#f0c9c9">送礼请托（违纪风险）</button>' +
+        btns = (window.__giftLocked && __giftLocked(g, x.personId || x.name)
+        ? '<button class="btn sm" data-pick="' + x.id + ':favor" disabled style="color:#b0806e;border-color:#e8dcd8;opacity:.45">本月已处理（送礼请托）</button>'
+        : '<button class="btn sm" data-pick="' + x.id + ':favor" style="color:#c0392b;border-color:#f0c9c9">送礼请托（违纪风险）</button>') +
                '<span class="sm dim" style="font-size:10px">工作关系 ' + fv + '/100 · 靠汇报协作增进</span>';
       } else if (x.rel === 'peer') {
         /* 同级：无管辖权，正常同事协作；送礼请托是违纪风险 */
         const fv2 = x.favor || 0;
-        btns = '<button class="btn sm" data-pick="' + x.id + ':favor" style="color:#c0392b;border-color:#f0c9c9">送礼请托（违纪风险）</button>' +
+        btns = (window.__giftLocked && __giftLocked(g, x.personId || x.name)
+        ? '<button class="btn sm" data-pick="' + x.id + ':favor" disabled style="color:#b0806e;border-color:#e8dcd8;opacity:.45">本月已处理（送礼请托）</button>'
+        : '<button class="btn sm" data-pick="' + x.id + ':favor" style="color:#c0392b;border-color:#f0c9c9">送礼请托（违纪风险）</button>') +
                '<span class="sm dim" style="font-size:10px">工作关系 ' + fv2 + '/100</span>';
       } else if (can) {
         /* 三个按钮永远显示；三道判定在点击时拦截 */
@@ -14041,8 +14050,12 @@ window.__EXAM = FAVOR.QUESTIONS;
     return names.map(name => {
       const head = REG.deptHead(g, scope, area, path, name, byKey);
       let secs = REG.sectionsFor(name, scope);
-      const mine = pos.org === name || (pos.org && name.length >= 3 &&
-        (pos.org.endsWith(name) || name.endsWith(pos.org.replace(/^(省|市|县|区)/, ''))));
+      /* 玩家只出现在本人层级机构: 层级与属地双校验, 防县公安局后缀匹配上市公安局 */
+      const _pScope = playerScope(g);
+      const _pArea = _pScope === 'province' ? pos.province
+        : _pScope === 'city' ? pos.city : pos.county;
+      const mine = scope === _pScope && area === _pArea && (pos.org === name || (pos.org && name.length >= 3 &&
+        (pos.org.endsWith(name) || name.endsWith(pos.org.replace(/^(省|市|县|区)/, '')))));
       if (mine && pos.sec && secs.indexOf(pos.sec) < 0) secs = [pos.sec].concat(secs);
       return {
         name, head, mine: !!mine, staff: secs.length,
@@ -14108,6 +14121,10 @@ window.__EXAM = FAVOR.QUESTIONS;
   function playerScope(g) {
     const p = g.player || {}, pos = p.position || {};
     const org = String(pos.org || ''), title = String(pos.title || '');
+    /* 单位名以属地开头最可靠: 宁县公安局→区县, XX市公安局→市, XX省公安厅→省 */
+    if (pos.county && org.indexOf(pos.county) === 0) return 'district';
+    if (pos.city && pos.city !== pos.county && org.indexOf(pos.city) === 0) return 'city';
+    if (pos.province && org.indexOf(pos.province) === 0) return 'province';
     if (/省委|省政府|省人大|省政协|省纪委|省厅|省直|自治区|中央|部委/.test(org + title)) return 'province';
     if (pos.province && org.indexOf(pos.province) === 0 && /(厅|局|委员会|部|院|办)$/.test(org)) return 'province';
     if (/^中共[^市县区]{2,6}省委/.test(org)) return 'province';
@@ -20960,7 +20977,10 @@ function seededRand(str) {
       }
     });
     $$('[data-move]').forEach(e => e.onclick = () => doMove(e.dataset.move));
-    $$('[data-gift-tempt]').forEach(e => e.onclick = () => temptationEvent('有人暗示给领导送礼能“破格提拔”'));
+    $$('[data-gift-tempt]').forEach(e => e.onclick = () => { e.disabled = true; e.style.opacity = '.45';
+      giftFlow({ name: e.dataset.giftName || '领导', title: e.dataset.giftTitle || '',
+        personId: e.dataset.giftPid || null,
+        favor: e.dataset.giftFavor != null && e.dataset.giftFavor !== '' ? Number(e.dataset.giftFavor) : null }); });
     $$('[data-comm-target]').forEach(e => e.onclick = () => {
       $$('[data-comm-target]').forEach(x => x.classList.toggle('primary', x === e));
     });
@@ -21039,29 +21059,7 @@ function seededRand(str) {
       const person = PL.roster(G).list.find(x => x.id === Number(pid));
       if (!person) return;
       /* 送礼请托（违纪风险）：不问岗位，直接加好感 */
-      if (kind === 'favor') {
-        /* 送礼请托：无正面收益的违纪风险行为，不涨好感、不通向提拔 */
-        modal('送礼请托（违纪风险）',
-          '<p>给' + person.name + '（' + person.title + '）送礼打点、请托说情，属于违纪行为。好感只能靠工作协作与汇报质量增进，不能靠送礼刷；提拔只能走八项条件、职数空缺与完整任职流程。</p>',
-          [{ n: '拒绝送礼，正常沟通工作', c: 'primary', fn: () => {
-              const p2 = G.player;
-              if (p2.attrs && typeof p2.attrs.clean === 'number') p2.attrs.clean = Math.min(100, p2.attrs.clean + 2);
-              addNews('拒绝送礼请托，改为正常沟通工作，廉洁记录加分');
-              toast('已拒绝送礼：廉洁+2。正常沟通去「沟通与联系」选对象和事项');
-              save(); renderGame();
-            } },
-           { n: '坚持送礼（风险）', fn: () => {
-              const p2 = G.player;
-              p2.riskLog = p2.riskLog || [];
-              p2.riskLog.push({ kind:'gift', note:'给' + person.name + '送礼请托', v:14, date:G.year+'/'+G.month });
-              if (p2.attrs && typeof p2.attrs.clean === 'number') p2.attrs.clean = Math.max(0, p2.attrs.clean - 4);
-              p2.clueFreezeUntil = G.year*12 + G.month + 6;
-              addNews('送礼请托留下问题线索，好感未增，任职可能冻结');
-              toast('送礼未换来好感：廉政风险+14，廉洁-4，任职冻结6个月');
-              save(); renderGame();
-            } }]);
-        return;
-      }
+      if (kind === 'favor') { e.disabled = true; e.style.opacity = '.45'; giftFlow(person); return; }
       if (kind !== 'promote' && kind !== 'transfer') return;
       modal(kind === 'promote' ? '提拔 · 选择岗位' : '平调 · 选择岗位',
         renderJobPicker(G, person, kind), [{ n: '取消', c: 'ghost' }]);
@@ -21391,28 +21389,109 @@ function seededRand(str) {
     toast(a.n + '完成：' + target.name);
     save(); renderGame();
   }
-  /* 跑官/送礼诱惑：拒绝得廉洁记录，接受留线索可能冻结任职 */
-  function temptationEvent(scene) {
+  /* 送礼请托统一流程：确认后必弹结果（已送出/未送出/没送成），
+     写清扣行动点、花费、好感不变、风险与线索；同人本月只处理一次，按钮置灰防重复 */
+  window.__leaderTendency = function (fv) {
+    if (fv == null) return '—';
+    if (fv >= 80) return '强力推荐（升职希望大）';
+    if (fv >= 65) return '倾向推荐（升职希望提升）';
+    if (fv >= 50) return '正常推荐（升职希望一般）';
+    if (fv >= 40) return '推荐意愿弱（升职希望偏低）';
+    return '不推荐（升职希望低，优秀也可能明升暗降）';
+  };
+  function giftFlow(person, scene) {
     const p = G.player;
-    modal('违纪风险诱惑',
-      '<p>' + scene + '。跑官要官、请托说情、送礼打点都不是正常晋升通道，不设置正面收益；清廉履职、实绩突出、群众认可才是成长路线。</p>',
-      [{ n: '拒绝并登记', c: 'primary', fn: () => {
-          if (p.attrs && typeof p.attrs.clean === 'number') p.attrs.clean = Math.min(100, p.attrs.clean + 2);
-          p.examPts = (p.examPts || 0) + 1;
-          addNews('拒绝跑官送礼诱惑并登记，廉洁记录加分');
-          toast('已拒绝并登记：廉洁+2，考察记录+1');
+    person = person || { name: '领导', title: '' };
+    const key = person.personId || person.name;
+    const absM = G.year * 12 + G.month;
+    p.giftLock = p.giftLock || {};
+    const escG = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let fv = null;
+    if (typeof person.favor === 'number') fv = person.favor;
+    else if (person.personId && G.favorById && typeof G.favorById[person.personId] === 'number')
+      fv = G.favorById[person.personId];
+    const fvTxt = fv == null ? '不变' : fv + ' → ' + fv + '（不变）';
+    const result = (title, rows) => modal(title,
+      rows.map(r => '<div class="kv"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>').join(''),
+      [{ n: '知道了', c: 'primary' }]);
+    if (p.giftLock[key] === absM) {
+      result('送礼请托结果 · 本月已处理', [
+        ['结果', '本月已对' + escG(person.name) + '处理过送礼请托，不能重复'],
+        ['行动点 / 花费', '未扣'], ['好感', fvTxt], ['风险线索', '不新增']]);
+      return;
+    }
+    modal('送礼请托（违纪风险）',
+      (scene ? '<p>' + escG(scene) + '。</p>' : '') +
+      '<p>给' + escG(person.name) + (person.title ? '（' + escG(person.title) + '）' : '') +
+      '送礼打点、请托说情，属于违纪行为。坚持送礼将扣 <b>1 行动点</b>、花费 <b>0.5 万元</b>，' +
+      '好感 <b>+2~4</b>（同一人每月上限 +4），领导推荐倾向随好感提升、<b>升职希望提升</b>；' +
+      '但廉政风险与问题线索<b>明显增加（+20）</b>，对方日后被查时送礼记录还会加重你的处分风险。' +
+      '提拔仍须八项条件、职数空缺与完整任职流程，无破格通道。</p>',
+      [{ n: '拒绝送礼，正常沟通工作', c: 'primary', fn: () => {
+          p.giftLock[key] = absM;
+          if (p.attrs && typeof p.attrs.clean === 'number')
+            p.attrs.clean = Math.min(100, p.attrs.clean + 2);
+          if (scene) p.examPts = (p.examPts || 0) + 1;
+          addNews('拒绝给' + person.name + '送礼请托，改为正常沟通工作，廉洁记录加分');
           save(); renderGame();
+          result('送礼请托结果 · 未送出', [
+            ['结果', '你拒绝了送礼，礼<b>没有送出</b>'],
+            ['行动点', '未扣'], ['花费', '0 万元'], ['好感', fvTxt],
+            ['廉洁', '+2' + (scene ? '，考察记录 +1' : '')], ['风险线索', '无']]);
         } },
-       { n: '接受/参与（风险）', fn: () => {
+       { n: '坚持送礼（风险）', fn: () => {
+          if ((p.ap || 0) < 1) {
+            result('送礼请托结果 · 没送成', [
+              ['结果', '行动点不足，礼<b>没有送出</b>'],
+              ['行动点', '未扣（当前 ' + (p.ap || 0) + '）'], ['花费', '0 万元'],
+              ['好感', fvTxt], ['风险线索', '无新增']]);
+            return;
+          }
+          if ((p.netWorth || 0) < 0.5) {
+            result('送礼请托结果 · 没送成', [
+              ['结果', '钱不够（需 0.5 万元），礼<b>没有送出</b>'],
+              ['行动点', '未扣'], ['花费', '0 万元'],
+              ['好感', fvTxt], ['风险线索', '无新增']]);
+            return;
+          }
+          p.giftLock[key] = absM;
+          p.ap -= 1;
+          p.netWorth = Math.round(((p.netWorth || 0) - 0.5) * 10) / 10;
+          /* 好感+2~4（同人每月上限+4，giftLock 保证本月只送一次）写唯一源 favorById */
+          const gain = 2 + Math.floor(Math.random() * 3);
+          let pid = person.personId || null;
+          if (!pid && window.FAVOR && FAVOR.leaders(G)[0]) pid = FAVOR.leaders(G)[0].personId;
+          G.favorById = G.favorById || {};
+          const fvBefore = fv == null ? (pid && G.favorById[pid] != null ? G.favorById[pid] : 50) : fv;
+          const fvAfter = Math.max(0, Math.min(100, fvBefore + gain));
+          if (pid) G.favorById[pid] = fvAfter;
           p.riskLog = p.riskLog || [];
-          p.riskLog.push({ kind: 'gift', note: '跑官送礼请托', v: 14, date: G.year + '/' + G.month });
-          if (p.attrs && typeof p.attrs.clean === 'number') p.attrs.clean = Math.max(0, p.attrs.clean - 4);
-          p.clueFreezeUntil = G.year * 12 + G.month + 6;
-          addNews('参与跑官送礼，留下问题线索，任职程序可能冻结');
-          toast('留下问题线索：廉政风险+14，廉洁-4，6个月内提拔流程可能被冻结核查');
+          p.riskLog.push({ kind: 'gift', note: '给' + person.name + '送礼请托', v: 20,
+            personId: pid, personName: person.name, giftFavor: fvAfter - fvBefore,
+            date: G.year + '/' + G.month });
+          if (p.attrs && typeof p.attrs.clean === 'number')
+            p.attrs.clean = Math.max(0, p.attrs.clean - 6);
+          p.clueFreezeUntil = absM + 6;
+          addNews('给' + person.name + '送礼请托已送出，好感+' + (fvAfter - fvBefore) +
+            '，但留下明显问题线索，任职可能冻结；对方被查时记录将加重风险');
           save(); renderGame();
+          result('送礼请托结果 · 已送出', [
+            ['结果', '礼<b>已送出</b>，对方未当场退回'],
+            ['行动点', '-1（剩 ' + p.ap + '）'],
+            ['花费', '0.5 万元（净资产剩 ' + p.netWorth.toFixed(1) + ' 万）'],
+            ['好感', fvBefore + ' → ' + fvAfter + '（+' + (fvAfter - fvBefore) + '，同一人每月上限 +4）'],
+            ['领导推荐倾向', window.__leaderTendency(fvAfter) + '，升职希望提升'],
+            ['廉政风险', '+20，问题线索明显增加'], ['廉洁', '-6'],
+            ['任职', '冻结核查 6 个月；对方被查时送礼记录加重风险']]);
         } }]);
   }
+  window.__giftFlow = giftFlow;
+  window.__giftLocked = function (g, key) {
+    return !!g && !!g.player && (g.player.giftLock || {})[key] === g.year * 12 + g.month;
+  };
+  /* 跑官/送礼诱惑走同一流程，结果弹窗同口径 */
+  function temptationEvent(scene) { giftFlow(null, scene); }
   window.__temptationEvent = temptationEvent;
 
   function nextWeek() {
@@ -22614,6 +22693,8 @@ function seededRand(str) {
       ${window.__retain ? __retain.cardHtml() : ''}
       <div class="kv"><span>平时考核</span><span>绩效 ${p.perf.toFixed(1)} · 考察 ${p.examPts.toFixed(1)}（办件质量与履职记录累积）</span></div>
       <div class="kv"><span>晋升资格</span><span>八项条件与职数空缺单独核（见下），考核不等于自动升降</span></div>
+      <div class="kv"><span>直接领导推荐倾向</span><span>${c.mi.leader.name} 好感 ${c.mi.leader.favor} · ${window.__leaderTendency ? __leaderTendency(c.mi.leader.favor) : c.mi.rel}</span></div>
+      <p class="sm dim" style="margin:4px 0 0">领导好感影响推荐倾向与升职希望：好感越高越倾向推荐，好感低于40升职希望低、政绩优秀也可能明升暗降。好感靠汇报协作增进，送礼也能涨但风险线索大增。</p>
       <div class="kv"><span>政绩分（工作实绩输入）</span><span><b style="font-size:20px;color:${c.mi.score>=68?'var(--success)':c.mi.score>=50?'var(--warning)':'var(--danger)'}">${c.mi.score}</b> / 100 · ${c.mi.band}</span></div>
       ${c.mi.parts.map(x=>`<div class="kv" style="padding:2px 0"><span class="sm dim">${x[0]} ${x[1]}</span><span class="sm">${x[2].toFixed(1)} / ${x[3]}</span></div>`).join('')}
       <h4 style="margin:12px 0 6px;font-size:15px">提拔八项条件（${c.allOk?'已全部具备':'尚缺：'+c.missing.join('、')}）</h4>
@@ -28247,7 +28328,28 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
         '岗位空缺期间，由副职主持工作；正式人选按组织程序研究决定。'];
     }
     makeVacant(g, post, reason, {});
-    if (type === 'investigate') V.personStatus[former.personId] = '接受纪律审查和监察调查';
+    if (type === 'investigate') {
+      V.personStatus[former.personId] = '接受纪律审查和监察调查';
+      /* 给被查领导送过礼：记录被牵出，风险加重（每条+12，上限+24，只算一次） */
+      var gp = g.player, gifts = (gp.riskLog || []).filter(function (x) {
+        return x.kind === 'gift' && !x.exposed &&
+          (x.personId === former.personId || x.personName === name); });
+      if (gifts.length) {
+        var add = Math.min(24, gifts.length * 12);
+        gifts.forEach(function (x) { x.exposed = true; });
+        gp.riskLog.push({ kind: 'gift-exposed',
+          note: '给' + name + '的送礼记录在其被查后被牵出，加重风险', v: add,
+          personId: former.personId, personName: name, date: g.year + '/' + g.month });
+        if (gp.attrs && typeof gp.attrs.clean === 'number')
+          gp.attrs.clean = Math.max(0, gp.attrs.clean - 4);
+        gp.clueFreezeUntil = Math.max(gp.clueFreezeUntil || 0, g.year * 12 + g.month + 6);
+        addNews(g, '【牵连风险】你此前给' + name + '的送礼记录在其被查后被牵出：廉政风险+' +
+          add + '，廉洁-4，任职冻结核查延长6个月。');
+        pushMsg(g, post, 'investigate', '送礼记录被牵出',
+          '你给' + name + '的送礼记录在其接受审查调查后被牵出，廉政风险+' + add +
+          '，任职冻结核查延长6个月。');
+      }
+    }
     chronicle(g, { personName: name, personId: former.personId,
       fromTitle: post.title, toTitle: toTitle,
       type: type === 'investigate' ? '免职' : type === 'retire' ? '退休' : '免职',
@@ -28662,9 +28764,8 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
   };
 
   /* ---------- 岗位动态页 ---------- */
-  VAC.page = function (g) {
+  VAC._lists = function (g) {
     VAC.ensure(g);
-    var filter = window.__vacFilter || 'vacant';
     var all = postsOf(g);
     var soon = all.filter(function (p) {
       return p.status === '在岗' && p.holderSnap && p.holderId !== 'player'
@@ -28687,8 +28788,60 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       }),
       all: all,
     };
-    var chips = [['vacant', '当前空缺'], ['soon', '即将退休'], ['host', '主持工作'],
-      ['recent', '近期补位'], ['mine', '与本人发展相关'], ['all', '全部岗位']];
+    return { lists: lists, soon: soon };
+  };
+  var VAC_CHIPS = [['vacant', '当前空缺'], ['soon', '即将退休'], ['host', '主持工作'],
+    ['recent', '近期补位'], ['mine', '与本人发展相关'], ['all', '全部岗位']];
+  /* 未婚式底部弹窗列表：紧凑行，点整行看岗位详情，星标收藏 */
+  VAC.sheetHtml = function (g) {
+    var d = VAC._lists(g), lists = d.lists, soon = d.soon;
+    var filter = window.__vacFilter || 'vacant';
+    var list = lists[filter] || lists.vacant;
+    var seen = {};
+    list = list.filter(function (x) { if (seen[x.postId]) return false; seen[x.postId] = 1; return true; });
+    var rows = list.length ? list.map(function (x) {
+      var fav = (g.vac.favs || []).indexOf(x.postId) >= 0;
+      var vacant = VACANT_STATUS[x.status];
+      var retireIn = x.holderSnap ? retireAge(x.holderSnap, x) - effAge(g, x) : null;
+      var sub2 = vacant
+        ? '空缺于 ' + esc(x.vacDate) + '（' + esc(x.vacReason) + '）'
+          + (x.hostName ? ' · ' + esc(x.hostTitle + x.hostName) + '主持' : '')
+          + ' · ' + esc(x.stage || '组织酝酿人选方案')
+        : '现任 ' + esc(x.holderName) + '（' + effAge(g, x) + '岁）'
+          + (retireIn != null && retireIn <= 2 ? ' · 距退休约' + Math.max(0, retireIn) + '年' : '');
+      return '<div style="display:flex;gap:9px;align-items:center;width:100%;border:1px solid #E7E0D4;'
+        + 'border-radius:11px;padding:9px 11px;margin-bottom:8px;background:#FFFDF8;box-sizing:border-box">'
+        + '<button data-vacpost="' + esc(x.postId) + '" style="display:flex;gap:9px;align-items:center;flex:1;'
+        + 'min-width:0;text-align:left;border:0;background:transparent;cursor:pointer;min-height:44px;padding:0">'
+        + '<span style="width:40px;height:46px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:12px;'
+        + (vacant ? 'border:1px dashed #C9CDD6;color:var(--warning);background:#fffdf5'
+                  : 'background:var(--primary-light);color:var(--primary)') + '">'
+        + (vacant ? '空缺' : esc((x.holderName || '').slice(0, 2))) + '</span>'
+        + '<span style="min-width:0;flex:1"><b>' + esc(x.area + x.title) + '</b> '
+        + '<span class="tag">' + esc(x.level) + '</span> <span class="tag">' + esc(x.status) + '</span>'
+        + '<span style="display:block" class="sm dim">' + esc(x.org) + ' · 职数' + x.quota + '</span>'
+        + '<span style="display:block" class="sm dim">' + sub2 + '</span></span>'
+        + '<span style="flex:none;color:#8A827B;font-size:18px">›</span></button>'
+        + '<button class="btn sm" data-vacfav="' + esc(x.postId) + '" aria-label="收藏" '
+        + 'style="min-height:44px;flex:none">' + (fav ? '★' : '☆') + '</button></div>';
+    }).join('') : '<p class="sm dim">该筛选下暂无岗位。空缺受职数与组织运行逻辑限制，不会随机清空班子。</p>';
+    return '<p class="sm dim" style="margin:0 0 8px">当前空缺 ' + lists.vacant.length + ' 个 · 主持工作 '
+      + lists.host.length + ' 个 · 即将退休 ' + soon.length + ' 人。点岗位看详情；收藏只能查看职责、资格和人员变化，'
+      + '不能直接获得岗位，最终由组织程序决定。</p>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'
+      + VAC_CHIPS.map(function (c) {
+          return '<button class="btn sm ' + (filter === c[0] ? 'primary' : '') + '" data-vacfilter="' + c[0]
+            + '" style="min-height:44px">' + c[1] + '</button>';
+        }).join('')
+      + '<button class="btn sm" data-vacmsgs="1" style="min-height:44px">消息中心'
+      + (VAC.unreadCount(g) ? '（未读' + VAC.unreadCount(g) + '）' : '') + '</button>'
+      + '<button class="btn sm" data-vacchron="1" style="min-height:44px">任免归档</button></div>'
+      + (window.__vacShowChron ? VAC.chronicleHtml(g) : rows);
+  };
+  VAC.page = function (g) {
+    var d = VAC._lists(g), lists = d.lists, soon = d.soon;
+    var filter = window.__vacFilter || 'vacant';
+    var chips = VAC_CHIPS;
     var list = lists[filter] || lists.vacant;
     var seen = {};
     list = list.filter(function (p) { if (seen[p.postId]) return false; seen[p.postId] = 1; return true; });
@@ -30444,16 +30597,15 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var segs = [(window.RANK ? RANK.byIndex(g.player.level || 0).name : ''),
       g.player.age ? g.player.age + '岁' : '', g.player.sex, g.player.edu,
       majorCat(g.player.major)].filter(Boolean);
-    return '<button class="orgStaff isPlayerCard" data-orgsecperson="' +
+    /* 玩家行与副职行同尺寸同框架, 只紫框+你标签, 不放大 */
+    return '<button type="button" class="orgDepRow isPlayerCard" data-orgsecperson="' +
       encodeURIComponent(pn) + '" data-secname="' + encodeURIComponent(pos.sec || '') +
       '" data-sectitle="' + encodeURIComponent(post) + '">' +
-      '<span class="av">' + (window.AV ? AV.box(pn, { size: 36, height: 36,
-        sex: g.player.sex, age: g.player.age, personId: 'player', me: true }) : '') + '</span>' +
-      '<span class="bd"><span class="nm">' + esc(pn) + '<span class="youBadge">你</span></span>' +
-      '<span class="tt">' + esc(post) + '</span>' +
-      '<span class="sub">' + segs.map(function (x) {
-        return '<span class="segNw">' + esc(x) + '</span>';
-      }).join('·') + '</span></span></button>';
+      (window.AV ? AV.box(pn, { size: 24, height: 24,
+        sex: g.player.sex, age: g.player.age, personId: 'player', me: true }) : '') +
+      '<b>' + esc(pn) + '<span class="youBadge">你</span></b>' +
+      '<span class="orgDepPost">' + esc(post) + '</span>' +
+      '<span class="orgDepInfo">' + segs.map(esc).join('·') + '</span></button>';
   }
   function shortHeadTitle(d, head) {
     if (!head) return '';
@@ -32182,10 +32334,13 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
       '<summary style="font-size:11px;color:#8a827b;cursor:pointer;padding:6px 0">更多操作</summary>' +
       '<div style="border:1px dashed #e3c9c9;border-radius:8px;padding:8px 10px;margin-top:4px">' +
       '<div style="font-size:10.5px;color:#a5463e;line-height:1.6;margin-bottom:6px">' +
-      '送礼请托属于违纪行为：无正面收益、不涨好感、不通向提拔，会留下问题线索，风险累积可能触发审查并冻结任职。' +
+      '送礼请托属于违纪行为：好感+2~4（同人每月上限+4）、推荐倾向与升职希望随之提升，但廉政风险+20、问题线索明显增加，对方被查时记录加重，风险累积可能触发审查并冻结任职。' +
       '正常往来请走「沟通与联系」围绕具体工作事项推进。</div>' +
-      '<button data-cardact="favor" style="padding:5px 11px;border-radius:7px;font-size:11px;cursor:pointer;' +
-      'background:#fff;border:1px solid #e8dcd8;color:#b0806e">送礼请托（违纪风险，无收益）</button>' +
+      (window.__giftLocked && __giftLocked(g, person.personId || person.name)
+        ? '<button data-cardact="favor" disabled style="padding:5px 11px;border-radius:7px;font-size:11px;' +
+          'background:#fff;border:1px solid #e8dcd8;color:#b0806e;opacity:.45">本月已处理（送礼请托）</button>'
+        : '<button data-cardact="favor" style="padding:5px 11px;border-radius:7px;font-size:11px;cursor:pointer;' +
+          'background:#fff;border:1px solid #e8dcd8;color:#b0806e">送礼请托（违纪风险）</button>') +
       '</div></details>';
     var head = '<div style="border-top:1px dashed #e6dcc8;margin-top:12px;padding-top:10px">';
     if (rel === 'family' || person.rel === 'family') {
@@ -32307,8 +32462,10 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
     var moreOps = '<details class="relMoreOps" style="flex-basis:100%">' +
       '<summary style="font-size:11px;color:#8A827B;cursor:pointer;padding:5px 0">更多操作</summary>' +
       '<div style="border:1px dashed #e3c9c9;border-radius:8px;padding:8px 10px;margin-top:2px">' +
-      '<span style="font-size:10.5px;color:#a5463e;line-height:1.6">送礼请托属于违纪行为：无正面收益、会留问题线索、风险累积触发审查。正常往来走沟通与联系的具体事项。</span> ' +
-      '<button class="btn sm" data-pick="' + x.id + ':favor" style="color:#b0806e;border-color:#e8dcd8;font-size:11px">送礼请托（违纪风险）</button>' +
+      '<span style="font-size:10.5px;color:#a5463e;line-height:1.6">送礼请托属于违纪行为：好感+2~4但风险+20、问题线索明显增加，对方被查时记录加重，风险累积触发审查。正常往来走沟通与联系的具体事项。</span> ' +
+      (window.__giftLocked && __giftLocked(g, x.personId || x.name)
+        ? '<button class="btn sm" data-pick="' + x.id + ':favor" disabled style="color:#b0806e;border-color:#e8dcd8;opacity:.45">本月已处理（送礼请托）</button>'
+        : '<button class="btn sm" data-pick="' + x.id + ':favor" style="color:#b0806e;border-color:#e8dcd8;font-size:11px">送礼请托（违纪风险）</button>') +
       '</div></details>';
     return '<div class="relRow">' +
       '<span data-fixperson="' + encodeURIComponent(x.personId || '') + '" style="cursor:pointer;line-height:0;flex:none" title="查看人物卡">' +
@@ -32415,7 +32572,7 @@ window.__LUX_IMG = {"benz_s": "data:image/webp;base64,UklGRpo4AABXRUJQVlA4II44AA
           '上级与同事的正常往来走「沟通与联系」的具体工作事项。') + '</p>' +
       '<p class="relNote"><b>免职：</b>走程序并作权限判定——无管辖权只能提建议，人大选举产生的干部须先经罢免程序，市管/省管干部由上级党委决定；' +
       '副厅级及以上任用经党委常委会表决，票数看常委好感与考察结果，好感再高也不跳空缺、年限与程序。</p>' +
-      '<p class="relNote"><b>送礼请托与安排亲属：</b>送礼请托属违纪行为，不涨好感、只留线索。公务员编制必须公开考试、不能直接安排；' +
+      '<p class="relNote"><b>送礼请托与安排亲属：</b>送礼请托属违纪行为，好感+2~4但风险线索大增、对方被查时记录加重。公务员编制必须公开考试、不能直接安排；' +
       '配偶亲属人事走三路径（合规随调/公开推荐回避/私下打招呼），须目标真实空缺、资格匹配、你的级别高于目标岗位，任职回避，私下打招呼积累线索可能被核查并撤销违规任用。</p>' +
       '<p class="relNote"><b>人物数据校验：</b>' + (audit.anomalies && audit.anomalies.length
         ? '本次打开已校验旧存档，发现并修复 ' + audit.anomalies.length + ' 项异常（不重置存档）：'
@@ -43800,7 +43957,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
         '<b style="font-size:16px">' + v + '</b><span class="sm">' + favorLabel(v) + '</span></div>' +
         '<p class="sm dim" style="margin:0 0 8px;line-height:1.7">阈值：&lt;40 紧张（商调可能被卡、考核优秀也可能明升暗降）；' +
         '40-64 正常；≥65 融洽（推荐评价加分）；≥80 常委表决倾向支持，但不跳任职程序、年限与空缺。' +
-        '送礼请托不涨好感，只留线索。本月已增 +' + gained + '/+10（上限防刷）。</p>' +
+        '送礼请托好感+2~4（同人每月上限+4）但风险+20、线索明显增加。本月已增 +' + gained + '/+10（上限防刷）。</p>' +
         '<div style="display:flex;flex-wrap:wrap;gap:6px">' + acts.map(function (a) {
           var dis = (g.player.ap || 0) < 1 || gained >= 10;
           return '<button class="btn sm" data-favoract="' + a[0] + '" data-favorval="' + a[2] + '"' +
@@ -44293,7 +44450,7 @@ html body.orgImmersive .orgCrumbRow .orgVacBadgeBtn{height:36px!important;min-he
             '" style="min-height:44px;flex:1">' + t[1] + (c ? '·未读' + c : '') + '</button>';
         }).join('') + '</div>' +
         (tab === 'vac'
-          ? (window.VAC && VAC.page ? VAC.page(g)
+          ? (window.VAC && VAC.sheetHtml ? VAC.sheetHtml(g)
              : '<p class="sm dim" style="text-align:center;padding:24px 0">岗位动态未加载。</p>')
           : list.length ? list.map(cardHtml).join('')
           : '<p class="sm dim" style="text-align:center;padding:24px 0">该页签暂无任免通知。升职、平调、降职、领导更换与团队补位发生时即时生成。</p>') +
@@ -45616,6 +45773,7 @@ html body .orgSecPerson .concTxt{font-size:11px;overflow:hidden;text-overflow:el
 html body .orgSecDepBtn{flex:none;background:none;border:none;font-size:11px;color:#6D5BD6;cursor:pointer;padding:6px 2px;white-space:nowrap}
 html body .orgSecDeps{padding-left:20px}
 html body .orgStaff{height:42px!important;min-height:42px!important;max-height:42px!important;padding:4px 8px!important;margin:0 0 3px!important}
+html body .orgDepRow.isPlayerCard{border:1.5px solid #6D5BD6!important;border-radius:8px!important;background:none!important;box-shadow:none!important}
 </style>
 <script>/* 机构展开: 内设副职展开 + 副职点开人物卡(同personId) */
 (function(){
@@ -46411,5 +46569,76 @@ html body .orgGroupHd{position:relative!important;justify-content:center!importa
 html body .orgGroupHd .fold{position:absolute!important;right:6px!important;top:50%!important;transform:translateY(-50%)!important;margin-left:0!important;text-align:right!important}
 html body .orgGroupHd .orgTag.mine{position:absolute!important;left:6px!important;top:50%!important;transform:translateY(-50%)!important}
 </style>
+
+<style id="org-ghost-radical">
+/* 组织页双影激进治理: 独立滚动容器 + 全关滤镜/阴影/过渡/动画 + 身份条不 sticky */
+html:has(body.orgImmersive),html body.orgImmersive{overflow:hidden!important}
+html body.orgImmersive *,html body.orgImmersive *::before,html body.orgImmersive *::after{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  box-shadow:none!important;transition:none!important;animation:none!important;
+  will-change:auto!important;content-visibility:visible!important}
+html body.orgImmersive .top{position:static!important;background:#F4F1EC!important}
+html body.orgImmersive #orgMeBar{position:static!important}
+html body.orgImmersive #orgListWrap{overflow-y:auto!important;overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;position:relative;
+  scrollbar-width:none;background:#FFFDF8}
+html body.orgImmersive #orgListWrap::-webkit-scrollbar{display:none}
+html body.orgImmersive .orgBuildTag{font-size:10px;color:#8A827B;white-space:nowrap;margin-left:auto}
+</style>
+<script>/* 组织页双影守护: 身份条单节点复用/独立滚动定高/级别切换先清空/旧岗位动态按钮清理+构建自检 */
+(function(){
+  var barNode=null, vacWarned=false;
+  function buildId(){var bc=window.BUILD_CONFIG||{};return bc.buildId||bc.version||'正式版';}
+  function guard(){
+    var org=document.body.classList.contains('orgImmersive')||!!document.getElementById('orgListWrap');
+    var col=document.getElementById('colMid');
+    /* 身份条只顶部一份: 复用同一节点, 重渲染后原样插回, 不重建头像 */
+    var bars=document.querySelectorAll('#orgMeBar');
+    if(bars.length){ if(!barNode||!document.contains(barNode)) barNode=bars[0];
+      bars.forEach(function(b){ if(b!==barNode) b.remove(); }); }
+    if(org&&barNode&&col&&!document.contains(barNode)) col.insertBefore(barNode,col.firstChild);
+    if(barNode) barNode.style.display=org?'flex':'none';
+    /* 旧版岗位动态按钮已删: 若仍出现必是缓存残留 DOM, 移除并提示构建号 */
+    document.querySelectorAll('[data-vacview]').forEach(function(b){
+      b.remove();
+      if(!vacWarned){ vacWarned=true;
+        if(window.__toast) __toast('岗位动态按钮已在当前构建（'+buildId()+'）删除，入口在任免通知页签；若刷新后仍见旧按钮请强刷清缓存'); }
+    });
+    if(!org) return;
+    /* 构建号自检提示: 组织页未婚行右侧小字 */
+    var row2=document.querySelector('.orgRow2');
+    if(row2&&!row2.querySelector('.orgBuildTag')){
+      var s=document.createElement('span'); s.className='orgBuildTag';
+      s.textContent='构建 '+buildId(); row2.appendChild(s);
+    }
+    /* 独立滚动容器定高: 列表区内部滚动, 窗口不滚 */
+    var wrap=document.getElementById('orgListWrap');
+    if(wrap){
+      var bottom=0;
+      ['.tabbar','.bottombar'].forEach(function(sel){
+        var el=document.querySelector(sel);
+        if(el&&getComputedStyle(el).display!=='none') bottom+=el.getBoundingClientRect().height;
+      });
+      var top=wrap.getBoundingClientRect().top;
+      var h=Math.max(220,window.innerHeight-top-bottom-6);
+      if(Math.abs((wrap.__orgH||0)-h)>2){ wrap.__orgH=h; wrap.style.height=h+'px'; }
+    }
+  }
+  setInterval(guard,250);
+  document.addEventListener('DOMContentLoaded',guard);
+  window.addEventListener('resize',guard);
+  /* 级别/含权量切换先清空再渲染, 不留上一级残影帧 */
+  document.addEventListener('click',function(e){
+    if(!e.target.closest) return;
+    if(e.target.closest('[data-orglvv],[data-orgtable]')){
+      var wrap=document.getElementById('orgListWrap');
+      if(wrap){ wrap.innerHTML=''; wrap.scrollTop=0; }
+      document.body.classList.add('orgSwitching');
+      setTimeout(function(){document.body.classList.remove('orgSwitching');guard();},700);
+    }
+  },true);
+  window.__orgGhostGuard=guard;
+})();
+</script>
 </body>
 </html>
