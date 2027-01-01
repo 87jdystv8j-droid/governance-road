@@ -1,0 +1,79 @@
+{
+ "firstScreenRaw": 9991,
+ "firstScreenGzip": 3959,
+ "chunks": [
+  "chunks/boot-01.js",
+  "chunks/boot-02.js",
+  "chunks/boot-03.js",
+  "chunks/boot-04.js",
+  "chunks/boot-05.js",
+  "chunks/boot-06.js",
+  "chunks/boot-07.js",
+  "chunks/boot-08.js",
+  "chunks/boot-09.js"
+ ],
+ "deferred": [
+  "chunks/defer-01.js",
+  "chunks/defer-02.js",
+  "chunks/defer-03.js",
+  "chunks/defer-04.js",
+  "chunks/defer-05.js",
+  "chunks/defer-06.js",
+  "chunks/defer-07.js",
+  "chunks/defer-08.js",
+  "chunks/defer-09.js"
+ ],
+ "lazyChunks": {
+  "__CAR_IMG": "chunks/lazy-car_img.js",
+  "__LUX_IMG": "chunks/lazy-lux_img.js"
+ },
+ "fonts": [
+  "fonts/shserif-400-s1.woff2",
+  "fonts/shserif-400-s2.woff2",
+  "fonts/shserif-400-s3.woff2",
+  "fonts/shserif-400-s4.woff2"
+ ],
+ "fontBytes": {
+  "shserif-400-s1.woff2": 374000,
+  "shserif-400-s2.woff2": 8700,
+  "shserif-400-s3.woff2": 6560,
+  "shserif-400-s4.woff2": 6228
+ },
+ "fontTotal": 395488,
+ "fontGlyphs": {
+  "s1": 2489,
+  "s2": 44,
+  "s3": 26,
+  "s4": 24
+ },
+ "fontUpem": 500,
+ "fontDisplay": "swap",
+ "fontPreload": "fonts/shserif-400-s1.woff2",
+ "css": "css/app.css",
+ "cssRaw": 183024,
+ "cssGzip": 38051,
+ "bootGzipBytes": 592991,
+ "deferredGzipBytes": 678312,
+ "chunkBytes": {
+  "chunks/boot-01.js": 194968,
+  "chunks/boot-02.js": 151765,
+  "chunks/boot-03.js": 190706,
+  "chunks/boot-04.js": 161765,
+  "chunks/boot-05.js": 96827,
+  "chunks/boot-06.js": 485724,
+  "chunks/boot-07.js": 168824,
+  "chunks/boot-08.js": 196082,
+  "chunks/boot-09.js": 60976,
+  "chunks/defer-01.js": 236929,
+  "chunks/defer-02.js": 153503,
+  "chunks/defer-03.js": 253839,
+  "chunks/defer-04.js": 263829,
+  "chunks/defer-05.js": 166445,
+  "chunks/defer-06.js": 231714,
+  "chunks/defer-07.js": 260565,
+  "chunks/defer-08.js": 253648,
+  "chunks/defer-09.js": 99704,
+  "chunks/lazy-car_img.js": 525349,
+  "chunks/lazy-lux_img.js": 116240
+ }
+}
