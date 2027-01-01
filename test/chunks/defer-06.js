@@ -3590,7 +3590,7 @@
         return a; })()) + ' · ' + esc(scopeName) + '</b></div>' +
       '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>' +
       '<div class="orgSeg" role="tablist" aria-label="组织层级">' +
-      (((g.player.level || 0) >= 8 ? [['central', '中央']] : []).concat([['province', '省级'], ['city', '市级'], ['district', '区县']])).map(function (p) {
+      ([['central', '中央'], ['province', '省级'], ['city', '市级'], ['district', '区县']]).map(function (p) {
         var on = window.__orgViewScope === p[0] || (!window.__orgViewScope && x.scope === p[0]);
         return '<button type="button" class="' + (on ? 'on' : '') + '" data-orglvv="' + p[0] +
           '" aria-pressed="' + on + '">' + esc(p[1]) + '</button>';

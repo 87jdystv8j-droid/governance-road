@@ -2564,7 +2564,7 @@ function provPartyOrg(prov){
 }
 function organForLevel(lv,prov,city,county){
   lv=(typeof lv==='number')?lv:-1;
-  if(lv>=7)return '中共中央（中央组织部办理）';
+  if(lv>=11)return '全国人民代表大会'; if(lv>=7)return '中共中央委员会';
   if(lv>=5)return provPartyOrg(prov);
   if(lv>=3){
     if(isMuni(prov)&&county)return '中共'+county+'委组织部';
@@ -2595,7 +2595,8 @@ if(window.__FIX3B&&__FIX3B.organFor&&!__FIX3B.__1227){
   __FIX3B.organFor=function(c){
     c=c||{};
     var pos=(window.G&&G.player&&G.player.position)||{};
-    var lv=inferLv(c);
+    var lv=inferLv(c); var _t=String(c.toTitle||c.title||'');
+    if(window.CONC&&CONC.centralOrgan){var _co=CONC.centralOrgan(_t);if(_co)return _co;}
     if(lv>=3)return organForLevel(lv,c.toProvince||pos.province,c.toCity||pos.city,c.toArea||pos.county);
     return _organ(c);
   };

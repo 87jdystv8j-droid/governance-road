@@ -3518,26 +3518,72 @@
   };
 
   /* ---------- 人物卡兼任栏目（第一屏） ---------- */
+  CONC.centralOrgan = function (title) {
+    title = String(title || '');
+    if (/^(国家主席|国家副主席|中央军委主席)$/.test(title)) return '全国人民代表大会';
+    if (/^中央军委(副主席|委员)$/.test(title)) return '全国人民代表大会常务委员会';
+    if (/^(全国人大常委会委员长|全国人大常委会副委员长|全国人大常委会秘书长|国务院总理|国家监察委员会主任|最高人民法院院长|最高人民检察院检察长)$/.test(title)) return '全国人民代表大会';
+    if (/^(国务院副总理|国务委员|国务院秘书长)$/.test(title)) return '全国人民代表大会常务委员会';
+    if (/^(全国政协主席|全国政协副主席|全国政协秘书长|中国人民政治协商会议全国委员会主席)$/.test(title)) return '中国人民政治协商会议全国委员会';
+    if (/^(中共中央总书记|中共中央政治局常委|中共中央政治局委员|中共中央书记处书记|中央纪委书记|中央纪委常务副书记|中央纪委副书记|中央纪律检查委员会书记)$/.test(title)) return '中共中央委员会';
+    if (/^(中华全国总工会主席)$/.test(title)) return '中华全国总工会执行委员会';
+    if (/^(共青团中央书记处第一书记)$/.test(title)) return '共青团中央委员会';
+    if (/^(全国妇联主席)$/.test(title)) return '全国妇联执行委员会';
+    if (/^(中国科协主席)$/.test(title)) return '中国科协全国委员会';
+    if (/^(中国文联主席)$/.test(title)) return '中国文联全国委员会';
+    if (/^(中国作协主席)$/.test(title)) return '中国作协全国委员会';
+    if (/^(中国侨联主席)$/.test(title)) return '中国侨联全国委员会';
+    if (/^(中国残联主席)$/.test(title)) return '中国残联主席团';
+    if (/^(全国工商联主席)$/.test(title)) return '全国工商联执行委员会';
+    if (/^(中国红十字会会长)$/.test(title)) return '中国红十字会理事会';
+    if (/^(中央|中共中央)/.test(title)) return '中共中央委员会';
+    if (/^(外交部|国防部|教育部|科学技术部|工业和信息化部|公安部|国家安全部|民政部|司法部|财政部|人力资源和社会保障部|自然资源部|生态环境部|住房和城乡建设部|交通运输部|水利部|农业农村部|商务部|文化和旅游部|退役军人事务部|应急管理部)部长$/.test(title)) return '全国人民代表大会常务委员会';
+    if (/^(国家发展和改革委员会主任|国家民族事务委员会主任|国家卫生健康委员会主任|中国人民银行行长|审计署审计长)$/.test(title)) return '全国人民代表大会常务委员会';
+    if (/^(国务院参事室主任)$/.test(title)) return '国务院';
+    if (/(局长|署长|主席)$/.test(title)) return '国务院';
+    return '';
+  };
+  CONC.normalizeCentral = function (d) {
+    var top = /中共中央总书记|国家主席|中央军委主席|全国人民代表大会常务委员会委员长|国务院总理|全国政协主席/;
+    var posts = [d.main].concat(d.conc || []);
+    var central = posts.some(function (c) { return top.test(String(c.title || '')) || !!CONC.centralOrgan(c.title); })
+      || /^(正国|副国)级/.test(String(d.level || ''));
+    if (!central) return d;
+    var isTop = posts.some(function (c) { return top.test(String(c.title || '')); });
+    posts.forEach(function (c) {
+      var organ = CONC.centralOrgan(c.title);
+      if (organ || top.test(String(c.title || ''))) {
+        c.area = '全国'; c.tier = '中央';
+        if (top.test(String(c.title || ''))) c.level = '正国级';
+        if (organ) c.organ = organ;
+      }
+    });
+    d.area = '全国'; d.tier = '中央';
+    if (isTop) { d.level = '正国级'; d.rankTitle = '正国级领导职务'; }
+    else if (/^副国级$/.test(String(d.level || ''))) d.rankTitle = '副国级领导职务';
+    return d;
+  };
   CONC.postsOf = function (person, o) {
     o = o || {};
     if (person && (person.personId === 'player' || person.isPlayer) && window.G && window.G.player) {
       const g = window.G, p = g.player, pos = p.position || {};
-      return {
+      return CONC.normalizeCentral({
         main: { title: CONC.mainTitleShort(g), org: pos.org || '', area: person.area || pos.county || pos.city || pos.province || '',
           start: '', organ: (window.__FIX3B ? __FIX3B.organFor({ toOrg: pos.org || '', toTitle: pos.title || '', toLevel: p.level || 0, toProvince: pos.province, toCity: pos.city, toArea: pos.county }) : '中共地方党委组织部'), preside: /书记$|长$|主任$/.test(String(pos.title || '')) && !/副/.test(String(pos.title || '')) },
         conc: CONC.playerConcurrent(g),
         level: person.level || (/级$/.test(p.rank || '') ? p.rank : (p.rank || '') + '级'),
         rankTitle: p.rankId || pos.title || p.rank || '',
         area: person.area || pos.county || pos.city || pos.province || '',
-      };
+      });
     }
     const main = person.mainPost || { title: person.title || '', org: person.org || '',
       area: person.area || o.area || '', start: person.startDate || '', organ: person.organ || (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委'), preside: !!person.preside };
-    return {
-      main, conc: person.concurrentPosts || [],
+    return CONC.normalizeCentral({
+      main: Object.assign({}, main),
+      conc: (person.concurrentPosts || []).map(function (c) { return Object.assign({}, c); }),
       level: person.level || '', rankTitle: person.rankTitle || person.level || '',
       area: person.area || o.area || main.area || '',
-    };
+    });
   };
   CONC.cardHtml = function (person, o) {
     const d = CONC.postsOf(person, o);
@@ -3549,16 +3595,19 @@
       (c.org ? '（' + esc(window.__fixOrgName ? __fixOrgName(c.org, c.area) : c.org) + (c.area ? ' · ' + esc(c.area) : '') + '）' : '') +
       '<span class="sm dim" style="display:block;font-size:11px">' +
       (c.start ? '任职 ' + esc(c.start) + ' 起' : '现任') + (c.end ? ' 至 ' + esc(c.end) : '') +
-      ' · 任免机关：' + esc(window.__FIX3B ? __FIX3B.organFor({ organ: c.organ, toOrg: c.org, toTitle: c.title, toArea: c.area }) : (c.organ || '中共地方党委')) + '' /* B42 */ +
+      ' · 任免机关：' + esc(c.organ || (window.__FIX3B ? __FIX3B.organFor({ toOrg: c.org, toTitle: c.title, toArea: c.area }) : '中共地方党委')) + '' +
       (c.why ? '<br>' + esc(c.why) : '') + '</span>';
     let h = '<div style="background:#FFFDF8;border:1px solid #E7E0D4;border-radius:10px;padding:8px 10px;margin-bottom:10px">';
     h += row('主职务', fmt(d.main));
     h += row('兼任职务', d.conc.length ? d.conc.map(c => fmt(c, true)).join('<div style="height:4px"></div>') : '<span class="sm dim">无兼任</span>');
     h += row('个人级别', esc(d.level || '—') + '　<span class="sm dim">职级：' + esc(d.rankTitle || '—') + '</span>');
-    h += row('所在地区', esc(d.area || '—') + (DIVADAPT.areaCombined(d.area) ? ' · ' + esc(DIVADAPT.areaCombined(d.area)) : ''));
+    h += row('所在地区', esc(d.area || '—') + (d.tier ? ' · ' + esc(d.tier) : (DIVADAPT.areaCombined(d.area) ? ' · ' + esc(DIVADAPT.areaCombined(d.area)) : '')));
     if (d.conc.length) {
       h += row('兼任领导关系', d.conc.map(c =>
-        '<span class="concTxt">' + esc(c.title) + '</span>：' + (/监委/.test(c.title) ? '受同级党委与上级纪委监委双重领导'
+        '<span class="concTxt">' + esc(c.title) + '</span>：' + (/国家主席/.test(c.title) ? '受全国人民代表大会监督、对全国人民代表大会负责'
+          : /中央军委主席/.test(c.title) ? '对全国人民代表大会及其常务委员会负责'
+          : /中共中央总书记/.test(c.title) ? '由中共中央委员会选举、对中共中央委员会负责'
+          : /监委/.test(c.title) ? '受同级党委与上级纪委监委双重领导'
           : /人大/.test(c.title) ? '向同级人民代表大会负责，受党委领导'
           : /公安/.test(c.title) ? '受同级政府与上级公安机关双重领导'
           : /党组|党委书记/.test(c.title) ? '受同级党委领导'
