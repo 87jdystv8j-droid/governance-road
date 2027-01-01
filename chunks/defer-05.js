@@ -1470,7 +1470,7 @@
     if (type === '培训') return (window.__FIX3B ? __FIX3B.organFallback() : '中共地方党委组织部') + '调训';
     if (type === '借调') return '借调单位与原单位协商';
     if (type === '挂职') return '上级党委组织部选派';
-    if (scope === 'province') return rank >= 7 ? '中共中央（中央组织部办理）' : '省委（省委组织部办理）';
+    if (scope === 'province') return rank >= 7 ? '中共中央委员会' : '省委（省委组织部办理）';
     if (scope === 'city') return '市委（市委组织部办理）';
     var _ct = (window.G && G.player && G.player.position && G.player.position.county) || '';
     return (_ct ? _ct + '委组织部' : window.__partyShortOf() + '组织部');
