@@ -1,180 +1,61 @@
 # STATUS
-build: central43-fix4of4
-expire: 2027-01-02 01:16 北京时间
-updated: 2027-01-01 23:16 北京时间
-watermark: WM-A5EE27FE
+build: central44-fix2of2
+expire: 2027-01-02 01:31 北京时间
+updated: 2027-01-01 23:31 北京时间
+watermark: WM-D7CE7D61
 
 ## 已完成
-1. 任免机关岗位表：tools/patch-audit43.py 改双候选 candidate + candidate-pixelmap。CONC.centralOrgan 全岗位表为单一来源，CENTRAL.organOf 复用；国家主席/国家副主席/中央军委主席=全国人民代表大会，中央人物点击 payload 不再硬编码 organ。94 个中央岗位 organ 全部非空（对照表见下），grep 中共中央（中央组织部办理）=0。
-2. area=全国：中央岗位 area 字段全国、层级标签中央，页面渲染全国 · 中央；中央 · 中央 grep 0。
-3. 领导关系独立分支：国家主席/中央军委主席/中共中央总书记在兼任领导关系中先于监委/人大/公安/党组/副书记兜底命中法定表述，页面 innerText 无受同级党委、政府领导。兜底字符串保留 1 处仅地方兼任。
-4. 中央只读入口：组织层级 tab 始终显示中央，区县档（lv4 县长）点中央进入只读名册 114 条可点人物，页面明示中央层名册（只读）· 正部级解锁完整中央层；正部级以上完整逻辑不变。
-外加（不计分母）：拆分包首屏 index.html raw 9991B gzip 3965B，chunks 20 个异步加载，根目录部署清单见下，父级部署后连测 30 次。
-
-页面实际 innerText（qa-audit43 区县档点中央只读名册再点总书记卡抓取，headless 390×700 非真机；.fxStamp 不在人物卡内，抓取结果 FXSTAMP_NOT_IN_PERSON_CARD，故贴人物卡容器 innerText 整段）：
-吕怀远　中共中央总书记
-正国级 · 全国
-✕
-档案
-关系
-履历
-吕
-吕怀远
-中共中央总书记
-正国级 · 全国
-主职务
-中共中央总书记（中共中央 · 全国）
-现任 · 任免机关：中共中央委员会
-兼任职务
-中央军委主席（中央军事委员会 · 全国）
-现任 · 任免机关：全国人民代表大会
-国家主席（中华人民共和国 · 全国）
-现任 · 任免机关：全国人民代表大会
-个人级别
-正国级　职级：正国级领导职务
-所在地区
-全国 · 中央
-兼任领导关系
-中央军委主席：对全国人民代表大会及其常务委员会负责
-国家主席：受全国人民代表大会监督、对全国人民代表大会负责
+1. 壳自愈：改源头 tools/build-split.py 壳 loader 模板（candidate/candidate-pixelmap 共用同一拆分生成逻辑，产物壳 index.html 10723B）。
+   现有逻辑核实：原 fetchRetry 总共试3次（tries<3）、间隔600/1200ms、失败显示离线文案+重试加载按钮。
+   改后：首试失败自动重试3次，间隔400/900/1600ms，cache no-store+?r= 绕边缘缓存；boot/defer/lazy 三类 chunk 共用 fetchRetry；
+   已下载未执行 chunk 文本缓存 fetched{}，点重新加载只拉失败 chunk、不重拉不重执行已成功 chunk，顺序注入不变；
+   css/app.css 加载失败同样 400/900/1600ms 重试3次；重试仍失败错误页文案大白话+重新加载按钮，defer 失败点按钮只重拉 defer。
+   改前原文：
+   if(tries<3){setPct(window.__splitPct||0,'正在重新加载（第'+tries+'次）· 存档未受影响');
+        return new Promise(function(res){setTimeout(res,600*tries)}).then(attempt);}
+   改后原文：
+   var RETRY_DELAYS=[400,900,1600];
+   if(tries<=RETRY_DELAYS.length){setPct(window.__splitPct||0,'网络抖动，正在自动重试（第'+tries+'/3次）· 存档未受影响');
+        return new Promise(function(res){setTimeout(res,RETRY_DELAYS[tries-1])}).then(attempt);}
+   模拟原始输出（qa-audit44 8/8，headless 390×700 非真机，本地服务器拦截 chunk 返回503）：
+   A boot-02前2次503第3次成功 hits=3，间隔409/906ms，解锁进游戏 lv4
+   B boot-01全503共试4次，页面innerText：网络不稳定，自动重试3次仍未加载成功。卡密未消耗、存档未受影响，请点「重新加载」。
+   B 点重新加载恢复 boot01 4->5、boot02 1->1（已成功chunk不重拉）
+   C 正常加载每chunk hits=1无重试；pageerror 0
+2. 国内托管评估+存档迁移方案：REPORT-hosting-migration.md（candidate 本机，报告全文贴对话）。
+   结论：COS/OSS+CDN需已备案域名，CloudBase/uniCloud默认域名免备案但仍是新origin；
+   localStorage按域名隔离，未绑账号玩家靠一次性迁移页 postMessage 握手搬白名单key（含 fy_v2_save_*、fy_users_v1、
+   fy_session_v1、fy_used_codes_v1、fy_device_id_v1 等），账号令牌不搬重登录；双域并行旧域保留3-6个月，只方案不切。
 
 自证 grep 原始输出：
 $ grep -c "全国人民代表大会" candidate/index.html
 13
 $ grep -c "中共中央（中央组织部办理）" candidate/index.html
 0
-$ grep -c "全国人民代表大会" candidate-pixelmap/index.html
-13
-$ grep -c "中共中央（中央组织部办理）" candidate-pixelmap/index.html
-0
-chunks 合计 grep -c 全国人民代表大会 行数=13（boot-08:1 defer-04:9 defer-08:3，其余 0）；中共中央（中央组织部办理）chunks 全部 0。拆分壳 index.html 9991B 不含逻辑字符串，未对壳跑。
+$ grep -c "RETRY_DELAYS=\[400,900,1600\]" internal-build-central44/index.html
+1
+$ grep -c "自动重试3次仍未加载成功" internal-build-central44/index.html
+2
 
 ## 未做
-- 属本包分母内没做完：无（4/4）。
-- 属本包分母之外：503 拆分推根目录与连测 index+3 chunk 各 10 次共 30 结果，父级部署后实测；真机实测（截图 headless 390×700 非真机）；B62、B63。
+- 属本包分母内没做完：无（2/2）。部署 test+根正式壳（internal:false 重打壳）与连测由父级执行。
+- 属本包分母之外：真机/国内4G实测（headless 390×700 非真机）；换托管开通与迁移页实现（等 Jason 开账号/域名/备案拍板）；B62、B63。
 
 ## 已知副作用
-- 区县及以下可浏览中央只读名册与人物卡（只读，不可操作晋升），正部级解锁完整中央层文案明示。
-- 拆分版旧 SW 缓存单文件版玩家首次打开可能仍旧版，需刷新第二次。
-- qa-b54 B46 断言按新规格更新为中央只读 tab 存在。
+- 503 抖动时进游戏最长多等 400+900+1600=2.9秒重试，换自动恢复；整站长时间不可达仍显示错误页。
+- 壳 index 9991B->10723B（重试逻辑+css自愈），gzip 4214B。
 
 ## 自测数据
-qa-audit43 12/12 pageerror 0；qa-b54 八条回归 20/20 pageerror 0。
-首屏 raw 9991B gzip 3965B；boot gzip 593068B；app.css raw 183024B gzip 38051B；字体总量 395488B。
-AUDIT grep 0；中央 · 中央 grep 0；全国 chunks 命中 127。
+qa-audit44 8/8 pageerror 0；qa-b54 八条回归 20/20 pageerror 0。
+首屏 raw 10723B gzip 4214B；boot gzip 593294B；app.css gzip 38051B；字体总量 395488B。
+AUDIT grep 0。
 
 ## 新增静态资源
-evidence/（部署后 URL 前缀 https://87jdystv8j-droid.github.io/governance-road/test/evidence/）：
-- evidence/01-person-p0-390x700.png 214590B md5 d694a3867fca4a8446798e6c69314bbd
-- evidence/02-central-readonly-390x700.png 252548B md5 01bb47ea470cb8433c2997625b45bd54
-- evidence/01-circle-390x700.png 207134B md5 3d439a3b2cb6822b5a21b03c9c8e8f6c
-- evidence/02-circle-actions-390x700.png 220615B md5 09019bff8e4d3db08d86126a67ce4182
-- evidence/03-person-circle-390x700.png 204991B md5 2dc2ad555e62b8c2d47359ed0034a0eb
-anim 四图随包：scene-jw-talk e5b7bf37672115cddc12f2776fa6bea8 / scene-jw-file aea4e02ac32a8f03696f98acb83fd149 / scene-jw-review 23c6c5cb313f3f973140daba09bfecc4 / scene-jw-punish ced957a067f0cf63b9909e9919dc5dad。
-相对 central42 内容变化 chunk：chunks/boot-08.js 196237B md5 09ce6fc476a0418e0bbe54fcd3cab255；chunks/defer-04.js 268266B md5 dd574e3d8f3796aa664bb0aa9fd08fba；chunks/defer-05.js 166427B md5 2eb4858f166ec71be2474b3b95bed7a7；chunks/defer-06.js 231669B md5 7e335c06e99c51100cfd3f27fa0b062b；chunks/defer-09.js 100372B md5 d84987b85d2400d22d31e51b0821805a。
-已清理旧 chunk 部署时确认不存在：chunks/boot-10.js、chunks/defer-10.js、chunks/chunk-01.js~chunks/chunk-17.js。
-candidate/ 与 tools/patch-audit43.py 仅本机，不上传，不作依据。
-
-## 根目录部署清单（父级整包上传，部署前先备份当前根 index.html/version.json）
-覆盖根目录：index.html、chunks/boot-01.js~boot-09.js、chunks/defer-01.js~defer-09.js、chunks/lazy-car_img.js、chunks/lazy-lux_img.js、css/app.css、fonts/shserif-400-s1.woff2、fonts/shserif-400-s2.woff2、fonts/shserif-400-s3.woff2、fonts/shserif-400-s4.woff2、fonts/LICENSE-OFL.txt、img/cover.webp、split-manifest.json、sw.js。
-不动：anim/、avatars/、api/、site/、version.json、logo.svg、.nojekyll、README.md。
-注意：本包 index.html 为内部构建壳（口令/到期），推根目录正式版前须用正式模式同源重打拆分壳，不得把内部口令壳推正式根目录。
-
-## 岗位-organ 对照表（94 岗，qa-audit43 页面 CENTRAL.POSTS 实测）
-中共中央总书记=中共中央委员会
-中共中央政治局常委=中共中央委员会
-中共中央政治局委员=中共中央委员会
-中共中央书记处书记=中共中央委员会
-中央纪委书记=中共中央委员会
-中央纪委常务副书记=中共中央委员会
-中央纪委副书记=中共中央委员会
-中央办公厅主任=中共中央委员会
-中央组织部部长=中共中央委员会
-中央宣传部部长=中共中央委员会
-中央统战部部长=中共中央委员会
-中央政法委书记=中共中央委员会
-中央政策研究室主任=中共中央委员会
-中央外事工作委员会办公室主任=中共中央委员会
-中央财经委员会办公室主任=中共中央委员会
-中央机构编制委员会办公室主任=中共中央委员会
-中央国家安全委员会办公室主任=中共中央委员会
-中央网络安全和信息化委员会办公室主任=中共中央委员会
-中央军民融合发展委员会办公室常务副主任=中共中央委员会
-中央全面深化改革委员会办公室常务副主任=中共中央委员会
-中央全面依法治国委员会办公室副主任=中共中央委员会
-中央巡视工作领导小组办公室主任=中共中央委员会
-中央党校校长=中共中央委员会
-中央党史和文献研究院院长=中共中央委员会
-中央社会主义学院院长=中共中央委员会
-中央直属机关工委书记=中共中央委员会
-中央和国家机关工委书记=中共中央委员会
-国家主席=全国人民代表大会
-国家副主席=全国人民代表大会
-全国人大常委会委员长=全国人民代表大会
-全国人大常委会副委员长=全国人民代表大会
-全国人大常委会秘书长=全国人民代表大会
-国务院总理=全国人民代表大会
-国务院副总理=全国人民代表大会常务委员会
-国务委员=全国人民代表大会常务委员会
-国务院秘书长=全国人民代表大会常务委员会
-全国政协主席=中国人民政治协商会议全国委员会
-全国政协副主席=中国人民政治协商会议全国委员会
-全国政协秘书长=中国人民政治协商会议全国委员会
-中央军委主席=全国人民代表大会
-中央军委副主席=全国人民代表大会常务委员会
-中央军委委员=全国人民代表大会常务委员会
-国家监察委员会主任=全国人民代表大会
-最高人民法院院长=全国人民代表大会
-最高人民检察院检察长=全国人民代表大会
-外交部部长=全国人民代表大会常务委员会
-国防部部长=全国人民代表大会常务委员会
-国家发展和改革委员会主任=全国人民代表大会常务委员会
-教育部部长=全国人民代表大会常务委员会
-科学技术部部长=全国人民代表大会常务委员会
-工业和信息化部部长=全国人民代表大会常务委员会
-国家民族事务委员会主任=全国人民代表大会常务委员会
-公安部部长=全国人民代表大会常务委员会
-国家安全部部长=全国人民代表大会常务委员会
-民政部部长=全国人民代表大会常务委员会
-司法部部长=全国人民代表大会常务委员会
-财政部部长=全国人民代表大会常务委员会
-人力资源和社会保障部部长=全国人民代表大会常务委员会
-自然资源部部长=全国人民代表大会常务委员会
-生态环境部部长=全国人民代表大会常务委员会
-住房和城乡建设部部长=全国人民代表大会常务委员会
-交通运输部部长=全国人民代表大会常务委员会
-水利部部长=全国人民代表大会常务委员会
-农业农村部部长=全国人民代表大会常务委员会
-商务部部长=全国人民代表大会常务委员会
-文化和旅游部部长=全国人民代表大会常务委员会
-国家卫生健康委员会主任=全国人民代表大会常务委员会
-退役军人事务部部长=全国人民代表大会常务委员会
-应急管理部部长=全国人民代表大会常务委员会
-中国人民银行行长=全国人民代表大会常务委员会
-审计署审计长=全国人民代表大会常务委员会
-海关总署署长=国务院
-国家税务总局局长=国务院
-国家市场监督管理总局局长=国务院
-国家金融监督管理总局局长=国务院
-中国证券监督管理委员会主席=国务院
-国家广播电视总局局长=国务院
-国家体育总局局长=国务院
-国家统计局局长=国务院
-国家知识产权局局长=国务院
-国家国际发展合作署署长=国务院
-国家医疗保障局局长=国务院
-国务院参事室主任=国务院
-国家机关事务管理局局长=国务院
-中华全国总工会主席=中华全国总工会执行委员会
-共青团中央书记处第一书记=共青团中央委员会
-全国妇联主席=全国妇联执行委员会
-中国科协主席=中国科协全国委员会
-中国文联主席=中国文联全国委员会
-中国作协主席=中国作协全国委员会
-中国侨联主席=中国侨联全国委员会
-中国残联主席=中国残联主席团
-全国工商联主席=全国工商联执行委员会
-中国红十字会会长=中国红十字会理事会
+- evidence/04-shell-recovered-390x700.png 182977B md5 8646e0075fafb2d28287459e3a5b3cad（headless 非真机）
+- index.html 10723B md5 93a9d4ac57fad60c6d400bfaa3494bc2（相对 central43 壳变化，chunks 内容不变）
+chunk 20 个与 central43 相同；已清理旧 chunk 部署时确认不存在：chunks/boot-10.js、chunks/defer-10.js、chunks/chunk-01.js~chunks/chunk-17.js。
+candidate/、tools/build-split.py、REPORT-hosting-migration.md 仅本机，不上传公开仓，不作线上依据。
 
 ## 下一轮计划
-父级整包覆盖 test/ 后发 Jason 验收；正式根目录拆分部署与 30 次连测父级执行。B63/B62 排后。
+父级整包覆盖 test/（壳+STATUS+expires+evidence）发 Jason 验收；根目录正式壳 internal:false 同源重打后覆盖根 index.html 并连测。
+托管等 Jason 拍板开账号/域名/备案。B62/B63 排后。
