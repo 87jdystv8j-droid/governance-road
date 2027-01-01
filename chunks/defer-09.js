@@ -873,10 +873,11 @@ GROUPS.forEach(function(t){POSTS.push([t,'中央群团组织',t==='中华全国�
 
 window.CENTRAL={
  POSTS:POSTS,registry:registry,CONC_GROUPS:CONC_GROUPS,SUR:SUR,GIV_M:GIV_M,GIV_F:GIV_F, /* B26GEN 唯一底册 */
+ organOf:function(title){return (window.CONC&&CONC.centralOrgan)?CONC.centralOrgan(title):''},
  /* 可见层级: <8不可见; 8-9政治局委员层(<=10); 10常委层(<=11); >=11全部含总书记 */
  visibleMax:function(lv){return lv>=11?12:lv>=10?11:lv>=8?10:-1},
- roster:function(g){
-   var lv=(g&&g.player&&g.player.level)||0, max=this.visibleMax(lv);
+ roster:function(g,maxOverride){
+   var lv=(g&&g.player&&g.player.level)||0, max=(typeof maxOverride==='number')?maxOverride:this.visibleMax(lv);
    if(max<0)return [];
    var seed=(g&&g.centralSeed)||'c1';
    var playerTitle=(g.player.position||{}).title||'';
@@ -899,9 +900,8 @@ window.CENTRAL={
  },
  cardHtml:function(g){
    var lv=(g&&g.player&&g.player.level)||0;
-   if(lv<8)return '';
-   var rows=this.roster(g);
-   var h='<div class="card"><div class="ch"><span class="ic">央</span><h3>中央层名册</h3><span class="tail">虚构人物 · 按级别解锁</span></div>';
+   var rows=this.roster(g,lv<8?12:undefined);
+   var h='<div class="card"><div class="ch"><span class="ic">央</span><h3>中央层名册'+(lv<8?'（只读）':'')+'</h3><span class="tail">'+(lv<8?'中央层名册（只读）· 正部级解锁完整中央层':'虚构人物 · 按级别解锁')+'</span></div>';
    [12,11,10,9].forEach(function(L){
      var sub=rows.filter(function(r){return r.level===L});
      if(!sub.length)return;
@@ -953,8 +953,8 @@ CENTRAL.CONC_GROUPS=GROUPS;
 function groupOf(title){for(var i=0;i<GROUPS.length;i++)if(GROUPS[i].indexOf(title)>=0)return GROUPS[i];return [title]}
 CENTRAL.groupOf=groupOf;
 var _roster=CENTRAL.roster.bind(CENTRAL);
-CENTRAL.roster=function(g){
-  var rows=_roster(g), byTitle={};
+CENTRAL.roster=function(g,maxOverride){
+  var rows=_roster(g,maxOverride), byTitle={};
   rows.forEach(function(r){byTitle[r.title]=r});
   var playerTitle=(g&&g.player&&g.player.position||{}).title||'';
   var playerGroup=groupOf(playerTitle);
@@ -991,9 +991,8 @@ setInterval(function(){try{if(window.G)CENTRAL.syncConcurrent(window.G)}catch(e)
 var _card=CENTRAL.cardHtml.bind(CENTRAL);
 CENTRAL.cardHtml=function(g){
   var lv=(g&&g.player&&g.player.level)||0;
-  if(lv<8)return '';
-  var rows=CENTRAL.roster(g);
-  var h='<div class="card"><div class="ch"><span class="ic">央</span><h3>中央层名册</h3><span class="tail">虚构人物 · 按级别解锁 · 兼任同人</span></div>';
+  var rows=CENTRAL.roster(g,lv<8?12:undefined);
+  var h='<div class="card"><div class="ch"><span class="ic">央</span><h3>中央层名册'+(lv<8?'（只读）':'')+'</h3><span class="tail">'+(lv<8?'中央层名册（只读）· 正部级解锁完整中央层':'虚构人物 · 按级别解锁 · 兼任同人')+'</span></div>';
   [12,11,10,9].forEach(function(L){
     var sub=rows.filter(function(r){return r.level===L});
     if(!sub.length)return;
@@ -1215,7 +1214,7 @@ function isCentralPost(g){var p=(g&&g.player)||{},t=((p.position||{}).title||'')
   return (p.level||0)>=10||CENTRAL.POSTS.some(function(x){return x[0]===t})}
 function effScope(g){
   var lv=(g&&g.player&&g.player.level)||0;
-  if(lv<8)return window.__orgViewScope==='central'?null:window.__orgViewScope;
+  if(lv<8)return window.__orgViewScope==='central'?'central':window.__orgViewScope; /* 只读名册 */
   if(window.__orgViewScope==='central')return 'central';
   /* 默认中央只在未选层级时(直达已写central/刷新恢复scope为空);
      显式province/city/district(含预热预计算)必须尊重,否则中央页会缓存进省级key */
@@ -1233,10 +1232,11 @@ function segHtml(g,cur){
   '<div class="orgRow2"><button type="button" class="orgChip" data-unmarried="1" title="私人关系视图，政府网站不出现">未婚</button></div>';
 }
 function centralHtml(g){
-  var rows=CENTRAL.roster(g);
+  var _lv=(g&&g.player&&g.player.level)||0;
+  var rows=CENTRAL.roster(g,_lv<8?12:undefined);
   var head='<div class="orgFilter" id="orgFilter"><div class="orgCrumbRow">'+
     '<button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级">‹ 返回</button>'+
-    '<div class="orgPath"><b>中央 · 中央层</b></div>'+
+    '<div class="orgPath"><b>全国 · 中央层</b></div>'+
     '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>'+
     segHtml(g,'central')+'</div>';
   /* ORGUNI 系统->席次与省市县同构; 禁止按正国/副国分组 */
@@ -1353,7 +1353,7 @@ function centralHtml(g){
   var rest=rows.filter(function(r){return !assigned[r.title]});
   if(rest.length)body+=section('国家机构','其他中央机构',[seatBox('其他中央机构',rest)]);
   var bc=window.BUILD_CONFIG||{};
-  return '<div class="card">'+head+'<div id="orgListWrap">'+body+
+  return '<div class="card">'+head+'<div id="orgListWrap">'+(_lv<8?'<div class="sm" style="padding:8px;color:#8A827B">中央层名册（只读）· 正部级解锁完整中央层</div>':'')+body+
     '<div class="orgBuildFooter" style="text-align:center;font-size:11px;color:#8A827B;padding:10px 0 18px">构建 '+esc(bc.buildId||bc.version||'正式版')+'</div></div></div>'; /* B48 构建页脚 */
 }
 CENTRAL.pageHtml=centralHtml;
@@ -1404,11 +1404,12 @@ window.addEventListener('click',function(e){
   if(cp){
     e.preventDefault();e.stopPropagation();
     var r={};try{r=JSON.parse(decodeURIComponent(cp.getAttribute('data-centralperson')))}catch(err){}
+    var _orgOf={};CENTRAL.POSTS.forEach(function(x){_orgOf[x[0]]=x[1]});
     if(window.openPersonCard)openPersonCard({name:r.name,title:r.title||'',personId:r.personId,
-      level:r.levelName||'',rankTitle:r.levelName||'',age:r.age,sex:r.sex,edu:r.edu,org:r.org,
-      mainPost:{title:r.title||'',org:r.org||'中共中央',area:'中央',organ:'中共中央（中央组织部办理）'},
-      concurrentPosts:r.conc?String(r.conc).replace(/^兼任[:：]/,'').split(/[、,，]/).filter(Boolean).map(function(t){return{title:t,org:'中央',area:'中央',organ:'中共中央（中央组织部办理）'}}):[]},
-      {area:'中央',scope:'central',superior:{none:true,title:r.leader||'无（本级最高）'}}); 
+      level:r.levelName||'',rankTitle:(r.levelName||'')+'领导职务',age:r.age,sex:r.sex,edu:r.edu,org:r.org,area:'全国',
+      mainPost:{title:r.title||'',org:r.org||'中共中央',area:'全国',organ:CENTRAL.organOf(r.title)},
+      concurrentPosts:r.conc?String(r.conc).replace(/^兼任[:：]/,'').split(/[、,，]/).filter(Boolean).map(function(t){return{title:t,org:_orgOf[t]||'中央',area:'全国',organ:CENTRAL.organOf(t)}}):[]},
+      {area:'全国',scope:'central',superior:{none:true,title:r.leader||'无（本级最高）'}}); 
   }
 },true);
 /* 中央名册底部注入卡在中央页不再重复;省级等页保留 */
