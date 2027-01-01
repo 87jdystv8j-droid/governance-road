@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>仕途 · q群1124586331</title>
 <link rel="preload" href="fonts/shserif-400-s1.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css">
+<link id="appCss" rel="stylesheet" href="css/app.css">
+<script>(function(){var n=0,d=[400,900,1600];window.__cssRetry=function(el){if(n>=3)return;setTimeout(function(){n++;el.href='css/app.css?r='+n;},d[n]);};var l=document.getElementById('appCss');if(l)l.onerror=function(){window.__cssRetry(l)};})();</script>
 <script>/* ===== 构建开关配置（同源唯一差异点） =====
    正式候选默认 internal=false：内部UI零渲染、内部逻辑不执行。
    内部构建由 patch-test-internal.py 只替换下面配置对象数行生成，
@@ -13,11 +14,11 @@
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: true,
-  buildId: 'central43-fix4of4',
-  pwHash: 'e4feeb3891f7646d056dc287193b27b4a4742622463a48ddb4a10001797cf291',
+  buildId: 'central44-fix2of2',
+  pwHash: 'f8e78a80a265d7396fc8056f09752c5ceee74f1aca4a061fc9fbcdfcc69f52ed',
   pwDate: '2027-01-02',
-  expiresAt: '2027-01-01T17:16:15Z',
-  watermark: 'WM-A5EE27FE',
+  expiresAt: '2027-01-01T17:31:12Z',
+  watermark: 'WM-D7CE7D61',
   acctApi: 'prod'
 };
 /*BUILD_CONFIG_END*/
@@ -26,21 +27,22 @@ window.__APP_VERSION__ = '20261229.2'; /* F5 与根version.json version比对 */
 <script>
 window.__SPLIT__={chunks:["chunks/boot-01.js", "chunks/boot-02.js", "chunks/boot-03.js", "chunks/boot-04.js", "chunks/boot-05.js", "chunks/boot-06.js", "chunks/boot-07.js", "chunks/boot-08.js", "chunks/boot-09.js"],deferred:["chunks/defer-01.js", "chunks/defer-02.js", "chunks/defer-03.js", "chunks/defer-04.js", "chunks/defer-05.js", "chunks/defer-06.js", "chunks/defer-07.js", "chunks/defer-08.js", "chunks/defer-09.js"],lazy:{"__CAR_IMG": "chunks/lazy-car_img.js", "__LUX_IMG": "chunks/lazy-lux_img.js"},t0:performance.now()};
 (function(){
- var loaded={},loading={};
+ var loaded={},loading={},fetched={};
  function setPct(p,txt){var b=document.getElementById('bootBar'),t=document.getElementById('bootPct');
   if(b)b.style.width=p+'%';if(t)t.textContent=txt;}
  function offlineUI(msg){var el=document.getElementById('splitOffline');
   if(el){el.style.display='block';el.textContent=msg;}
   var r=document.getElementById('splitRetry');if(r)r.style.display='inline-block';}
+ var RETRY_DELAYS=[400,900,1600];
  function fetchRetry(url){
   var tries=0;
   function attempt(){
    tries++;
-   return fetch(url+(tries>1?('?r='+tries):''),{credentials:'same-origin'}).then(function(r){
+   return fetch(url+(tries>1?('?r='+tries):''),{credentials:'same-origin',cache:tries>1?'no-store':'default'}).then(function(r){
     if(!r.ok)throw new Error('http '+r.status);return r.text();
    }).catch(function(e){
-    if(tries<3){setPct(window.__splitPct||0,'正在重新加载（第'+tries+'次）· 存档未受影响');
-     return new Promise(function(res){setTimeout(res,600*tries)}).then(attempt);}
+    if(tries<=RETRY_DELAYS.length){setPct(window.__splitPct||0,'网络抖动，正在自动重试（第'+tries+'/3次）· 存档未受影响');
+     return new Promise(function(res){setTimeout(res,RETRY_DELAYS[tries-1])}).then(attempt);}
     throw e;});
   }
   return attempt();
@@ -57,10 +59,13 @@ window.__SPLIT__={chunks:["chunks/boot-01.js", "chunks/boot-02.js", "chunks/boot
  /* 并行下载全部 chunk, 按原顺序执行(打断串行链) */
  function loadSet(list,onProgress){
   var done=0;
-  var texts=list.map(function(u){return fetchRetry(u).then(function(t){done++;
+  var texts=list.map(function(u){
+   if(loaded[u]){done++;if(onProgress)onProgress(done,list.length);return Promise.resolve(null);}
+   if(fetched[u]){done++;if(onProgress)onProgress(done,list.length);return Promise.resolve(fetched[u]);}
+   return fetchRetry(u).then(function(t){fetched[u]=t;done++;
    if(onProgress)onProgress(done,list.length);return t;});});
   return Promise.all(texts).then(function(all){
-   all.forEach(function(code,i){if(!loaded[list[i]]){execCode(code);loaded[list[i]]=1;}});
+   all.forEach(function(code,i){if(code!==null&&!loaded[list[i]]){execCode(code);loaded[list[i]]=1;}});
   });
  }
  var deferredReady=false,gateQueue=[],deferStarted=false,bootDone=false;
@@ -76,7 +81,7 @@ window.__SPLIT__={chunks:["chunks/boot-01.js", "chunks/boot-02.js", "chunks/boot
    gateQueue.splice(0).forEach(function(t){try{t.click()}catch(e){}});
   }).catch(function(){
    deferStarted=false;
-   offlineUI('网络原因，模块加载失败。卡密未消耗、存档未受影响，联网后点重试。');
+   offlineUI('网络不稳定，自动重试3次仍未加载成功。卡密未消耗、存档未受影响，请点「重新加载」。');
   });
  }
  window.__loadDeferred=loadDeferred;
@@ -110,13 +115,14 @@ window.__SPLIT__={chunks:["chunks/boot-01.js", "chunks/boot-02.js", "chunks/boot
    else if(window.requestIdleCallback)requestIdleCallback(loadDeferred,{timeout:2000});
    else setTimeout(loadDeferred,800);
   }).catch(function(){
-   offlineUI('网络原因，模块加载失败。卡密未消耗、存档未受影响，联网后点重试。');
+   offlineUI('网络不稳定，自动重试3次仍未加载成功。卡密未消耗、存档未受影响，请点「重新加载」。');
    setPct(window.__splitPct||0,'加载中断 · 可重试');
   });
  }
  function bindRetry(){var rb=document.getElementById('splitRetry');
   if(rb)rb.onclick=function(){rb.style.display='none';
-   var el=document.getElementById('splitOffline');if(el)el.style.display='none';boot();};}
+   var el=document.getElementById('splitOffline');if(el)el.style.display='none';
+   if(bootDone&&!deferredReady)loadDeferred();else boot();};}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindRetry);else bindRetry();
  boot();
 })();
@@ -127,7 +133,7 @@ window.__SPLIT__={chunks:["chunks/boot-01.js", "chunks/boot-02.js", "chunks/boot
   <h1>仕途</h1>
   <div class="tabs"><span>登录</span><span>注册</span><span>老玩家迁移</span></div>
   <div id="splitOffline"></div>
-  <button id="splitRetry">重试加载</button>
+  <button id="splitRetry">重新加载</button>
   <p style="font-size:12px;color:#8a827b">正在加载游戏模块…</p>
 </div>
 
