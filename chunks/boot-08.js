@@ -2219,7 +2219,7 @@ window.addEventListener('online',verify);
 
 ;
 /* B56-1231 写首屏摘要/自动继续/SW缓存秒开 */
-(function(){'use strict';if(window.__B56)return;window.__B56={};
+(function(){'use strict';if(window.__bootOnce)return;window.__bootOnce={};
 function summary(){try{var g=window.G;if(g&&g.player&&g.player.name){
 var p=g.player,pos=p.position||{};
 localStorage.setItem('boot_summary_v1',JSON.stringify({name:p.name,title:pos.title||'',
@@ -2510,13 +2510,13 @@ document.addEventListener('click',function(e){
 function decorateSpring(){
  if(!window.G||!G.player)return;
  var btn=document.getElementById('btnNextWeekBar');
- var old=document.getElementById('springBar');if(old)old.remove();
- if(G.month!==2){if(btn&&btn.textContent.indexOf('过完年')>=0){btn.textContent='推进一月 →';btn.disabled=false}return}
+ var old=document.getElementById('springBar');
+ if(G.month!==2){if(old)old.remove();if(btn&&btn.textContent.indexOf('过完年')>=0){btn.textContent='推进一月 →';btn.disabled=false}return}
  var d=springDone(G);
- var bar=document.createElement('div');bar.id='springBar';
+ var bar=old||document.createElement('div');bar.id='springBar';
  bar.style.cssText='margin:8px;padding:10px 12px;border:1px solid #e0d2a8;border-radius:10px;background:#fff8e8;font-size:13.5px;display:flex;justify-content:space-between;gap:8px';
- bar.innerHTML='<span>春节 · 腊月廿八 → 正月初八 · 待办 '+(4-d.count)+' 项 · 春节必做 '+d.count+'/4</span><button type="button" id="springGo">去走亲</button>';
- var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild);
+ var _h='<span>春节 · 腊月廿八 → 正月初八 · 待办 '+(4-d.count)+' 项 · 春节必做 '+d.count+'/4</span><button type="button" id="springGo">去走亲</button>';if(bar.innerHTML!==_h)bar.innerHTML=_h;
+ if(!old){var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild);}
  document.getElementById('springGo').onclick=function(){var c=document.getElementById('springCard');if(c)c.scrollIntoView({behavior:'smooth'})};
  if(btn){btn.textContent='过完年 · 推进二月';btn.disabled=d.count<4;btn.title=d.count<4?'春节必做 '+d.count+'/4，做完才能推进':'春节必做已完成'}
  var hint=document.getElementById('springHint');if(hint)hint.remove();
@@ -2528,7 +2528,7 @@ if(origSocial){window.renderSocialCenter=function(g){if(g.month===2)return sprin
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#btnNextWeekBar');if(!b||!window.G||G.month!==2)return;var d=springDone(G);if(d.count>=4)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var miss=[];if(!d.home)miss.push('回家过年');if(!d.parents)miss.push('给父母拜年');if(!d.relatives)miss.push('走访亲属');if(!d.petitions)miss.push('处理亲属请托');if(window.modal)modal('还差 '+(4-d.count)+' 项','<p>春节必做 '+d.count+'/4，未完成：'+miss.join('、')+'</p>',[{n:'知道了',c:'primary'}]);toast2('春节必做 '+d.count+'/4，做完才能推进')},true);
 var origOpenPerson=window.openPersonCard;
 if(origOpenPerson){window.openPersonCard=function(p,extra){var r=origOpenPerson.apply(this,arguments);try{var rec=window.G&&G.jwRecords&&p&&G.jwRecords[p.name];if(rec){var host=document.querySelector('#modalHost .bd');if(host){var div=document.createElement('div');div.style.cssText='font-size:13.5px;padding:10px;border:1px solid #e6dcc8;border-radius:8px;margin:8px';div.textContent='履历处分记录：'+rec;host.appendChild(div)}}}catch(e){}return r}}
-setInterval(function(){try{decorateSpring()}catch(e){}},400);
+if(window.__registerDomTick)__registerDomTick('spring',decorateSpring,function(){return window.G?G.month+':'+(G.month===2?springDone(G).count:0):''});
 })();
 
 ;
