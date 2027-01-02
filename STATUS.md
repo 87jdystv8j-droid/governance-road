@@ -1,28 +1,12 @@
-# STATUS
-
-包号：包1
-构建号：fix 1of6
-改动文件：
-- chunks/defer-06.js 232605B（改前232127B）
-- chunks/defer-09.js 90548B（改前90480B）
-- chunks/boot-09.js 22421B（改前22613B）
-- chunks/boot-07.js 168564B（改前168583B）
-- chunks/defer-08.js 254395B（改前254407B）
-- css/app.css 188445B（改前181953B）
-
-验收项逐条：
-- 1920x993一屏可见人数（构造县长档headless实测，改前→改后）：县级11→17 PASS（≥12）；市级11→17 PASS（≥12）；省级11→17 PASS（≥10）；中央19→22 PASS（≥10）
-- 四层字号一致：四层首卡姓名15px/职务14px/单位行13px，宋体SHSerif PASS
-- 卡高：四行96px、三行76px，间距8px，行高1.45 PASS
-- 兼任独立行「兼任：××」，无兼任不占行 PASS
-- 直接领导在姓名行右侧「↑姓名」，级别标签同行 PASS
-- 无省略号截断：textOverflow=ellipsis元素0个 PASS
-- 1024宽筛选条：未婚按钮638-694px、含权量表（按含权量排序）700-906px，完整可见不重叠 PASS
-- 1920宽筛选条：未婚1534-1590px、含权量表1596-1802px PASS
-- node --check五文件全部OK PASS
-- 截图：org-390.png（390宽）、org-1920.png（1920宽）、org-1024.png
-
-未完成项：
-- 构造档headless测量，非真机、非真实存档；真实应用外壳顶栏高度未计入
-- 桌面≥1500px三列、1100-1499px两列、手机单列；与「单列」字面要求在桌面端不一致，为满足一屏人数采用
-- 组头「你在这条线上」与系统名仍有轻微贴连
+包号 包1 / 构建号 fix 1of6
+改动文件 css/app.css 191430B (基线183487, 本轮续修前184465)
+基线核对 css183487 boot06 486149 boot08 196356 font27804 manifest1935 PASS 量于wc -c
+orgGrid 1fr PASS 量于css末尾规则 grid-template-columns:1fr!important
+卡高 PASS 1920/1024三行66px(1张)四行82px(16张) 量于构造长沙县县长档headless组织页卡片getBoundingClientRect, 改前56/56
+卡高390 FAIL 四行80px(16张,80-84内)三行60px(1张,要求63-66) 量于390x700同档DOM; 原因卡片inline height:auto!important+min-height:40px!important, css压不过inline
+筛选条 PASS #orgFilter 48px #orgFilter37 48px 量于1920/1024/390三宽DOM getBoundingClientRect, 改前90/48
+1920x993县级一屏 PASS 筛选条滚至视口顶后 top<993共17人 完整可见15人 量于同档DOM, 改前11人(未滚)
+1920x993中央一屏 PASS 筛选条滚至视口顶后 top<993共21人 完整可见19人 总114 量于同档点中央后DOM
+字号 PASS 1920/1024姓名15px职务14px单位13px兼任13px 量于首卡getComputedStyle; 390单位/兼任13.5px FAIL inline样式
+截图 PASS screenshots/org-390.png 100529B org-1024.png 194212B org-1920.png 251772B 均为县级组织页 量于ls -l
+未完成 390三行卡60px与单位字号13.5px, 需改JS inline样式不在本轮css范围; 真机未验
