@@ -2818,7 +2818,7 @@
         ${!cur && (p.ap || 0) < 2 ? '<p class="sm dim" style="margin-top:8px">行动点不够 2 点，推进一月再来。</p>' : ''}
       </div>`;
     },
-    life: () => `<div class="card"><div class="ch"><span class="ic">档</span><h3>个人档案</h3><span class="tail">与人物卡同一底册</span></div>
+    life: () => regionTransferCard() + `<div class="card"><div class="ch"><span class="ic">档</span><h3>个人档案</h3><span class="tail">与人物卡同一底册</span></div>
       <div class="kv"><span>姓名 / 性别 / 年龄</span><span>${G.player.name} · ${G.player.sex} · ${G.player.age}岁（${G.player.birthYear || (G.year - G.player.age)}年${G.player.birthMonth || 1}月生）</span></div>
       <div class="kv"><span>民族 / 籍贯</span><span>${G.player.nation || '汉族'} · ${G.player.hometownProv ? G.player.hometownProv + '·' + (G.player.hometownCity || '') : '—'}${G.player.growth ? ' · ' + G.player.growth + '成长' : ''}</span></div>
       <div class="kv"><span>政治面貌</span><span>${G.player.politics || '—'}${G.player.partyJoinYear ? '（' + G.player.partyJoinYear + '年入党）' : ''}</span></div>
@@ -3864,6 +3864,7 @@
     $$('[data-govact]').forEach(e => e.onclick = () => govAction(e.dataset.govact));
     $$('[data-second]').forEach(e => e.onclick = () => secondAction(Number(e.dataset.second)));
     $$('[data-transfer]').forEach(e => e.onclick = () => transferAction(e.dataset.transfer));
+    $$('[data-region-transfer]').forEach(e => e.onclick = () => regionTransferAction());
     /* 车图：放进容器后统一绘制（优先真照片，否则渲染） */
     $$('.carBox').forEach(box => {
       const m = CAR.modelById(box.dataset.model);
@@ -4397,6 +4398,7 @@
       if ((p.level || 0) >= 3) b.appoint = Math.min(6, (b.appoint || 0) + irnd(0, 2));
     })();
     try { transferTick(); } catch (e) {}
+    try { regionTransferTick(); } catch (e) {}
     if (__crossedMonth) {
       p.tenure++; p.months++;
       if (p.sidelined) p.virtualMonths = (p.virtualMonths || 0) + 1; /* 虚职不计晋升资格年限 */
@@ -4827,6 +4829,222 @@
     applyCrossProvince(target, up ? '提拔交流' : '平级交流', newLv);
     save(); renderGame();
   }
+
+  /* ================= B62 主动换地区：省内同层级平级调动 =================
+     入口在人生页第一张卡。条件逐项列缺项；申请扣2行动点后给3个候选，
+     选定生成申请中状态，下个月推进出结果。只平级、不跨层级、间隔≥6个月。 */
+  function rtEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function rtHash(str) { let h = 2166136261; const t = String(str || '');
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % 10000; }
+  function rtTier() { const lv = (G.player && G.player.level) || 0;
+    return lv <= 4 ? 'county' : lv <= 6 ? 'city' : 'province'; }
+  function rtAreaName(pos) { const t = rtTier();
+    return t === 'county' ? (pos.county || '') : t === 'city' ? (pos.city || '') : (pos.province || ''); }
+  function rtUnitName(pos) {
+    const org = pos.unitNow || pos.orgNow || pos.org || '现任职单位';
+    const area = rtAreaName(pos);
+    const full = area && org.indexOf(area) !== 0 && org.indexOf(pos.county || '\0') !== 0 &&
+      org.indexOf(pos.city || '\0') !== 0 ? area + org : org;
+    return full + (pos.sec && full.indexOf(pos.sec) < 0 ? '·' + pos.sec : '');
+  }
+  function rtTargetOrg(pos, targetArea) {
+    let org = String(pos.orgNow || pos.org || '人民政府办公室');
+    const cur = rtAreaName(pos);
+    if (cur && org.indexOf(cur) === 0) org = org.slice(cur.length);
+    else [pos.county, pos.city, pos.province].forEach(a => {
+      if (a && org.indexOf(a) === 0) org = org.slice(a.length); });
+    const base = targetArea.replace(/(区|县|市|州|盟|旗)$/, '');
+    org = org.replace(/^县委/, base + '委').replace(/^区委/, base + '委')
+      .replace(/^市委/, base + '市委').replace(/^州委/, base + '州委');
+    return org.indexOf(targetArea) === 0 ? org : targetArea + org;
+  }
+  function rtTargetTitle(pos, targetArea) {
+    let t = String(pos.title || pos.rankTitle || G.player.rank || '科员');
+    const cur = rtAreaName(pos);
+    if (cur && t.indexOf(cur) === 0) t = targetArea + t.slice(cur.length);
+    return t;
+  }
+  function rtState() {
+    const p = G.player, pos = p.position || {};
+    const months = postMonths(G);
+    let must = 0; try { must = window.REL ? REL.mustPending(G).length : 0; } catch (e) {}
+    const clean = Math.round((p.attrs && p.attrs.clean) || 60);
+    const risk = window.RISK ? RISK.get(G) : (G.risk || 0);
+    const ap = p.ap || 0;
+    const pending = p.regionTransfer && p.regionTransfer.status === 'pending' ? p.regionTransfer : null;
+    const lastAbs = p.lastRegionTransferAbs == null ? null : p.lastRegionTransferAbs;
+    const missing = [];
+    if (rtTier() === 'province')
+      missing.push('当前为' + ((p.level || 0) >= 10 ? '中央' : '省级') + '岗位，省内无同层级地区可调，跨省请走人事调动通道');
+    if (months < 6) missing.push('任职还差 ' + (6 - months) + ' 个月（本岗位任职 ' + months + ' 个月，需 ≥6 个月）');
+    if (must > 0) missing.push('本月还有 ' + must + ' 件必办未处理');
+    if (clean < 60) missing.push('廉洁还差 ' + (60 - clean) + '（当前 ' + clean + '，需 ≥60）');
+    if (risk !== 0) missing.push('廉政风险当前 ' + risk + '，需降到 0');
+    if (ap < 2) missing.push('行动点还差 ' + (2 - ap) + '（当前 ' + ap + '，需 ≥2）');
+    if (lastAbs != null && absMonth() - lastAbs < 6)
+      missing.push('距上次调动还差 ' + (6 - (absMonth() - lastAbs)) + ' 个月（调动间隔需 ≥6 个月）');
+    return { p, pos, months, must, clean, risk, ap, pending, lastAbs, missing };
+  }
+  function rtRemainingDays(req) {
+    if (!req) return 0;
+    const monthsLeft = Math.max(0, (req.dueAbs || absMonth()) - absMonth());
+    return monthsLeft <= 0 ? 0 : (monthsLeft - 1) * 30 + Math.max(1, 31 - (G.day || 1));
+  }
+  function regionTransferCard() {
+    const st = rtState(), p = st.p, pos = st.pos;
+    const status = st.pending
+      ? '调动申请中：' + rtEsc(st.pending.targetArea) + ' ' + rtEsc(st.pending.targetOrg) +
+        '，剩余 ' + rtRemainingDays(st.pending) + ' 天（下个月推进出结果）'
+      : st.missing.length ? '还差 ' + st.missing.length + ' 项：' + st.missing.map(rtEsc).join('、')
+      : '可申请（省内同层级平级调动，申请扣 2 行动点）';
+    const last = p.lastRegionTransferText || '无';
+    const lastResult = p.regionTransferLastResult
+      ? '<div class="kv"><span>最近结果</span><span>' + rtEsc(p.regionTransferLastResult) + '</span></div>' : '';
+    return '<div class="card" id="regionTransferCard"><div class="ch"><span class="ic">调</span><h3>调动与地区</h3>' +
+      '<span class="tail">省内同层级 · 平级</span></div>' +
+      '<div class="kv"><span>现任职单位</span><span>' + rtEsc(rtUnitName(pos)) + '</span></div>' +
+      '<div class="kv"><span>现任地区 / 职务</span><span>' + rtEsc([pos.province, pos.city !== pos.province ? pos.city : null,
+        pos.county !== pos.city ? pos.county : null].filter(Boolean).join('·')) + ' · ' +
+        rtEsc(pos.title || p.rank || '') + '（' + rtEsc(p.rank || '') + '）</span></div>' +
+      '<div class="kv"><span>本岗位任职</span><span>' + st.months + ' 个月</span></div>' +
+      '<div class="kv"><span>可申请状态</span><span>' + status + '</span></div>' +
+      '<div class="kv"><span>上次调动时间</span><span>' + rtEsc(last) + '</span></div>' + lastResult +
+      '<button class="btn primary wide" style="min-height:46px;margin-top:8px" data-region-transfer="1">申请跨地区调动</button>' +
+      '<p class="sm dim" style="margin:6px 0 0">条件：本岗位任职 ≥6 个月、本月必办待处理 0 件、廉洁 ≥60 且风险 =0、行动点 ≥2；两次调动间隔 ≥6 个月。只能平级调动，县只换县、市只换市。</p></div>';
+  }
+  function rtCandidates() {
+    const st = rtState(), pos = st.pos, prov = pos.province || '';
+    const tier = rtTier(), pool = [];
+    const badArea = /(开发区|功能区|高新区|经济区|管理区|园区|试验区|示范区|风景名胜区|新区)$/;
+    if (tier === 'county') {
+      (FY.cityMap[prov] || [prov]).forEach(city => {
+        (FY.areaMap[prov + '|' + city] || []).forEach(county => {
+          if (county === pos.county && city === pos.city) return;
+          if (badArea.test(county) && county !== '滨海新区' && county !== '浦东新区') return;
+          pool.push({ province: prov, city, county, targetArea: county });
+        });
+      });
+    } else if (tier === 'city') {
+      (FY.cityMap[prov] || []).forEach(city => {
+        if (city === pos.city) return;
+        const county = ((FY.areaMap[prov + '|' + city] || [city])
+          .filter(a => !badArea.test(a) || a === '滨海新区' || a === '浦东新区')[0]) || city;
+        pool.push({ province: prov, city, county, targetArea: city });
+      });
+    }
+    pool.forEach(c => {
+      c.targetOrg = rtTargetOrg(pos, c.targetArea);
+      c.targetTitle = rtTargetTitle(pos, c.targetArea);
+      c.vacant = rtHash([prov, c.city, c.county, c.targetOrg, G.year].join('|')) % 100 < 55;
+      c.sortKey = rtHash([G.seed || 0, absMonth(), st.p.name, pos.county || pos.city, c.city, c.county].join('|'));
+    });
+    pool.sort((a, b) => a.sortKey - b.sortKey);
+    const picked = [];
+    const take = pred => { const c = pool.find(x => pred(x) && picked.indexOf(x) < 0);
+      if (c) picked.push(c); };
+    take(c => c.vacant); take(c => !c.vacant);
+    pool.forEach(c => { if (picked.length < 3 && picked.indexOf(c) < 0) picked.push(c); });
+    return picked.slice(0, 3).sort((a, b) => a.sortKey - b.sortKey);
+  }
+  function regionTransferAction() {
+    const st = rtState(), p = st.p;
+    if (st.pending) {
+      modal('调动申请中', '<p style="margin:0;line-height:1.8">已申请调往<b>' +
+        rtEsc(st.pending.targetArea) + ' ' + rtEsc(st.pending.targetOrg) + ' ' +
+        rtEsc(st.pending.targetTitle) + '</b>，剩余 ' + rtRemainingDays(st.pending) +
+        ' 天。下个月推进时出结果，申请期间不能重复申请。</p>', [{ n: '知道了', c: 'primary' }]);
+      return;
+    }
+    if (st.missing.length) {
+      modal('还差 ' + st.missing.length + ' 项',
+        '<p style="margin:0 0 8px;line-height:1.8">还差 ' + st.missing.length + ' 项：' +
+        st.missing.map(rtEsc).join('、') + '</p>' +
+        '<p class="sm dim" style="margin:0">补齐后再申请，本次不扣行动点。</p>',
+        [{ n: '知道了', c: 'primary' }]);
+      return;
+    }
+    const cands = rtCandidates();
+    if (cands.length < 3) {
+      modal('暂无足够候选地区', '<p style="margin:0;line-height:1.8">本省同层级可调地区不足 3 个（当前找到 ' +
+        cands.length + ' 个），本次不扣行动点。</p>', [{ n: '知道了', c: 'primary' }]);
+      return;
+    }
+    p.ap = Math.round(((p.ap || 0) - 2) * 10) / 10;
+    save(); renderGame();
+    const body = '<p style="margin:0 0 8px;line-height:1.8">已扣 2 行动点（剩余 ' + p.ap +
+      '）。以下 3 个候选均为本省同层级地区、目标单位为同类系统对口单位，平级调动不升职级。选一个后生成「调动申请中」，下个月推进出结果。</p>' +
+      cands.map((c, i) => '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fffdfa">' +
+        '<b>' + (i + 1) + '. ' + rtEsc(c.targetArea) + '</b>' +
+        (c.city !== c.targetArea && c.city !== (st.pos.province || '') ? '<span class="sm dim">（' + rtEsc(c.city) + '）</span>' : '') +
+        '<div class="sm" style="margin-top:3px;line-height:1.7">目标单位：' + rtEsc(c.targetOrg) +
+        (st.pos.sec ? '·' + rtEsc(st.pos.sec) : '') + '<br>拟任职务：' + rtEsc(c.targetTitle) +
+        '（' + rtEsc(p.rank || '') + '，平级）<br>空缺情况：' +
+        (c.vacant ? '<b style="color:#4a8c5c">有空缺</b>' : '<b style="color:#a5463e">暂无空缺</b>') +
+        '</div></div>').join('');
+    modal('选择调动候选地区', body,
+      cands.map((c, i) => ({ n: '选' + c.targetArea, c: i === 0 ? 'primary' : '', fn: () => {
+        p.regionTransfer = { status: 'pending', province: c.province, city: c.city, county: c.county,
+          targetArea: c.targetArea, targetOrg: c.targetOrg, targetTitle: c.targetTitle,
+          vacant: !!c.vacant, level: p.level || 0, appliedAbs: absMonth(), dueAbs: absMonth() + 1,
+          fromArea: rtAreaName(st.pos), fromOrg: rtUnitName(st.pos) };
+        save(); renderGame();
+        modal('调动申请中', '<p style="margin:0;line-height:1.8">已申请调往<b>' + rtEsc(c.targetArea) +
+          ' ' + rtEsc(c.targetOrg) + ' ' + rtEsc(c.targetTitle) + '</b>（平级调动）。剩余 ' +
+          rtRemainingDays(p.regionTransfer) + ' 天，下个月推进时出结果。</p>',
+          [{ n: '知道了', c: 'primary' }]);
+      } })).concat([{ n: '暂不申请' }]));
+  }
+  function regionTransferTick() {
+    const p = G.player, req = p && p.regionTransfer;
+    if (!req || req.status !== 'pending' || absMonth() < (req.dueAbs || 0)) return;
+    p.regionTransfer = null;
+    const pos = p.position || {};
+    let ok = false, reason = '';
+    if (!req.vacant) reason = '无空缺：' + req.targetOrg + '本月职数已满，接收单位回复暂无空缺';
+    else {
+      const clean = Math.round((p.attrs && p.attrs.clean) || 60);
+      const leader = (window.FAVOR && FAVOR.leaders(G)[0]) || { favor: 50 };
+      const rate = clamp(62 + (clean - 60) * 0.3 + ((p.examPts || 50) - 50) * 0.2 +
+        (leader.favor >= 65 ? 8 : leader.favor < 40 ? -12 : 0), 55, 92);
+      ok = Math.random() * 100 <= rate;
+      if (!ok) reason = leader.favor < 40
+        ? '上级不同意：原单位主要领导认为当前工作离不开，暂不同意调出'
+        : '考察未通过：接收单位考察组综合评价未达到调入要求';
+    }
+    if (ok) {
+      const fromText = rtUnitName(pos);
+      p.position = Object.assign({}, pos, { province: req.province, city: req.city, county: req.county,
+        org: req.targetOrg, orgNow: req.targetOrg, unitNow: req.targetOrg,
+        title: req.targetTitle, rankTitle: req.targetTitle });
+      try { const c = DIVADAPT.posCodes(p.position);
+        p.position.provinceCode = c.provinceCode; p.position.cityCode = c.cityCode;
+        p.position.countyCode = c.countyCode; p.position.divisionCode = c.countyCode; } catch (e) {}
+      p.postStartAbs = absMonth(); p.postSinceAbs = absMonth();
+      p.lastRegionTransferAbs = absMonth();
+      p.lastRegionTransferText = G.year + '年' + G.month + '月（' + req.fromArea + ' → ' + req.targetArea + '）';
+      const hist = G.year + '年' + G.month + '月 · 调任 ' + req.targetArea + ' ' + req.targetOrg +
+        ' ' + req.targetTitle + '（平级调动）';
+      p.history = p.history || []; p.history.push(hist);
+      p.regionTransferLastResult = '成功：' + hist;
+      G.townGrid = null; G.leaderCache = null;
+      if (window.__planState) { window.__planState.lineKey = ''; window.__planState.layer = null; }
+      if (window.TASK) TASK.init(G, p.level || 0);
+      addNews('调动结果：调任 ' + req.targetArea + ' ' + req.targetOrg + ' ' + req.targetTitle + '（平级调动），原单位 ' + fromText + '。');
+      setTimeout(() => modal('调动成功', '<p style="margin:0;line-height:1.8">' + rtEsc(hist) +
+        '</p><p class="sm dim">职级不变（' + rtEsc(p.rank || '') + '），本岗位任职重新计算。</p>',
+        [{ n: '到新单位报到', c: 'primary' }]), 700);
+    } else {
+      p.regionTransferLastResult = '失败：申请调往 ' + req.targetArea + ' ' + req.targetOrg + ' 未成，原因：' + reason;
+      addNews('调动结果：申请调往 ' + req.targetArea + ' ' + req.targetOrg + ' 未成，原因：' + reason + '。');
+      setTimeout(() => modal('调动未成', '<p style="margin:0;line-height:1.8">申请调往<b>' +
+        rtEsc(req.targetArea) + ' ' + rtEsc(req.targetOrg) + '</b>未成，原因：' + rtEsc(reason) +
+        '。</p><p class="sm dim">现任职单位不变，动态页已留记录。</p>',
+        [{ n: '知道了', c: 'primary' }]), 700);
+    }
+    save();
+  }
+
   window.__transfer = { channelInfo, transferAction, serviceMonths };
 
   /* ================= 考核与组织调整：政绩为依据之一 =================
