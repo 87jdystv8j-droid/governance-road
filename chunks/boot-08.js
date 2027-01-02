@@ -2517,8 +2517,9 @@ function decorateSpring(){
  bar.style.cssText='margin:8px;padding:10px 12px;border:1px solid #e0d2a8;border-radius:10px;background:#fff8e8;font-size:13.5px;display:flex;justify-content:space-between;gap:8px';
  var _h='<span>春节 · 腊月廿八 → 正月初八 · 待办 '+(4-d.count)+' 项 · 春节必做 '+d.count+'/4</span><button type="button" id="springGo">去走亲</button>';if(bar.innerHTML!==_h)bar.innerHTML=_h;
  if(!old){var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild);}
- document.getElementById('springGo').onclick=function(){var c=document.getElementById('springCard');if(!c){var t=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.trim()==='人生'});if(t)t.click();setTimeout(function(){var c2=document.getElementById('springCard');if(c2)c2.scrollIntoView({behavior:'smooth'})},350);}else c.scrollIntoView({behavior:'smooth'})};
+ document.getElementById('springGo').onclick=function(){var c=document.getElementById('springCard');if(c){c.scrollIntoView({behavior:'smooth'});return;}var t=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.trim()==='更多'});if(t)t.click();setTimeout(function(){var t2=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.indexOf('人际往来')>=0});if(t2)t2.click();setTimeout(function(){var c2=document.getElementById('springCard');if(c2)c2.scrollIntoView({behavior:'smooth'});else if(window.toast2)toast2('春节走亲在「更多 → 人际往来」');},350);},350);};
  if(btn){btn.textContent='过完年 · 推进二月';btn.disabled=d.count<4;btn.setAttribute('data-disreason','春节必做 '+d.count+'/4 未完成，去「人生」页的春节走亲');btn.title=d.count<4?'春节必做 '+d.count+'/4，做完才能推进':'春节必做已完成'}
+ var host2=document.getElementById('colMid');if(host2&&!document.getElementById('springCard')){var w=document.createElement('div');w.id='springWrapMain';w.innerHTML=springCard(G);host2.insertBefore(w,bar.nextSibling);}else if(host2){var w2=document.getElementById('springWrapMain');if(w2&&w2.innerHTML!==springCard(G))w2.innerHTML=springCard(G);}
  var hint=document.getElementById('springHint');if(hint)hint.remove();
 }
 var origRender=window.renderGame;
