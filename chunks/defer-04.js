@@ -1562,12 +1562,12 @@
       '<div style="font-size:17px;font-weight:400;color:#2F2A33;line-height:1.3">' + esc(x.area || '') + '</div>' +
       '<div style="font-size:12.5px;color:#8A827B;margin-top:2px">' +
       (window.__vacView ? '岗位动态' : window.__orgTable ? '含权量表' : '组织架构') +
-      ' · 点‹返回回组织架构</div></div>' +
+      ' · 点右上角×回组织架构</div></div>' +
       '<div class="orgFilter" id="orgFilter">' +
-        '<div class="orgCrumbRow"><button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级">‹ 返回</button>' +
+        '<div class="orgCrumbRow"><button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级" class="f3jBackX">×</button>' +
         '<div class="orgPath"><b>组织架构</b> / ' + esc(x.area || '') + ' / ' +
         (window.__vacView ? '岗位动态' : window.__orgTable ? '含权量表' : '全部') + '</div>' +
-        '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>' +
+        '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">×</button></div>' +
         '<div class="orgFilterRow">' +
           DIVADAPT.tierLabels(g.player.position || {}).map((n, i) =>
             '<button class="btn sm ' + (x.scope === ['province','city','district'][i] ? 'primary' : '') + '" ' +
@@ -2230,7 +2230,7 @@
         return head.replace('</div></div>', '</div></div>') +
           '<div style="margin-top:10px">' + card('正文', '权威发布',
             '<button data-gwback="1" style="border:1px solid #e0d6c2;background:#fff;border-radius:6px;' +
-              'padding:3px 12px;font-size:12.5px;cursor:pointer;margin-bottom:10px;color:#6b5f4a">‹ 返回列表</button>' +
+              'padding:3px 12px;font-size:12.5px;cursor:pointer;margin-bottom:10px;color:#6b5f4a">×</button>' +
             '<h1 style="font-size:17px;color:#3a3529;margin:6px 0 8px;line-height:1.5">' + it.title + '</h1>' +
             '<div style="font-size:11px;color:#9a8c72;margin-bottom:10px">发文单位：' + it.dept + ' · ' + it.date + ' · 栏目：要闻/' + it.col + '</div>' +
             (it.doc ? '<div style="border:1px solid #e8c9c4;background:#fdf6f5;border-radius:7px;padding:8px 12px;margin-bottom:12px">' +

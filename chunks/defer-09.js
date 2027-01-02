@@ -1075,9 +1075,9 @@ function centralHtml(g){
   var _lv=(g&&g.player&&g.player.level)||0;
   var rows=CENTRAL.roster(g,_lv<8?12:undefined);
   var head='<div class="orgFilter" id="orgFilter"><div class="orgCrumbRow">'+
-    '<button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级">‹ 返回</button>'+
+    '<button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级" class="f3jBackX">×</button>'+
     '<div class="orgPath"><b>全国 · 中央层</b></div>'+
-    '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>'+
+    '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">×</button></div>'+
     segHtml(g,'central')+'</div>';
   /* ORGUNI 系统->席次与省市县同构; 禁止按正国/副国分组 */
   var byTitle={};rows.forEach(function(x){byTitle[x.title]=x});

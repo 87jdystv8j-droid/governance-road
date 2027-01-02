@@ -59,7 +59,7 @@
     const _pageScrollY = window.scrollY || 0;
     const closeW = () => { if (w.parentNode) w.parentNode.removeChild(w);
       window.scrollTo(0, _pageScrollY); };
-    w.innerHTML = `<div class="box"><div class="hd"><h3>${title}</h3><button class="x" aria-label="关闭">✕</button></div>
+    w.innerHTML = `<div class="box"><div class="hd"><h3>${title}</h3><button class="x" aria-label="返回">×</button></div>
       <div class="bd">${body}</div><div class="ft"></div></div>`;
     w.addEventListener('click', function (ev) { if (ev.target === w) closeW(); });
     const ft = w.querySelector('.ft');
@@ -1658,7 +1658,7 @@
     bar.classList.toggle('dis', !sel);
     const hint = $('#jpPickHint');
     if (hint) hint.textContent = sel
-      ? '已选择岗位，可点底部就任按钮确认，或继续比较其他岗位；点右上角‹返回可回入仕登记修改，已选岗位保留。'
+      ? '已选择岗位，可点底部就任按钮确认，或继续比较其他岗位；点右上角×可回入仕登记修改，已选岗位保留。'
       : '尚未选择岗位：点下方岗位卡片选择，选定后底部出现就任按钮。';
     bar.textContent = sel
       ? `就任「${G.post.province}·${G.post.city}·${G.post.area}·${sel.org}·${sel.sec}·${sel.role} · 科员」`

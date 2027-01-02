@@ -630,7 +630,7 @@ window.__bootWatch&&__bootWatch.stage(54,'正在下载并解析游戏文件 3.0/
 
   var btn = document.createElement('button');
   btn.id = 'navBackBtn'; btn.type = 'button';
-  btn.textContent = '‹ 返回';
+  btn.textContent = '×';
   btn.setAttribute('aria-label', '返回上一级');
   document.body.appendChild(btn);
 
@@ -662,8 +662,8 @@ window.__bootWatch&&__bootWatch.stage(54,'正在下载并解析游戏文件 3.0/
   }
   function syncBtn() {
     var c = context();
-    var show = !c.modal && !c.entry && !c.auth && !c.cover && !c.rel && !document.querySelector('.orgFilter') && /* FIX3E F10 组织页只用面包屑行返回，悬浮胶囊不叠筛选行 */
-      (MAIN_PAGES.indexOf(c.page) < 0 && (c.secondary || c.job || c.orgSub));
+    var show = !c.modal && !c.entry && !c.auth && !c.cover && (!c.rel || ['plan','life','news'].indexOf(c.page) >= 0) && (!document.querySelector('.orgFilter') || ['plan','life','news'].indexOf(c.page) >= 0) && /* FIX3E F10 组织页只用面包屑行返回，悬浮胶囊不叠筛选行 */
+      ((MAIN_PAGES.indexOf(c.page) < 0 && (c.secondary || c.job || c.orgSub)) || ['plan','life','news'].indexOf(c.page) >= 0);
     btn.classList.toggle('on', !!show);
     document.body.classList.toggle('navBackOn', !!(show && c.secondary && !c.job));
     if (show) {
@@ -760,6 +760,7 @@ window.__bootWatch&&__bootWatch.stage(54,'正在下载并解析游戏文件 3.0/
       if (source !== 'popstate') consumeHistory();
       return 'secondary';
     }
+    if (['plan','life','news'].indexOf(c.page) >= 0) { goPage('task', 0); return 'main-secondary'; }
     /* 主页/封面：留在游戏内，不退出、不丢存档 */
     if (source === 'popstate') pushHistory();
     return 'stay';
@@ -2569,23 +2570,23 @@ window.__fix2Install && __fix2Install();
         close.dataset.__xDone = '1';
         if (close.textContent !== '×') close.textContent = '×';
         if (close.getAttribute('aria-label') !== '返回') close.setAttribute('aria-label', '返回');
-        close.classList.add('f3jBackX'); close.style.setProperty('height','40px','important'); close.style.setProperty('min-height','40px','important');
+        close.classList.add('f3jBackX'); close.style.setProperty('height','44px','important'); close.style.setProperty('min-height','44px','important'); close.style.setProperty('width','44px','important'); close.style.setProperty('min-width','44px','important');
         if (row.lastElementChild !== close) row.appendChild(close);
       }
     });
     var __mainPg = ['task','gov','org','plan','life','news','more','home'].indexOf(window.__PAGE || '') >= 0;
     document.querySelectorAll('button,a').forEach(function (el) {
       if (el.closest('#modalHost')) return;
-      if (el.id === 'navBackBtn') { if (__mainPg) el.classList.remove('on'); return; }
+      if (el.id === 'navBackBtn') { if (__mainPg && ['plan','life','news'].indexOf(window.__PAGE || '') < 0) el.classList.remove('on'); return; }
       if (__mainPg && (el.classList.contains('f3jBackX') || el.hasAttribute('data-orgclose'))) { el.remove(); return; }
       var t = (el.textContent || '').trim().replace(/\s+/g, '');
-      if (/^‹?返回(组织架构|上一级|首页|列表)?$/.test(t) ||
+      if (/^(‹|‹?返回(组织架构|上一级|首页|列表)?|×关闭)$/.test(t) ||
           el.hasAttribute('data-gwback') || el.hasAttribute('data-back')) {
         if (el.dataset.f3jX) return;
         el.dataset.f3jX = '1';
         el.setAttribute('aria-label', '返回');
         el.textContent = '×';
-        el.classList.add('f3jBackX'); el.style.setProperty('height','40px','important'); el.style.setProperty('min-height','40px','important');
+        el.classList.add('f3jBackX'); el.style.setProperty('height','44px','important'); el.style.setProperty('min-height','44px','important'); el.style.setProperty('width','44px','important'); el.style.setProperty('min-width','44px','important');
       }
     });
     /* 文案里的点‹返回提示同步 */

@@ -1457,7 +1457,7 @@ window.__bootWatch&&__bootWatch.stage(61,'正在下载并解析游戏文件 3.5/
     bar.setAttribute('data-perm-from', oldPerm);
     bar.setAttribute('data-perm-to', newPerm);
     var gain = (RANK[newPerm] || 0) > (RANK[oldPerm] || 0);
-    bar.innerHTML = '<button aria-label="关闭">✕</button><b>' +
+    bar.innerHTML = '<button aria-label="关闭">×</button><b>' +
       (gain ? '建设权限已开通：' + LABEL[newPerm] : (newPerm === 'none' ? '建设权限已收回' : '建设权限已调整：' + LABEL[newPerm])) +
       '</b><br>' + DESC[newPerm];
     bar.querySelector('button').onclick = function () { bar.remove(); };
@@ -2384,7 +2384,7 @@ function openClue(c){
  +(c.record?'<p>处分记录：'+esc(c.record)+'</p>':'')
  +(c.record?'<p>处分记录：'+esc(c.record)+'</p>':'')
  +'<div class="sm dim">办理时间线：'+c.log.map(esc).join('；')+'</div></div>';
- var btns=[{n:'‹返回',c:''},{n:'×关闭',c:''},{n:'完成初核（1行动点）',c:'primary',fn:function(){doCheck(c)}},{n:'立案',c:'primary',fn:function(){doFile(c)}}];
+ var btns=[{n:'×',c:''},{n:'完成初核（1行动点）',c:'primary',fn:function(){doCheck(c)}},{n:'立案',c:'primary',fn:function(){doFile(c)}}];
  if(c.status==='已立案'||c.status==='审查中'){['谈话突破','核查账目','查找证人'].forEach(function(a){btns.push({n:a+'（2行动点）',fn:function(){doReview(c,a)}})});btns.push({n:'申请留置（3行动点）',fn:function(){doReview(c,'detain')}});btns.push({n:'直接留置',fn:function(){doReview(c,'detainIllegal')}});btns.push({n:'处分建议并结案',c:'primary',fn:function(){doPunish(c)}})}
  if(window.modal)modal('线索详情',body,btns);
 }

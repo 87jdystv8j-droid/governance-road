@@ -3583,14 +3583,14 @@
     var _unreadH = window.VAC && VAC.unreadCount ? VAC.unreadCount(g) : 0;
     var head =
       '<div class="orgFilter" id="orgFilter">' +
-      '<div class="orgCrumbRow"><button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级">‹ 返回</button>' +
+      '<div class="orgCrumbRow"><button type="button" class="orgBackBtn" data-orgback="1" aria-label="返回上一级" class="f3jBackX">×</button>' +
       '<div class="orgPath" title="' + esc(_fullName + ' · ' + (_term2.govLabel || _term2.levelLabel) +
         ' · 代码 ' + (_term2.code || '—')) + '">' +
       '<b>' + esc((function () { var a = _crumbArea || x.area || '';
         if (a.length > 5) { try { var dv2 = DIVADAPT.derive(a, x.scope);
           return (dv2.docShort || a) + (dv2.shortChar || ''); } catch (e) {} }
         return a; })()) + ' · ' + esc(scopeName) + '</b></div>' +
-      '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">✕</button></div>' +
+      '<button type="button" class="orgCloseBtn" data-orgclose="1" aria-label="关闭组织架构回任务页">×</button></div>' +
       '<div class="orgSeg" role="tablist" aria-label="组织层级">' +
       ([['central', '中央'], ['province', '省级'], ['city', '市级'], ['district', '区县']]).map(function (p) {
         var on = window.__orgViewScope === p[0] || (!window.__orgViewScope && x.scope === p[0]);

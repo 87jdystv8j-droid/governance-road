@@ -1190,9 +1190,9 @@
           : '') + '</div></div>' : '');
     var html = '<div class="relPage" id="relPage">' +
       '<div class="relHead" id="relHead">' +
-      '<button type="button" data-relback="1" aria-label="返回">‹ 返回</button>' +
+      '<button type="button" data-relback="1" aria-label="返回" class="f3jBackX">×</button>' +
       '<h2>人物关系</h2>' +
-      '<button type="button" data-relclose="1" aria-label="关闭">✕</button></div>' +
+      '<button type="button" data-relclose="1" aria-label="关闭">×</button></div>' +
       section('org', '组织关系', '团队共 ' + teamN + ' 人', true, orgBody) +
       section('love', '感情与家庭', spouse ? '已婚' : partner ? '恋爱中' : '未婚', false, loveBody) +
       section('family', '亲属', fam.length + ' 人（不计团队）', false, famBody) +
