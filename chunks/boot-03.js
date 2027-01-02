@@ -718,6 +718,10 @@
     try { localStorage.removeItem(LS_ACCT_TOKEN); } catch (e) {}
     try { sessionStorage.removeItem(LS_ACCT_TOKEN); } catch (e) {}
   }
+  const LS_OFFLINE_ENVELOPE='fy_offline_envelope_v1';
+  function acctHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
+  function acctEnvelopeWrite(user,expireAt){const rec=acctTokenRec();if(!rec)return;const env={user:user,expireAt:expireAt||0,verifiedAt:Date.now(),device:deviceId(),tokenHash:acctHash(rec.token)};env.sig=acctHash([env.user,env.expireAt,env.verifiedAt,env.device,env.tokenHash].join('|'));try{localStorage.setItem(LS_OFFLINE_ENVELOPE,JSON.stringify(env))}catch(e){}}
+  function acctEnvelopeValid(rec){try{const env=JSON.parse(localStorage.getItem(LS_OFFLINE_ENVELOPE)||'null');if(!env||!rec)return false;const sig=acctHash([env.user,env.expireAt,env.verifiedAt,env.device,env.tokenHash].join('|'));return env.sig===sig&&env.user===rec.user&&env.device===deviceId()&&env.tokenHash===acctHash(rec.token)&&env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000}catch(e){return false}}
   /* 服务器 expire_at/permanent -> 本地镜像，旧 boot/设置/到期逻辑共用 */
   function acctMirror(user, resp) {
     resp = resp || {};
@@ -741,6 +745,7 @@
     _acctState.permanent = permanent;
     const cloudAt = acctParseTime(resp.save_updated_at || resp.server_at);
     if (cloudAt) _acctState.cloudAt = cloudAt;
+    acctEnvelopeWrite(user, all[user].expireAt);
     return all[user];
   }
   function acctIsExpired(user) {
@@ -1054,40 +1059,35 @@
   /* 启动时令牌自动登录 + 云同步；失败不挡本地流程（过期走续卡页，
      令牌失效清会话回登录页，网络异常保留本地镜像进游戏）。 */
   function acctBootSync() {
-    if (_acctBootDone) return Promise.resolve(true);
+    if (_acctBootDone) return Promise.resolve(window.__TOKEN_GATE !== false);
     _acctBootDone = true;
     if (!acctEnabled()) return Promise.resolve(true);
     const rec = acctTokenRec();
     if (!rec) {
-      /* 账号镜像在、令牌不在（未记住登录/已清令牌）：清会话要求重新登录，
-         存档与账号镜像保留。旧 player1 假账号不受影响。 */
       try {
         const cur = A.current();
         const acc = cur && A.users()[cur.user];
-        if (cur && acc && acc.acct && !(A.localValid && A.localValid(cur.user)))
-          localStorage.removeItem(LS_SESSION);
+        if (cur && acc && acc.acct) { localStorage.removeItem(LS_SESSION); window.__TOKEN_GATE=false; return Promise.resolve(false); }
       } catch (e) {}
-      return Promise.resolve(true);
+      window.__TOKEN_GATE=true; return Promise.resolve(true);
     }
     return acctRpc('acct_token_login', { p_token: rec.token, p_device: deviceId() })
       .then(function (r) {
         if (r && r.ok) {
           const user = r.user || rec.user;
-          acctMirror(user, r);
-          acctMigratePlayer1(user);
-          if (acctIsExpired(user)) return true; /* 过期：boot 走续卡/登录页 */
-          return acctSyncAfterLogin().then(function () { return true; },
-            function () { return true; });
+          acctMirror(user, r); acctMigratePlayer1(user);
+          if (acctIsExpired(user)) { window.__TOKEN_GATE=false; return false; }
+          window.__TOKEN_GATE=true;
+          return acctSyncAfterLogin().then(function () { return true; }, function () { return true; });
         }
-        if (r && (r.error === 'bad_token' || r.error === 'expired')) {
-          acctClearToken();
-          /* 账号令牌失效不等于本地卡到期: 本地有效则保留/修复会话直接玩 */
-          if (!(A.localValid && A.localValid(rec.user))) {
-            try { localStorage.removeItem(LS_SESSION); } catch (e) {}
-          }
-        }
-        return true; /* 网络异常等：保留本地镜像，不锁死玩家 */
-      }).catch(function () { return true; });
+        if (r && r.error === 'network' && acctEnvelopeValid(rec)) { window.__TOKEN_GATE=true; return true; }
+        acctClearToken();
+        try { localStorage.removeItem(LS_SESSION); } catch (e) {}
+        window.__TOKEN_GATE=false; return false;
+      }).catch(function () {
+        if (acctEnvelopeValid(rec)) { window.__TOKEN_GATE=true; return true; }
+        window.__TOKEN_GATE=false; return false;
+      });
   }
   /* ---------- 激活页三入口 ---------- */
   function acctAuthBody(m) {

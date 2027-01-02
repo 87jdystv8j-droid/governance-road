@@ -6833,7 +6833,7 @@
       });
       };
       if (window.ACCT && ACCT.bootSync) {
-        try { ACCT.bootSync().then(_proceed70, _proceed70); }
+        try { ACCT.bootSync().then(function(ok){ if(ok===false){ var ok2=window.__showAuth&&window.__showAuth(); var ah=document.getElementById('authHost'); if(ah)ah.style.display='block'; if(window.toast)toast('登录凭证校验失败，请重新登录'); return; } _proceed70(); }, function(){ var ah=document.getElementById('authHost'); if(window.__showAuth)window.__showAuth(); if(ah)ah.style.display='block'; }); }
         catch (e) { _proceed70(); }
       } else _proceed70();
     });
