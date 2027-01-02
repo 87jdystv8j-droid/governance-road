@@ -3093,7 +3093,7 @@ function pack4(){if(!window.G||!G.player)return;var p=G.player,ap=(p.ap||0)+'/'+
  var a=document.getElementById('apLabel');if(a&&a.textContent!=='行动点 '+ap)a.textContent='行动点 '+ap;
  var btn=document.getElementById('btnNextWeekBar');var must=0;try{must=window.REL?REL.mustPending(G).length:0}catch(e){}
  if(btn){btn.setAttribute('aria-label',must>0?('推进一月，还有'+must+'件必办未处理，行动点'+ap):('推进一月，必办已清空，行动点'+ap));btn.dataset.ap=ap}
- document.querySelectorAll('[data-ap-sync]').forEach(function(e){e.textContent=ap});
+ document.querySelectorAll('[data-ap-sync]').forEach(function(e){e.textContent=ap});document.querySelectorAll('#colLeft *').forEach(function(e){if(e.children.length===0&&/^\d+\/\d+$/.test(e.textContent.trim()))e.textContent=ap});window.__syncAp=pack4;
  var left=document.getElementById('colLeft');if(left&&!document.getElementById('pack4Left')){
   var pos=p.position||{},news=(G.news||G.feed||[]).slice(0,3);
   var staffN=0;try{var _all=[];['registry','people','npcs','roster'].forEach(function(k){if(Array.isArray(G[k]))_all=_all.concat(G[k])});staffN=_all.filter(function(x){return x&&(x.org===pos.org||x.unit===pos.org||x.dept===pos.org)}).length}catch(e){}
@@ -3125,9 +3125,9 @@ function render(){var mid=document.getElementById('colMid');if(!mid||!window.G)r
  d.style.setProperty('--p5cell',(window.innerWidth>=1024?'72px':'44px'));mid.insertBefore(d,mid.firstChild);
  function side(step){var x=ps[sel];document.getElementById('p5Side').innerHTML='<h3>需求—供给</h3><p>本地缺：'+x.use+'配套 · 能建：'+PROJ[x.use]+' · 建成产出：年产值 '+(x.cost*2)+' 万元、就业 '+(x.area*12)+' 人</p><div class="card"><p>宗地编号：'+x.id+'<br>面积：'+x.area+' 亩<br>用途：'+x.use+'<br>权属：'+x.owner+'<br>现状：'+x.status+'<br>可建项目：'+PROJ[x.use]+'<br>造价：'+x.cost+' 万元<br>审批状态：'+x.approve+'</p><p>资金 '+money+' 万元 · 材料 '+mat+' 吨 · 行动点 '+(G.player.ap||0)+'</p>'+(step?'<p>'+step+'</p>':'')+'<button id="p5Go" style="min-height:44px">'+(x.built?'已建成':x.approve==='已批准'?'开工建设':'选址并报批')+'</button></div>';
   document.getElementById('p5Go').onclick=function(){if(x.built)return;
-   if(x.approve!=='已批准'){if((G.player.ap||0)<1){side('行动点不足：报批需1行动点，当前'+(G.player.ap||0)+'，下月补');return}var _ap0=G.player.ap;G.player.ap-=1;x.approve='已批准';side('审批通过：立项、用地预审完成，行动点 '+_ap0+'→'+G.player.ap);var _al=document.getElementById('apLabel');if(_al)_al.textContent='行动点 '+G.player.ap+'/'+(G.player.apMax||12);return}
+   if(x.approve!=='已批准'){if((G.player.ap||0)<1){side('行动点不足：报批需1行动点，当前'+(G.player.ap||0)+'，下月补');return}var _ap0=G.player.ap;G.player.ap-=1;x.approve='已批准';side('审批通过：立项、用地预审完成，行动点 '+_ap0+'→'+G.player.ap);if(window.__PACK4_TICK)__PACK4_TICK();return}
    var before={m:money,t:mat,ap:G.player.ap||0};G.funds5-=x.cost;money=G.funds5;mat-=x.area*10;G.player.ap=Math.max(0,(G.player.ap||0)-1);G.materials5=mat;G.player.money=money;G.player.funds=money;x.built=true;x.status='已建成';G.gdp=(G.gdp||0)+x.cost*2;
-   window.__P5FLOW={before:before,after:{m:money,t:mat,ap:G.player.ap},gdp:G.gdp};
+   if(window.__PACK4_TICK)__PACK4_TICK();window.__P5FLOW={before:before,after:{m:money,t:mat,ap:G.player.ap},gdp:G.gdp};
    var old=document.getElementById('pack5Build');if(old)old.remove();render();var sd=document.getElementById('p5Side');if(sd)sd.insertAdjacentHTML('beforeend','<p>建成回流：GDP +'+(x.cost*2)+' 万元，资金 '+before.m+'→'+money+'，材料 '+before.t+'→'+mat+'，行动点 '+before.ap+'→'+G.player.ap+'</p>');};}
  d.querySelectorAll('[data-p5]').forEach(function(b){b.onclick=function(){sel=+b.dataset.p5;window.__P5SEL=sel;var old=document.getElementById('pack5Build');old.remove();render()}});
  side('');}
