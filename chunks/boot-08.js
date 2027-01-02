@@ -2486,7 +2486,7 @@ window.__SPRING={state:springState,done:springDone};
 function springCard(g){
  var s=springState(g),d=springDone(g);var p=g.player;
  var rows=[['home','回家过年','回老家耗2行动点，路费同城0.05万/跨市0.2万/跨省0.5万；或单位留守值班耗1点，家庭关系-15、父母好感-20',d.home],['parents','给父母拜年','耗1行动点，家庭关系+10、父母好感+15，未婚催婚、已婚问孩子，并叮嘱廉洁',d.parents],['relatives','走访亲属','每户0.5行动点，已走 '+s.relatives.length+'/4 户，走满3户（70%）完成，每户亲属好感+8并有具体对话',d.relatives],['petitions','处理亲属请托','待处理 '+s.petitions.filter(function(x){return !x.done}).length+' 条，每条三选一：答应帮忙线索+1、明确拒绝亲属好感-12、推给制度亲属好感-4；敏感岗位任职回避拦截',d.petitions]];
- return '<div class="card" id="springCard"><div class="ch"><span class="ic">春</span><h3>春节走亲</h3><span class="tail">必做 '+d.count+'/4</span></div>'
+ return '<div class="card" id="springCard">'+((p.ap||0)<2?'<div style="padding:8px;background:#fff3f3">行动点 '+(p.ap||0)+'/12，前3项需耗点，可先用下方「应付式过年」完成</div>':'')+'<div class="ch"><span class="ic">春</span><h3>春节走亲</h3><span class="tail">必做 '+d.count+'/4</span></div>'
  +rows.map(function(r){return '<div style="display:flex;align-items:center;gap:8px;min-height:52px;border-bottom:1px dotted #e6dcc8;font-size:13.5px"><span>'+(r[3]?'●':'○')+'</span><span style="flex:1"><b>'+r[1]+'</b><br><span class="sm dim">'+r[2]+'</span></span>'+(r[3]?'<span>已完成</span>':'<button type="button" data-spring="'+r[0]+'">去做</button>')+'</div>'}).join('')
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" data-spring="easy">应付式过年</button><button type="button" data-spring="nohome">今年不回家</button></div>'
  +(s.log.length?'<div class="sm dim" style="margin-top:8px">'+s.log.map(esc).join('<br>')+'</div>':'')+'</div>';
@@ -2517,8 +2517,8 @@ function decorateSpring(){
  bar.style.cssText='margin:8px;padding:10px 12px;border:1px solid #e0d2a8;border-radius:10px;background:#fff8e8;font-size:13.5px;display:flex;justify-content:space-between;gap:8px';
  var _h='<span>春节 · 腊月廿八 → 正月初八 · 待办 '+(4-d.count)+' 项 · 春节必做 '+d.count+'/4</span><button type="button" id="springGo">去走亲</button>';if(bar.innerHTML!==_h)bar.innerHTML=_h;
  if(!old){var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild);}
- document.getElementById('springGo').onclick=function(){var c=document.getElementById('springCard');if(c)c.scrollIntoView({behavior:'smooth'})};
- if(btn){btn.textContent='过完年 · 推进二月';btn.disabled=d.count<4;btn.title=d.count<4?'春节必做 '+d.count+'/4，做完才能推进':'春节必做已完成'}
+ document.getElementById('springGo').onclick=function(){var c=document.getElementById('springCard');if(!c){var t=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.trim()==='人生'});if(t)t.click();setTimeout(function(){var c2=document.getElementById('springCard');if(c2)c2.scrollIntoView({behavior:'smooth'})},350);}else c.scrollIntoView({behavior:'smooth'})};
+ if(btn){btn.textContent='过完年 · 推进二月';btn.disabled=d.count<4;btn.setAttribute('data-disreason','春节必做 '+d.count+'/4 未完成，去「人生」页的春节走亲');btn.title=d.count<4?'春节必做 '+d.count+'/4，做完才能推进':'春节必做已完成'}
  var hint=document.getElementById('springHint');if(hint)hint.remove();
 }
 var origRender=window.renderGame;
