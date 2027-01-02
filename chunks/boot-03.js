@@ -720,8 +720,8 @@
   }
   const LS_OFFLINE_ENVELOPE='fy_offline_envelope_v1';
   function acctHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
-  function acctEnvelopeWrite(user,expireAt){const rec=acctTokenRec();if(!rec)return;const env={user:user,expireAt:expireAt||0,verifiedAt:Date.now(),device:deviceId(),tokenHash:acctHash(rec.token)};env.sig=acctHash([env.user,env.expireAt,env.verifiedAt,env.device,env.tokenHash].join('|'));try{localStorage.setItem(LS_OFFLINE_ENVELOPE,JSON.stringify(env))}catch(e){}}
-  function acctEnvelopeValid(rec){try{const env=JSON.parse(localStorage.getItem(LS_OFFLINE_ENVELOPE)||'null');if(!env||!rec)return false;const sig=acctHash([env.user,env.expireAt,env.verifiedAt,env.device,env.tokenHash].join('|'));return env.sig===sig&&env.user===rec.user&&env.device===deviceId()&&env.tokenHash===acctHash(rec.token)&&env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000}catch(e){return false}}
+  function acctEnvelopeWrite(user,expireAt,serverSig){const rec=acctTokenRec();if(!rec||!serverSig)return;const env={user:user,expireAt:expireAt||0,verifiedAt:Date.now(),device:deviceId(),tokenHash:acctHash(rec.token),serverSig:String(serverSig)};try{localStorage.setItem(LS_OFFLINE_ENVELOPE,JSON.stringify(env))}catch(e){}}
+  function acctEnvelopeValid(rec){try{const env=JSON.parse(localStorage.getItem(LS_OFFLINE_ENVELOPE)||'null');if(!env||!rec)return false;return !!env.serverSig&&!env.sig&&env.user===rec.user&&env.device===deviceId()&&env.tokenHash===acctHash(rec.token)&&env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000}catch(e){return false}}
   /* 服务器 expire_at/permanent -> 本地镜像，旧 boot/设置/到期逻辑共用 */
   function acctMirror(user, resp) {
     resp = resp || {};
@@ -745,7 +745,7 @@
     _acctState.permanent = permanent;
     const cloudAt = acctParseTime(resp.save_updated_at || resp.server_at);
     if (cloudAt) _acctState.cloudAt = cloudAt;
-    acctEnvelopeWrite(user, all[user].expireAt);
+    acctEnvelopeWrite(user, all[user].expireAt, resp.offline_sig||resp.offlineSig||resp.server_sig);
     return all[user];
   }
   function acctIsExpired(user) {
