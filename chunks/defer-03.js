@@ -2954,7 +2954,6 @@
   const RN = lv => (window.RANK ? RANK.byIndex(cl(lv, 0, 9)).name : '科员');
 
   const SUR = ['周','陈','王','李','张','刘','杨','黄','赵','吴','徐','孙','马','朱','胡','郭','何','高','林','罗','郑','梁','谢','宋','唐','许','韩','冯'];
-  const GIV = ['建军','志明','文博','海峰','晓峰','立新','永鹏','天佑','子明','振华','国强','春生','承志','向东','卫东','俊杰','晓东','继伟','培源','思远','浩然','欣怡','雨桐','静怡','雅琴','秀兰','桂英'];
 
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); }
   const seeded = k => { let s = hash(k) || 1; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; };
@@ -3000,7 +2999,7 @@
 
     const rnd = seeded(key);
     const used = new Set();
-    const nm = () => { let n, g2 = 0; do { n = pick(rnd, SUR) + pick(rnd, GIV); } while (used.has(n) && g2++ < 99); used.add(n); return n; };
+    const nm = (sex) => { nm.lastSex = sex || (rnd() < 0.72 ? '男' : '女'); let n, g2 = 0; do { n = pick(rnd, (window.FY&&FY.SURNAMES)||SUR) + pick(rnd, nm.lastSex==='女'?FY.GIVEN_F:FY.GIVEN_M); } while (used.has(n) && g2++ < 99); used.add(n); return n; };
     const dp = lv >= 7 ? DEPTS.prov : lv >= 4 ? DEPTS.city : DEPTS.county;
     let id = 0;
 
@@ -3033,7 +3032,7 @@
       id: ++id, name: nm(), lv: lv2, title, dept, rel,
       /* 上级/同级/下级：开局好感统一 60（不再随机） */
       favor: 60, loyal: 20 + Math.floor(rnd() * 60),
-      sex: rnd() < 0.72 ? '男' : '女',
+      sex: nm.lastSex,
       note: note || '', since: (g.year || 2024) - Math.floor(rnd() * 6),
     }; };
 
@@ -3081,7 +3080,7 @@
     if (pAge0 >= 42) famDefs0.push(['外甥','男',pAge0-24]);
     famDefs0.forEach(function (d) {
       const age0 = d[2];
-      list.push({ id: ++id, name: nm(), lv: 0,
+      list.push({ id: ++id, name: nm(d[1]), lv: 0,
         title: age0 >= 60 ? '退休' : age0 >= 23 ? '企业职员' : '在校大学生', dept: '同城居住',
         rel: 'family', relation: d[0], age: age0, kin: 75 + Math.floor(rnd() * 20),
         favor: 75 + Math.floor(rnd() * 20), loyal: 90, sex: d[1],
@@ -3723,7 +3722,6 @@
   window.ORGX = O;
 
   const SUR = ['高','崔','丁','赵','唐','沈','郭','曹','周','肖','谢','林','沈','罗','李','王','张','刘','陈','杨','黄','吴','徐','孙'];
-  const GIV = ['彬刚','平鹏','远勇','睿涛','旭浩','斌宇','凯鹏','伟旭','文涛','丹欣','谢超','旭磊','远嘉','明志','建华','国强','海峰','志明','建军','文博'];
 
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); };
   const seeded = k => { let s = hash(k) || 1; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; };
@@ -3785,7 +3783,7 @@
     const r = seeded(key);
     const people = [];
     const names = new Set();
-    const nm = () => { let n, guard = 0; do { n = pick(r, SUR) + pick(r, GIV); } while (names.has(n) && guard++ < 99); names.add(n); return n; };
+    const nm = (sex) => { nm.lastSex = sex || (r() < 0.75 ? '男' : '女'); let n, guard = 0; do { n = pick(r, (window.FY&&FY.SURNAMES)||SUR) + pick(r, nm.lastSex==='女'?FY.GIVEN_F:FY.GIVEN_M); } while (names.has(n) && guard++ < 99); names.add(n); return n; };
 
     /* 机构名（按行政区生成，供分管领域用） */
     /* 该层级对应的行政区名 */
@@ -3806,7 +3804,7 @@
                : scope === 'city' ? (i === 0 ? '正厅级' : '副厅级')
                : (i === 0 ? '正处级' : '副处级'),
           age: 42 + Math.floor(r() * 15),
-          sex: r() < 0.75 ? '男' : '女',
+          sex: nm.lastSex,
           edu: pick(r, EDU),
           faction: pick(r, FACTION),
           supervise: i >= 2 ? (function () {
@@ -3863,7 +3861,7 @@
       for (let i = 0; i < nsec && pool.length; i++) {
         const idx = Math.floor(r() * pool.length);
         const sn = pool.splice(idx, 1)[0];
-        secs.push({ name: sn, head: nm(), rank: '科员', post: '主任' });
+        secs.push({ name: sn, head: nm(), headSex: nm.lastSex, rank: '科员', post: '主任' });
       }
       return { name, sys, secs, head: secs.length ? secs[0].head : '' };
     };

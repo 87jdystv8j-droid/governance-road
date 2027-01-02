@@ -300,13 +300,12 @@ window.CHINA_MAP={"w":1000,"h":905,"shapes":[{"n":"北京","full":"北京市","a
     };
     /* 生成 3 个候选（同层级、能力随机） */
     const r = sd('cand|' + key + '|' + g.year + '|' + g.month);
-    const SUR = ['高','崔','丁','赵','唐','沈','郭','曹','周','肖','林','罗','李','王','张','刘','陈','杨','黄','吴'];
-    const GIV = ['彬刚','平鹏','远勇','睿涛','旭浩','斌宇','凯鹏','伟旭','文涛','丹欣','超','磊','嘉','明志','建华','国强','海峰','志明'];
     for (let i = 0; i < 3; i++) {
-      const nm2 = pk(r, SUR) + pk(r, GIV);
+      const sex2 = r() < 0.75 ? '男' : '女';
+      const nm2 = FY.randomName(sex2, r);
       const prof = PX.profile(nm2, { age: 40 + Math.floor(r() * 15), province: g.player.position && g.player.position.province });
       V[key].candidates.push({
-        name: nm2, level: person && person.level || '',
+        name: nm2, sex: sex2, level: person && person.level || '',
         age: prof.age, edu: prof.edu, faction: '综合经历',
         cap: prof.cap, exec: prof.exec,
         from: '同层级干部',
@@ -355,9 +354,8 @@ window.CHINA_MAP={"w":1000,"h":905,"shapes":[{"n":"北京","full":"北京市","a
       if (v.monthsEmpty >= 3) {
         /* 中央派人 */
         const r = sd('fill|' + key + '|' + g.year + '|' + g.month);
-        const SUR = ['高','崔','丁','赵','唐','沈','郭','曹','周','肖','林','罗','李','王','张','刘','陈','杨'];
-        const GIV = ['彬刚','平鹏','远勇','睿涛','旭浩','斌宇','凯鹏','伟旭','文涛','丹欣','超','磊','嘉','明志','建华'];
-        const nm2 = pk(r, SUR) + pk(r, GIV);
+        const sex2 = r() < 0.75 ? '男' : '女';
+        const nm2 = FY.randomName(sex2, r);
         if (typeof REG !== 'undefined') {
           g.regOverrides = g.regOverrides || {};
           ['district', 'city', 'province'].forEach(function (scope) {
@@ -365,7 +363,7 @@ window.CHINA_MAP={"w":1000,"h":905,"shapes":[{"n":"北京","full":"北京市","a
             Object.keys(team.byKey).forEach(function (pk) {
               if (team.cols.some(c => c.seats.some(s => s.postKey === pk && s.title === v.title)))
                 g.regOverrides[scope + '|' + team.path + '|' + pk] =
-                  { name: nm2, age: 45 + Math.floor(r() * 10), sex: r() < 0.75 ? '男' : '女',
+                  { name: nm2, age: 45 + Math.floor(r() * 10), sex: sex2,
                     edu: pk(r, ['本科', '硕士', '博士']), growth: '综合经历', faction: '综合经历' };
             });
           });

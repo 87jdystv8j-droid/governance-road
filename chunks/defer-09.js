@@ -803,10 +803,9 @@ window.__FREE={act:act,pickPolicy:pickPolicy,pickPlan:pickPlan,transfer:transfer
 /* CENTRAL-1231 中央层全职务(全虚构人物,按级别解锁可见,不进宣传) */
 (function(){
 'use strict';
-var SUR='王李张刘陈杨黄赵吴周徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武莫贺赖龚文'.split(''); 
-var GIV_M=['怀远','致远','明轩','文渊','守正','弘毅','景行','时中','允恭','克明','子谦','伯言','仲平','叔达','季常','元直','公瑾','子敬','幼安','长卿','建国','志强','海峰','文博','天宇','子健','俊杰','晓东','鹏飞','春生'];
-var GIV_F=['秀英','玉兰','桂芳','淑芬','秀珍','玉梅','雪梅','春梅','秋菊','冬梅','丽华','秀兰','玉英','桂英','淑珍','秀云','玉琴','桂兰','淑华','秀芳','玉凤','桂珍','淑英','秀琴','玉华','桂芬','淑兰','秀梅','玉珍','桂云'];
-var GIV=GIV_M;
+var SUR=(window.FY&&FY.SURNAMES)||'王李张刘陈杨黄赵吴周徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武莫贺赖龚文'.split('');
+var GIV_M=(window.FY&&FY.GIVEN_M)||[];
+var GIV_F=(window.FY&&FY.GIVEN_F)||[];
 function hsh(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return Math.abs(h)}
 /* B26GEN-1231 唯一人物底册: 先生成一人一条(姓名/出生年月全表唯一),再由岗位挂人;兼任进同一记录concurrent数组,不另生成人物 */
 var CONC_GROUPS=[['中共中央总书记','中央军委主席','国家主席'],['中央纪委书记','国家监察委员会主任'],['中央政法委书记','公安部部长'],['中央宣传部部长','中央网络安全和信息化委员会办公室主任'],['中央统战部部长','全国政协副主席'],['中央办公厅主任','中央直属机关工委书记'],['中央组织部部长','中央党校校长'],['国务院副总理','中央财经委员会办公室主任'],['中央和国家机关工委书记','中央社会主义学院院长']];
@@ -824,7 +823,7 @@ function registry(seed,year){
     var giv=sex==='女'?GIV_F:GIV_M, name='',k=0;
     while(!name){var cand=SUR[(seedOff+(i+k)*7)%SUR.length]+giv[((i+k)*11)%giv.length];
       if(!usedName[cand])name=cand;k++}
-    if(GIV_M.indexOf(name.slice(1))>=0)sex='男'; if(GIV_F.indexOf(name.slice(1))>=0)sex='女'; usedName[name]=1;
+    usedName[name]=1;
     var bi=i;while(usedBirth[births[bi%births.length]])bi++;
     var b=births[bi%births.length];usedBirth[b]=1;
     var by=Math.floor((b-1)/12),bm=((b-1)%12)+1;
@@ -1094,7 +1093,7 @@ function centralHtml(g){
       if(avoidSur&&avoidSur[sur])continue;
       var cand=sur+giv[((idx*11)+5)%giv.length];
       if(!usedName[cand])nm=cand;}
-    if(CENTRAL.GIV_M.indexOf(nm.slice(1))>=0)sex='男'; if(CENTRAL.GIV_F.indexOf(nm.slice(1))>=0)sex='女'; usedName[nm]=1;if(avoidSur)avoidSur[nm.charAt(0)]=1;
+    usedName[nm]=1;if(avoidSur)avoidSur[nm.charAt(0)]=1;
     var h=0;for(var k=0;k<nm.length;k++)h=(h*31+nm.charCodeAt(k))>>>0;
     return {title:title,org:org,level:level,levelName:levelName,personId:'central|'+title+'|'+i,
       name:nm,sex:sex,age:58+(h%10),birth:'',concurrentTitles:[],isPlayer:false};

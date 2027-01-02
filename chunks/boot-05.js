@@ -715,59 +715,58 @@ RANK.buildCadreList = function (seedStr, province) {
   const rnd = seededRand(seedStr);
   const list = [];
   const pick = a => a[Math.floor(rnd() * a.length)];
-  const SUR = window.__FY_SUR || ['王','李','张','刘','陈','杨','黄','赵','周','吴','徐','孙','马','朱','胡','郭','何','高','林','罗','郑','梁','谢','宋','唐','许','韩','冯'];
-  const GIV = window.__FY_GIV || ['建军','志明','文博','海峰','晓峰','立新','永鹏','天佑','子明','振华','国强','春生','承志','向东','卫东','俊杰','晓东','继伟','培源','思远','浩然','欣怡','雨桐','静怡','雅琴','秀兰','桂英'];
-  const nm = () => pick(SUR) + pick(GIV);
+  const SUR = (window.FY&&FY.SURNAMES)||window.__FY_SUR;
+  const nm = (sex) => { nm.lastSex = sex || (rnd() < 0.75 ? '男' : '女'); return pick(SUR) + pick(nm.lastSex==='女'?FY.GIVEN_F:FY.GIVEN_M); };
   const cities = (window.__GEO && window.__GEO.CITIES && window.__GEO.CITIES[provKey(province)]) || ['省会市', '地级市一', '地级市二'];
   const city = i => cities[i % cities.length];
 
   /* 省委书记 1 人 */
-  list.push({ name: nm(), lv: 9, title: '省委书记', unit: province + '省委', city: province });
+  list.push({ name: nm(), sex: nm.lastSex, lv: 9, title: '省委书记', unit: province + '省委', city: province });
   /* 省长、副书记、省委常委、副省长 —— 副部级及以上 */
-  list.push({ name: nm(), lv: 8, title: '省长', unit: province + '人民政府', city: province });
-  list.push({ name: nm(), lv: 8, title: '省委副书记', unit: province + '省委', city: province });
+  list.push({ name: nm(), sex: nm.lastSex, lv: 8, title: '省长', unit: province + '人民政府', city: province });
+  list.push({ name: nm(), sex: nm.lastSex, lv: 8, title: '省委副书记', unit: province + '省委', city: province });
   for (const t of ['常务副省长', '组织部长', '宣传部长', '政法委书记', '纪委书记']) {
-    list.push({ name: nm(), lv: 7, title: '省委常委·' + t, unit: province + '省委', city: province });
+    list.push({ name: nm(), sex: nm.lastSex, lv: 7, title: '省委常委·' + t, unit: province + '省委', city: province });
   }
-  for (let i = 0; i < 6; i++) list.push({ name: nm(), lv: 7, title: '副省长', unit: province + '人民政府', city: province });
+  for (let i = 0; i < 6; i++) list.push({ name: nm(), sex: nm.lastSex, lv: 7, title: '副省长', unit: province + '人民政府', city: province });
   /* 正厅级：各市书记、市长 + 省直部门厅长 */
   const nCity = Math.min(12, cities.length);
   for (let i = 0; i < nCity; i++) {
-    list.push({ name: nm(), lv: 6, title: '市委书记', unit: city(i) + '市委', city: city(i) });
-    list.push({ name: nm(), lv: 6, title: '市长', unit: city(i) + '人民政府', city: city(i) });
+    list.push({ name: nm(), sex: nm.lastSex, lv: 6, title: '市委书记', unit: city(i) + '市委', city: city(i) });
+    list.push({ name: nm(), sex: nm.lastSex, lv: 6, title: '市长', unit: city(i) + '人民政府', city: city(i) });
   }
   for (const d of ['省发改委', '省财政厅', '省公安厅', '省教育厅', '省卫健委', '省交通厅', '省人社厅', '省住建厅']) {
-    list.push({ name: nm(), lv: 6, title: '厅长', unit: province + '·' + d, city: province });
+    list.push({ name: nm(), sex: nm.lastSex, lv: 6, title: '厅长', unit: province + '·' + d, city: province });
   }
   /* 副厅级：各市副市长、市局局长 */
   for (let i = 0; i < nCity; i++) {
-    for (let k = 0; k < 3; k++) list.push({ name: nm(), lv: 5, title: '副市长', unit: city(i) + '人民政府', city: city(i) });
-    for (let k = 0; k < 4; k++) list.push({ name: nm(), lv: 5, title: '市局局长', unit: city(i) + '·' + pick(['财政局', '公安局', '教育局', '住建局']), city: city(i) });
+    for (let k = 0; k < 3; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 5, title: '副市长', unit: city(i) + '人民政府', city: city(i) });
+    for (let k = 0; k < 4; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 5, title: '市局局长', unit: city(i) + '·' + pick(['财政局', '公安局', '教育局', '住建局']), city: city(i) });
   }
   /* 正处级：区长、县长、市局副局长 */
   for (let i = 0; i < nCity; i++) {
-    for (let k = 0; k < 3; k++) list.push({ name: nm(), lv: 4, title: '区长（县长）', unit: city(i) + '·' + pick(['东城区', '西城区', '城南区', '北河县', '青山县']), city: city(i) });
-    for (let k = 0; k < 3; k++) list.push({ name: nm(), lv: 4, title: '市局副局长', unit: city(i) + '·' + pick(['财政局', '人社局', '交通局']), city: city(i) });
+    for (let k = 0; k < 3; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 4, title: '区长（县长）', unit: city(i) + '·' + pick(['东城区', '西城区', '城南区', '北河县', '青山县']), city: city(i) });
+    for (let k = 0; k < 3; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 4, title: '市局副局长', unit: city(i) + '·' + pick(['财政局', '人社局', '交通局']), city: city(i) });
   }
   /* 副处级：区县副局长、乡镇书记 */
   for (let i = 0; i < nCity; i++) {
-    for (let k = 0; k < 4; k++) list.push({ name: nm(), lv: 3, title: '副局长', unit: city(i) + '·' + pick(['住建局', '民政局', '水务局', '卫健委']) + '·副局长', city: city(i) });
-    for (let k = 0; k < 2; k++) list.push({ name: nm(), lv: 3, title: '乡党委书记', unit: city(i) + '·' + pick(['梧桐街道', '武陵乡', '永安街道']), city: city(i) });
+    for (let k = 0; k < 4; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 3, title: '副局长', unit: city(i) + '·' + pick(['住建局', '民政局', '水务局', '卫健委']) + '·副局长', city: city(i) });
+    for (let k = 0; k < 2; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 3, title: '乡党委书记', unit: city(i) + '·' + pick(['梧桐街道', '武陵乡', '永安街道']), city: city(i) });
   }
   /* 正科级：科长、乡长、股长 */
   for (let i = 0; i < nCity; i++) {
-    for (let k = 0; k < 5; k++) list.push({ name: nm(), lv: 2, title: '科长', unit: city(i) + '·' + pick(['财政局', '教育局', '住建局', '人社局', '交通局']) + '·' + pick(['办公室', '综合科', '人事科', '财务科']), city: city(i) });
-    for (let k = 0; k < 3; k++) list.push({ name: nm(), lv: 2, title: '乡长', unit: city(i) + '·' + pick(['武陵乡', '荷塘乡', '龙泉乡']), city: city(i) });
+    for (let k = 0; k < 5; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 2, title: '科长', unit: city(i) + '·' + pick(['财政局', '教育局', '住建局', '人社局', '交通局']) + '·' + pick(['办公室', '综合科', '人事科', '财务科']), city: city(i) });
+    for (let k = 0; k < 3; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 2, title: '乡长', unit: city(i) + '·' + pick(['武陵乡', '荷塘乡', '龙泉乡']), city: city(i) });
   }
   /* 副科级：副科长、副乡长 */
   for (let i = 0; i < nCity; i++) {
-    for (let k = 0; k < 5; k++) list.push({ name: nm(), lv: 1, title: '副科长', unit: city(i) + '·' + pick(['财政局', '教育局', '住建局', '民政局', '水务局']) + '·' + pick(['办公室', '综合科', '业务科']), city: city(i) });
-    for (let k = 0; k < 3; k++) list.push({ name: nm(), lv: 1, title: '副乡长', unit: city(i) + '·' + pick(['荷塘乡', '集市乡']), city: city(i) });
+    for (let k = 0; k < 5; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 1, title: '副科长', unit: city(i) + '·' + pick(['财政局', '教育局', '住建局', '民政局', '水务局']) + '·' + pick(['办公室', '综合科', '业务科']), city: city(i) });
+    for (let k = 0; k < 3; k++) list.push({ name: nm(), sex: nm.lastSex, lv: 1, title: '副乡长', unit: city(i) + '·' + pick(['荷塘乡', '集市乡']), city: city(i) });
   }
   /* 科员：大量 */
   for (let i = 0; i < nCity; i++) {
     for (let k = 0; k < 18; k++) {
-      list.push({ name: nm(), lv: 0, title: '一级科员', unit: city(i) + '·' + pick(['财政局', '教育局', '人社局', '住建局', '交通局', '农业农村局', '司法局']) + '·' + pick(['办公室', '综合科', '人事科', '业务一科', '财务科']), city: city(i) });
+      list.push({ name: nm(), sex: nm.lastSex, lv: 0, title: '一级科员', unit: city(i) + '·' + pick(['财政局', '教育局', '人社局', '住建局', '交通局', '农业农村局', '司法局']) + '·' + pick(['办公室', '综合科', '人事科', '业务一科', '财务科']), city: city(i) });
     }
   }
   /* 按权力排序 */

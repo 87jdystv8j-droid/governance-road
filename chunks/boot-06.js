@@ -598,7 +598,7 @@
   /* ================= 状态 ================= */
   function newPlayer() {
     return {
-      name: (window.RELMAP && RELMAP.randomName ? RELMAP.randomName('男') : pick(FY.SURNAMES) + pick(FY.GIVEN)),
+      name: (window.RELMAP && RELMAP.randomName ? RELMAP.randomName('男') : pick(FY.SURNAMES) + pick(FY.GIVEN_M)),
       age: 23, sex: '男', nation: '汉族',
       edu: '本科', school: pick(FY.SCHOOLS), major: pick(FY.MAJORS),
       attrs: { ability: 52, exec: 50, exp: 20, bold: 48, clean: 70, loyal: 52, ambition: 55 },
@@ -1290,7 +1290,7 @@
     $id('enName').addEventListener('input', e => { S.name = e.target.value.trim(); saveDraft(); summary(); });
     $id('enName').addEventListener('focus', e => setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250));
     $id('enRandName').onclick = () => {
-      S.name = window.RELMAP && RELMAP.randomName ? RELMAP.randomName(S.sex) : pick(FY.SURNAMES) + pick(FY.GIVEN);
+      S.name = window.RELMAP && RELMAP.randomName ? RELMAP.randomName(S.sex) : pick(FY.SURNAMES) + pick(S.sex==='女'?FY.GIVEN_F:FY.GIVEN_M);
       $id('enName').value = S.name; sync();
     };
     $id('enBirthYear').onchange = e => { S.birthYear = Number(e.target.value); S.ageTouched = true; sync(); };
