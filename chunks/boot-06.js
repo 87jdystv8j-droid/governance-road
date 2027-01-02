@@ -2616,7 +2616,7 @@
   }
 
   /* ---------- 右栏 ---------- */
-  function cardNews(limit, title) { if(!(window.PAGE==='task'||title==='动态'))return ''; 
+  function cardNews(limit, title) { 
     return `<div class="card">
       <div class="ch"><span class="ic green">记</span><h3>${title || '最新动态'}</h3><span class="tail">共 ${G.news.length} 条</span></div>
       <div class="news">
@@ -2627,7 +2627,7 @@
           const kb = pb ? (+pb[1]) * 372 + (+pb[2]) * 31 + (+(pb[3] || 1)) : 0;
           return kb !== ka ? kb - ka : b._i - a._i; /* B43 同日发生顺序 */
         }).slice(0, limit || 12).map(x => x.n).map(n => `<div class="nw"><span class="dot" style="background:${n.kind === 'bad' ? '#a5463e' : n.kind === 'good' ? '#4a8c5c' : '#b9a6cc'}"></span>
-          <span class="grow">${String(n.t).replace(/retain/g,'留任').replace(/本周必办/g,'本月必办').replace(/本周/g,'本月').replace(/推进一周/g,'推进一月').replace(/上周/g,'上月')}${n.eff ? `<div class="sm" style="color:${n.effColor || '#7a7186'}">${n.eff}</div>` : ''}</span>
+          <span class="grow">${String(n.t).replace(/retain/g,'留任').replace(/本周必办/g,'本月必办').replace(/本周/g,'本月').replace(/推进一周/g,'推进一月').replace(/上周/g,'上月')}${n.eff ? `<div class="sm" style="color:${n.effColor || '#7a7186'}">${String(n.eff).replace(/retain/g,'留任')}</div>` : ''}</span>
           <span class="tm" style="font-size:11px;white-space:normal;word-break:break-all;text-align:right">${n.date}</span></div>`).join('')}
       </div>
       ${(limit || 12) >= G.news.length ? '' : `<button class="btn sm ghost" style="width:100%;margin-top:6px" data-nav="news">展开全部 ${G.news.length} 条（还藏着 ${Math.max(0, G.news.length - 12)} 条）</button>`}

@@ -1203,7 +1203,7 @@ CAR.plateLetter = function (province, city) {
   return 'A';
 };
 CAR.plateNumber = pos => String(Math.max(1, Math.min(99999, pos))).padStart(5, '0');
-CAR.plate = (province, city, pos) => (CAR.PLATE_SHORT[province] || '临') + CAR.plateLetter(province, city) + CAR.plateNumber(pos);
+CAR.plate = (province, city, pos) => (CAR.PLATE_SHORT[province] || '京') + CAR.plateLetter(province, city) + CAR.plateNumber(pos);
 
 /* ---------- 车型库 ---------- */
 CAR.MODELS = [
@@ -1332,7 +1332,7 @@ CAR.renderToCanvas = function (cv, model, plate, opts) {
 
 /* ---------- 车牌牌面（单独一块，大图） ---------- */
 CAR.plateSvg = function (plate, province, big) {
-  const short = (plate || '临').slice(0, 1); /* 号牌以牌面本身为准，异地调动不改牌 */
+  const short = (plate || '京').slice(0, 1); /* 号牌以牌面本身为准，异地调动不改牌 */
   const rest = (plate || '').slice(1);
   return '<svg viewBox="0 0 240 76" width="' + (big ? 240 : 132) + '" height="' + (big ? 76 : 42) + '" xmlns="http://www.w3.org/2000/svg">' +
     '<rect x="1" y="1" width="238" height="74" rx="8" fill="#0a5bd3" stroke="#fff" stroke-width="3"/>' +
