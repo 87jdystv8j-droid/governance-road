@@ -2331,7 +2331,7 @@ window.__bootWatch&&__bootWatch.stage(37,'正在下载并解析游戏文件…')
   };
 
   /* 渲染任免通知 */
-  window.renderAppoint = function (g) { if(!(window.__PAGE==='org'||window.__PAGE==='appoint'))return '';
+  window.renderAppoint = function (g) {
     const L = AP.list(g);
     const pos = g.player.position || {};
     const prov = pos.province || '';

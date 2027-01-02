@@ -2324,7 +2324,7 @@ window.addEventListener('click',function(e){
 (function(){
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function save(){if(window.__save)__save();else if(window.save)save()}
-function rerender(){save();if(window.renderGame)renderGame()}
+function rerender(){save();if(window.renderGame)window.renderGame()}
 function toast2(t){if(typeof window.toast==='function')toast(t)}
 var JIWEI=['中央纪委书记','中央纪委常务副书记','中央纪委副书记','国家监委主任','省纪委书记','省纪委副书记','省监委主任','省纪委常委','市纪委书记','市纪委副书记','市监委主任','县纪委书记','县纪委副书记','区纪委书记','区纪委副书记','纪检监察组组长','纪委书记','纪委副书记','监委主任'];
 function isJiwei(g){var p=g.player||{},pos=p.position||{};var t=(pos.title||'')+' '+(pos.org||'')+' '+(pos.sec||'');return JIWEI.some(function(x){return t.indexOf(x)>=0})||/纪委|监委|纪检监察/.test(t)}
@@ -2505,6 +2505,7 @@ document.addEventListener('click',function(e){
    return}
  else if(act==='easy'){p.ap=0;s.home=s.parents=true;s.relatives=['姐姐','弟弟','表弟'];s.petitions.forEach(function(x){x.done=true});fam(-10,-8);s.log.push('今年年过得潦草，家庭关系-10、亲属好感-8')}
  else if(act==='nohome'){s.home=s.parents=true;s.relatives=['姐姐','弟弟','表弟'];s.petitions.forEach(function(x){x.done=true});fam(-20,-30);s.log.push('今年不回家，家庭关系-20、父母好感-30，已记履历')}
+ try{var _apE=document.getElementById('apLabel');if(_apE)_apE.textContent='行动点 '+((G.player.ap)||0)+'/'+(G.player.apMax||12)}catch(e){}
  rerender();
 });
 function decorateSpring(){
@@ -2518,7 +2519,7 @@ function decorateSpring(){
  var _h='<span>春节 · 腊月廿八 → 正月初八 · 待办 '+(4-d.count)+' 项 · 春节必做 '+d.count+'/4</span><button type="button" id="springGo">去走亲</button>';if(bar.innerHTML!==_h)bar.innerHTML=_h;
  if(!old){var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild);}
  document.getElementById('springGo').onclick=function(){var c=document.getElementById('springCard');if(c){c.scrollIntoView({behavior:'smooth'});return;}var t=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.trim()==='更多'});if(t)t.click();setTimeout(function(){var t2=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.indexOf('人际往来')>=0});if(t2)t2.click();setTimeout(function(){var c2=document.getElementById('springCard');if(c2)c2.scrollIntoView({behavior:'smooth'});else if(window.toast2)toast2('春节走亲在「更多 → 人际往来」');},350);},350);};
- if(btn){btn.textContent='过完年 · 推进二月';btn.disabled=d.count<4;btn.setAttribute('data-disreason','春节必做 '+d.count+'/4 未完成，春节走亲卡就在本页上方');btn.title=d.count<4?'春节必做 '+d.count+'/4，做完才能推进':'春节必做已完成'}
+ if(btn){btn.textContent='过完年 · 推进二月'+(d.count<4?'（春节必做 '+d.count+'/4）':'');btn.disabled=d.count<4;btn.setAttribute('data-disreason','春节必做 '+d.count+'/4 未完成，春节走亲卡就在本页上方');btn.title=d.count<4?'春节必做 '+d.count+'/4，做完才能推进':'春节必做已完成'}
  var host2=document.getElementById('colMid');if(host2&&!document.getElementById('springCard')){var w=document.createElement('div');w.id='springWrapMain';w.innerHTML=springCard(G);host2.insertBefore(w,bar.nextSibling);}else if(host2){var w2=document.getElementById('springWrapMain');if(w2&&w2.innerHTML!==springCard(G))w2.innerHTML=springCard(G);}
  var hint=document.getElementById('springHint');if(hint)hint.remove();
 }
@@ -2537,7 +2538,7 @@ if(window.__registerDomTick)__registerDomTick('spring',decorateSpring,function()
 (function(){
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function save(){if(window.__save)__save();else if(window.save)save()}
-function rerender(){save();if(window.renderGame)renderGame()}
+function rerender(){save();if(window.renderGame)window.renderGame()}
 function toast2(t){if(window.toast)toast(t)}
 function merit(){try{return window.__meritInfo?__meritInfo().score:50}catch(e){return 50}}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
@@ -2774,7 +2775,7 @@ if(window.__registerDomTick)__registerDomTick('decorate35',decorate35);
 (function(){
 function esc(s){return String(s==null?'':s).replace(/[&<>\"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function save(){if(window.__save)__save();else if(window.save)save()}
-function rerender(){save();if(window.renderGame)renderGame()}
+function rerender(){save();if(window.renderGame)window.renderGame()}
 function f1(v){return (Math.round((+v||0)*10)/10).toFixed(1)}
 var RULES=[
  ['党委','额定席位、在任人员和兼任身份分别展示。缺位不补造干部，常委身份不自动增授其他实职；按本岗职责核对，不按经济排名自动加席位。'],

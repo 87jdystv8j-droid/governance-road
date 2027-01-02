@@ -907,7 +907,7 @@
       acctUploadNow(false).then(function (r) {
         if (r && !r.ok && r.error === 'conflict') acctSyncAfterLogin();
         else if (r && !r.ok && window.toast && r.error !== 'no_save')
-          toast('云存档上传未成功：' + acctErrMsg(r) + '（本地存档不受影响）');
+          if (typeof window.toast === 'function') window.toast('云存档上传未成功：' + acctErrMsg(r) + '（本地存档不受影响）');
       });
     }, 10000);
     window.__ACCT_UPLOAD_SCHEDULED_AT__ = Date.now();

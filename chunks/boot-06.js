@@ -28,6 +28,8 @@
   window.__navState = { getPage: () => PAGE, setPage: p => { PAGE = p; },
     renderGame: () => renderGame(), renderSetup: () => renderSetup(),
     renderPost: () => renderPost() };
+  window.renderGame = function () { return renderGame(); };
+  window.toast = function (t) { return toast(t); };
 
   /* ---------- 工具 ---------- */
   function toast(t) {
