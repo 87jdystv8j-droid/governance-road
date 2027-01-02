@@ -1,4 +1,5 @@
-.surgeignore
+.nojekyll
+404.html
 anim/construction.jpg
 anim/scene-annual-report.webp
 anim/scene-appoint.webp
