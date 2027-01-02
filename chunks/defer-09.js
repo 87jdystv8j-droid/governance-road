@@ -792,7 +792,7 @@ function mount(){
   var panel=document.createElement('div');panel.id='freePanel';
   panel.style.cssText='position:fixed;left:8px;right:8px;bottom:76px;top:64px;z-index:998;background:#FFFDF8;border:1px solid #E7E0D4;border-radius:16px;padding:14px;overflow-y:auto;display:none;box-shadow:0 8px 30px rgba(0,0,0,.18)';
   document.body.appendChild(panel);
-  setInterval(render,1500);
+  if(window.__registerDomTick)__registerDomTick('freeRender',render);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 window.__FREE={act:act,pickPolicy:pickPolicy,pickPlan:pickPlan,transfer:transfer,social:social,fireEvent:fireEvent,newEvent:newEvent,ensure:ensure,
@@ -927,7 +927,7 @@ function inject(){
     var d=document.createElement('div');d.id='centralCard';d.innerHTML=html;host.appendChild(d);
   }catch(e){}
 }
-setInterval(inject,800);
+if(window.__registerDomTick)__registerDomTick('centralInject',inject);
 })();
 
 ;
@@ -986,7 +986,7 @@ CENTRAL.syncConcurrent=function(g){
   });
   return p.concurrent;
 };
-setInterval(function(){try{if(window.G)CENTRAL.syncConcurrent(window.G)}catch(e){}},1200);
+if(window.__registerDomTick)__registerDomTick('centralSync',function(){try{if(window.G)CENTRAL.syncConcurrent(window.G)}catch(e){}});
 /* 名册卡显示兼任 */
 var _card=CENTRAL.cardHtml.bind(CENTRAL);
 CENTRAL.cardHtml=function(g){
@@ -1254,14 +1254,14 @@ window.addEventListener('click',function(e){
   }
 },true);
 /* 中央名册底部注入卡在中央页不再重复;省级等页保留 */
-var _injectGuard=setInterval(function(){
+if(window.__registerDomTick)__registerDomTick('centralGuard',function(){
   try{
     if(window.__PAGE==='org'&&window.G){
       var c=document.getElementById('centralCard');if(c)c.remove(); /* B50GHOST 名册注入卡与组织页重复,全层级移除防叠字 */
       document.querySelectorAll('.orgBuildTag').forEach(function(x){x.remove()}); /* B48 中央页构建只留页脚 */
     }
   }catch(e){}
-},600);
+});
 })();
 
 ;

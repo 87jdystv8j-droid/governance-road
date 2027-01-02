@@ -1265,7 +1265,7 @@
     }
   }, true);
   /* 离开关系页自动恢复三栏；人生/任务页补关系入口 */
-  setInterval(function () {
+  if(window.__registerDomTick)__registerDomTick('relEntry',function () {
     var inRel = !!document.getElementById('relPage');
     if (!inRel && document.body.classList.contains('relFull'))
       document.body.classList.remove('relFull');
@@ -1284,7 +1284,7 @@
         break;
       }
     }
-  }, 900);
+  });
 
   /* ---------- 数据审计（自检29 + 验收报告共用） ---------- */
   RELMAP.audit = function (g) {
@@ -3414,7 +3414,7 @@
   }, true);
 
   /* 组织卡姓名修复同步（data-personid2 命中改名表） */
-  setInterval(function () {
+  if(window.__registerDomTick)__registerDomTick('nameSexFix',function () {
     var g = window.G;
     if (!g || !g.__nameSexFix) return;
     document.querySelectorAll('.orgLeader[data-personid2]').forEach(function (card) {
@@ -3424,9 +3424,9 @@
       var nm = card.querySelector('.nm');
       if (nm && nm.textContent.indexOf(fix.from) === 0)
         nm.textContent = fix.to + nm.textContent.slice(fix.from.length);
-      card.setAttribute('data-orgperson', encodeURIComponent(fix.to));
+      if(card.getAttribute('data-orgperson')!==encodeURIComponent(fix.to))card.setAttribute('data-orgperson', encodeURIComponent(fix.to));
     });
-  }, 700);
+  });
 
   var initTimer = setInterval(function () {
     if (window.G && G.player && G.player.position && G.player.position.org && !G.__romPoolInit) {

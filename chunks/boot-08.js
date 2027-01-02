@@ -2728,6 +2728,10 @@ document.addEventListener('click',function(e){
 });
 function decorate35(){
  if(!window.G||!G.player)return;
+ var __sig35=G.year+'-'+G.month+'-'+JSON.stringify((G.gift&&G.gift.items||[]).map(function(x){return x.done||''}))+'-'+(G.electionNewsYear||'');
+ var __gw=document.getElementById('giftWrap'),__ew=document.getElementById('electionWrap');
+ if(G.month===2&&__gw&&__gw.dataset.sig===__sig35)return;
+ if(G.month>=9&&G.month<=12&&__ew&&__ew.dataset.sig===__sig35)return;
  var host=document.getElementById('colMid');if(!host)return;
  var oldE=document.getElementById('electionWrap');if(oldE)oldE.remove();
  var oldG=document.getElementById('giftWrap');if(oldG)oldG.remove();
@@ -2735,14 +2739,14 @@ function decorate35(){
  if(isElectionYear(G.year)&&G.month>=9&&G.month<=12){
   if(!eligible(G)){if(!G.electionNewsYear||G.electionNewsYear!==G.year){G.electionNewsYear=G.year;news('上级班子换届调整，你暂未达到副科级，不参加本层换届。')}}
   else{
-   var wrap=document.createElement('div');wrap.id='electionWrap';
+   var wrap=document.createElement('div');wrap.id='electionWrap';wrap.dataset.sig=__sig35;
    wrap.innerHTML='<div style="margin:8px;padding:10px 12px;border:1px solid #d8c9a8;border-radius:10px;background:#fdf6e3;font-size:13.5px">'+G.year+'换届 · '+G.month+'月'+STAGES[G.month]+' · '+(stageDone(G)?'本阶段已完成':'还差：'+missing(G).join('、'))+'</div>'+electionCard(G);
    host.insertBefore(wrap,host.firstChild);
    if(btn){btn.textContent='下一阶段 →';btn.disabled=!stageDone(G);btn.title=stageDone(G)?'本阶段已完成':'还差：'+missing(G).join('、')}
   }
  }else if(btn&&btn.textContent.indexOf('下一阶段')>=0){btn.textContent='推进一月 →';btn.disabled=false}
  if(G.month===2){
-  var gw=document.createElement('div');gw.id='giftWrap';gw.innerHTML=giftCard(G);
+  var gw=document.createElement('div');gw.id='giftWrap';gw.dataset.sig=__sig35;gw.innerHTML=giftCard(G);
   var sc=document.getElementById('springCard');
   if(sc&&sc.parentNode)sc.parentNode.insertBefore(gw,sc.nextSibling);else host.insertBefore(gw,host.firstChild);
  }
@@ -2761,7 +2765,7 @@ var origDiscipline35=window.renderDiscipline;
 if(origDiscipline35){window.renderDiscipline=function(g){var base=origDiscipline35(g);
  if(g.selfCase){base='<div class="card"><div class="ch"><span class="ic">纪</span><h3>本人纪律审查</h3><span class="tail">'+esc(g.selfCase.clueId)+' · '+esc(g.selfCase.status)+'</span></div><p style="font-size:13.5px">收礼累积触发立案：'+esc(g.selfCase.reason)+'。案件已进入纪律审查池，按审查程序处理。</p></div>'+base}
  return base}}
-setInterval(function(){try{decorate35()}catch(e){}},700);
+if(window.__registerDomTick)__registerDomTick('decorate35',decorate35);
 })();
 
 ;
@@ -3042,7 +3046,7 @@ if(undefined&&!window.__lockWrapped36){
 }
 var origRender36=window.renderGame;
 if(origRender36){window.renderGame=function(){var r=origRender36.apply(this,arguments);try{decorate36()}catch(e){}return r}}
-setInterval(function(){try{decorate36()}catch(e){}},250);
+if(window.__registerDomTick)__registerDomTick('decorate36',decorate36);
 try{new MutationObserver(function(){try{electionLock()}catch(e){}}).observe(document.body,{childList:true,subtree:true})}catch(e){}
 })();
 

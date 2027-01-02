@@ -1464,7 +1464,7 @@
     wrappedSync.__b26Wrapped = true;
     window.__F3J_SYNC__ = wrappedSync;
   }
-  setInterval(injectCards, 1400);
+  if(window.__registerDomTick)__registerDomTick('injectCards',injectCards);
   /* ---------- B26 九级矩阵（自检/QA 共用，只读构造） ---------- */
   var SAMPLES = [
     { lv: 0, rank: '科员', pos: { org: '锦江区民政局', sec: '社会救助', title: '科员', unitKey: '民政局|社会救助', roleName: '社会救助经办岗' }, line: 'livelihood' },
@@ -2943,7 +2943,7 @@
     wrapped.__logicWrapped = true;
     window.__advanceWeek = wrapped;
   }
-  setInterval(inject, 1600);
+  if(window.__registerDomTick)__registerDomTick('logic8Inject',inject);
   window.LOGIC8 = { audit: audit, eligibility: eligibility, log: log, tick: monthlyTick,
     ageOf: ageOf, retireAge: retireAge };
   window.F01 = F01; window.F02 = F02; window.F03 = F03; window.F05 = F05;
@@ -3172,7 +3172,7 @@
       return r;
     };
   }
-  setInterval(wrapCareer, 900);
+  if(window.__registerDomTick)__registerDomTick('wrapCareer',wrapCareer);
 
   /* ===== 领导好感唯一源 favorById[personId]: 沟通/汇报协作/必办/考核/事件同写 ===== */
   function favorWeekKey(g) {
@@ -3405,7 +3405,7 @@
       };
     }
   }
-  setInterval(wrapFavorHooks, 900);
+  if(window.__registerDomTick)__registerDomTick('wrapFavorHooks',wrapFavorHooks);
 
   /* ===== 关系页重构: 直接领导大卡 + 分段页签(我的团队/班子与同级/家庭亲属/重要关系) =====
      F06交办督办数据地基: teamMeta[personId]={assigneeId,专长,能力,负荷/上限,状态,信任,潜力} 落存档 */

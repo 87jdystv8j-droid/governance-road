@@ -197,7 +197,7 @@ function decorate37(){
 window.__OF37_APPLY=function(){applyFilter(true)};
 var origRender37=window.renderGame;
 if(origRender37){window.renderGame=function(){var r=origRender37.apply(this,arguments);try{decorate37()}catch(e){}return r}}
-setInterval(function(){try{decorate37()}catch(e){}},300);
+if(window.__registerDomTick)__registerDomTick('decorate37',decorate37);
 })();
 
 ;
@@ -329,7 +329,7 @@ document.addEventListener('click',function(e){
  toast2(r.msg);
 });
 window.__CIRCLE={people:people,fam:fam,act:act,card:card};
-setInterval(function(){try{decorate()}catch(e){}},800);
+if(window.__registerDomTick)__registerDomTick('circleDecorate',decorate);
 })();
 
 ;

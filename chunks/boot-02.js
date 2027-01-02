@@ -6,7 +6,7 @@ function globalSnap(){var g=window.G||{},p=g.player||{},pos=p.position||{};
 return [location.hash,document.body?document.body.className:'',g.year,g.month,g.ap,p.name,pos.title,pos.org,
 document.querySelectorAll('#modalHost .modal').length,
 document.querySelectorAll('.orgLeader:not([data-compact]),.orgStaff:not([data-compact]),.orgVacCard:not([data-vac-fixed])').length,
-document.getElementById('colMid')?document.getElementById('colMid').childElementCount:0].join('|');}
+window.__PAGE||''].join('|');}
 function run(){if(window.__isScrolling){queued=true;return;}
 jobs.forEach(function(j){var s;try{s=j.snap?j.snap():globalSnap();}catch(e){s='x'+Date.now();}
 if(snaps[j.name]===s)return;snaps[j.name]=s;try{j.fn();}catch(e){}});}
