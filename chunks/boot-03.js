@@ -723,6 +723,7 @@
   function acctEnvelopeWrite(user,expireAt,serverSig,serverAt){const rec=acctTokenRec();if(!rec)return;const env={v:2,user:user,expireAt:expireAt||0,verifiedAt:serverAt||Date.now(),device:deviceId(),tokenHash:acctHash(rec.token)};if(serverSig)env.serverSig=String(serverSig);try{localStorage.setItem(LS_OFFLINE_ENVELOPE,JSON.stringify(env))}catch(e){}}
   function acctEnvelopeState(rec){try{const raw=localStorage.getItem(LS_OFFLINE_ENVELOPE);if(!raw)return 'none';const env=JSON.parse(raw);if(!env||!rec)return 'invalid';const ok=!env.sig&&env.user===rec.user&&env.device===deviceId()&&env.tokenHash===acctHash(rec.token)&&env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000;return ok?'valid':'invalid'}catch(e){return 'invalid'}}
   function acctEnvelopeValid(rec){return acctEnvelopeState(rec)==='valid'}
+  function acctEnvelopeDetail(rec){try{const raw=localStorage.getItem(LS_OFFLINE_ENVELOPE);if(!raw)return 'none';const env=JSON.parse(raw);if(!env||!rec||env.sig||env.tokenHash!==acctHash(rec.token))return 'tampered';if(env.user!==rec.user||env.device!==deviceId())return 'stale';return (env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000)?'valid':'stale'}catch(e){return 'tampered'}}
   function acctOfflineLegacyAllow(rec){if(acctEnvelopeState(rec)!=='none')return false;try{const k='fy_offline_prompt_at';const last=+localStorage.getItem(k)||0;if(Date.now()-last>7*86400000){localStorage.setItem(k,String(Date.now()));const d=document.createElement('div');d.id='fyOfflinePrompt';d.textContent='请联网完成一次验证';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#7a2e2e;color:#fff;text-align:center;padding:8px;font-size:14px';(document.body||document.documentElement).appendChild(d)}}catch(e){}return true}
   /* 服务器 expire_at/permanent -> 本地镜像，旧 boot/设置/到期逻辑共用 */
   function acctMirror(user, resp) {
@@ -1073,23 +1074,50 @@
       } catch (e) {}
       window.__TOKEN_GATE=true; return Promise.resolve(true);
     }
+    /* 旧令牌容错: 服务端轮换/单会话使旧token被判bad_token时, 若本机封套
+       tokenHash与当前token一致, 证明此token曾在本机通过服务端校验, 不清
+       token/session并放行(7天内); 改token一位则hash不符= tampered, 清除拒绝。
+       瞬时错误(HTTP5xx/429/PGRST/bad_response/network)先重试一次, 仍失败
+       保留token/session, 不再因发版/抖动把全体玩家踢回登录。 */
+    const detail = acctEnvelopeDetail(rec);
+    const keepAllow = function () { window.__TOKEN_GATE=true; return true; };
+    const keepRefuse = function () { window.__TOKEN_GATE=false; return false; };
+    const clearRefuse = function () {
+      acctClearToken();
+      try { localStorage.removeItem(LS_SESSION); } catch (e) {}
+      window.__TOKEN_GATE=false; return false;
+    };
+    const handle = function (r, retried) {
+      if (r && r.ok) {
+        const user = r.user || rec.user;
+        const nt = r.token || r.new_token || r.newToken;
+        if (nt && nt !== rec.token) acctSetToken(user, nt, !!rec.remember);
+        acctMirror(user, r); acctMigratePlayer1(user);
+        if (acctIsExpired(user)) return keepRefuse();
+        window.__TOKEN_GATE=true;
+        return acctSyncAfterLogin().then(function () { return true; }, function () { return true; });
+      }
+      const err = String((r && r.error) || '');
+      const transient = !r || err === 'network' || err === 'bad_response' ||
+        err === 'rate_limited' || err === 'disabled' || /^PGRST/.test(err) ||
+        /^HTTP (429|5\d\d)$/.test(err) || ((r && r.httpStatus) || 0) >= 500 ||
+        (r && r.httpStatus) === 429;
+      if (transient && !retried) {
+        return new Promise(function (res) { setTimeout(res, 800); })
+          .then(function () { return acctRpc('acct_token_login', { p_token: rec.token, p_device: deviceId() }); })
+          .then(function (r2) { return handle(r2, true); },
+                function () { return handle({ ok: false, error: 'network' }, true); });
+      }
+      if (err === 'expired' || err === 'locked') return keepRefuse();
+      if (detail === 'valid') return keepAllow();
+      if (detail === 'none' && transient) { acctOfflineLegacyAllow(rec); return keepAllow(); }
+      if (detail === 'stale') return keepRefuse();
+      if (transient && detail !== 'tampered') return keepRefuse();
+      return clearRefuse();
+    };
     return acctRpc('acct_token_login', { p_token: rec.token, p_device: deviceId() })
-      .then(function (r) {
-        if (r && r.ok) {
-          const user = r.user || rec.user;
-          acctMirror(user, r); acctMigratePlayer1(user);
-          if (acctIsExpired(user)) { window.__TOKEN_GATE=false; return false; }
-          window.__TOKEN_GATE=true;
-          return acctSyncAfterLogin().then(function () { return true; }, function () { return true; });
-        }
-        if (r && r.error === 'network' && (acctEnvelopeValid(rec)||acctOfflineLegacyAllow(rec))) { window.__TOKEN_GATE=true; return true; }
-        acctClearToken();
-        try { localStorage.removeItem(LS_SESSION); } catch (e) {}
-        window.__TOKEN_GATE=false; return false;
-      }).catch(function () {
-        if (acctEnvelopeValid(rec)||acctOfflineLegacyAllow(rec)) { window.__TOKEN_GATE=true; return true; }
-        window.__TOKEN_GATE=false; return false;
-      });
+      .then(function (r) { return handle(r, false); },
+            function () { return handle({ ok: false, error: 'network' }, false); });
   }
   /* ---------- 激活页三入口 ---------- */
   function acctAuthBody(m) {
