@@ -1,7 +1,7 @@
-包号 fix三件 构建号 fix
-改动文件 chunks/boot-08.js 213221->212417 chunks/defer-08.js 254395->254213 chunks/boot-03.js 192064->192300
-验收
-包装改前 boot08 origOpenPerson2处 tabsWrapped1 defer08 personCardModal2处；改后 grep三词0/0/0 PASS量于grep
-存档回退改前冲突仅时间戳；改后游戏日期本地新于云端强制上传本地不覆盖，代码boot-03 acctSyncAfterLogin PASS量于代码
-服务端上限改前未知；改后口径前端2MB=2097152字符boot-03:878，真实档230169->51216字符已低于上限，服务端真实响应未量 FAIL
-未完成 服务端真实上传响应、真实档复现日志
+包号 fix存档三兜底 / 构建号 fix 6of6前置
+改动文件 chunks/boot-03.js 192300→192834B node --check OK
+原始错误串: 云存档上传未成功：操作失败（payload_too_large），请重试
+1体积闸 改前: 压缩后无闸,真实档230169→51216字符仍直传 / 改后: 压缩后>1048576(1MB)禁传提示「存档压缩后仍超过1MB，已存本机，云同步稍后自动重试」
+2失败保本地 改前: 失败提示「云存档上传未成功…本地存档不受影响」 / 改后: 任何失败保留本机不覆盖,提示「已存本机，云同步稍后自动重试」
+3停重试 改前: 防抖10秒无限自动重试 / 改后: uploadFails连续3次acctScheduleUpload直接return,成功清零,重载进游戏再试
+未完成: 服务端真实上传响应未量(无凭据),真实档复测待Jason
