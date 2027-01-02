@@ -14,7 +14,7 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const SUPABASE = process.env.SUPABASE_URL || 'https://jibbshqjhtawfcbwxigby.supabase.co';
+  const SUPABASE = process.env.SUPABASE_URL || 'https://jnjgdsijzpvzzbebsvoe.supabase.co';
   const ANON = process.env.SUPABASE_ANON_KEY || '';
 
   /* 取出 /api/supabase 后面的路径 */

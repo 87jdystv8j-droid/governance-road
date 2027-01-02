@@ -1,7 +1,7 @@
-// 唯一配置处：新域确定后只改 NEW_ORIGIN 一行（pages.dev 子域待 Token 到位创建项目后填）
+// 唯一配置处：新域确定后只改 NEW_ORIGIN 一行
 window.MIGRATION_CONFIG = {
   OLD_ORIGIN: 'https://87jdystv8j-droid.github.io',
-  NEW_ORIGIN: 'https://REPLACE-ME.pages.dev', // 待填：Cloudflare Pages 项目域名，禁止 *
+  NEW_ORIGIN: 'https://shitugame.surge.sh', // 新域写死，禁止使用 *
   MAX_BYTES: 5 * 1024 * 1024
 };
 // 白名单：精确 key + 前缀 key（存档按账号分键）

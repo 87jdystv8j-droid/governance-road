@@ -1460,8 +1460,8 @@
     <div class="showStats">
       <div><b data-divcount="provincial">34</b><span><span data-divl="province"></span>区划</span></div>
       <div><b data-divcount="county">2846</b><span>个<span data-divl="county"></span>单位可选</span></div>
-      <div><b id="showJobCount">—</b><span>任职岗位模板</span></div>
-      <div><b id="showEntryCount">—</b><span>开局可选岗位</span></div>
+      <div><b id="showJobCount">160</b><span>任职岗位模板</span></div>
+      <div><b id="showEntryCount">154</b><span>开局可选岗位</span></div>
       <div><b>19</b><span>大系统</span></div>
       <div><b>9</b><span>级晋升阶梯</span></div>
     </div>

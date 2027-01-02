@@ -2219,7 +2219,7 @@ window.addEventListener('online',verify);
 
 ;
 /* B56-1231 写首屏摘要/自动继续/SW缓存秒开 */
-(function(){'use strict';if(window.__B56)return;window.__B56={sw:false};
+(function(){'use strict';if(window.__bootOnce)return;window.__bootOnce={};
 function summary(){try{var g=window.G;if(g&&g.player&&g.player.name){
 var p=g.player,pos=p.position||{};
 localStorage.setItem('boot_summary_v1',JSON.stringify({name:p.name,title:pos.title||'',
@@ -2230,23 +2230,6 @@ var b=document.getElementById('btnResume');
 if(b&&b.offsetParent){sessionStorage.removeItem('boot_auto_continue');b.click();}}}catch(e){}
 if(n>40)clearInterval(t);},500);
 var bt=setInterval(function(){if(!document.getElementById('bootLoader')){document.documentElement.classList.add('booted');clearInterval(bt);}},300);
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
-navigator.serviceWorker.register('sw.js').then(function(reg){window.__B56.sw=true;
-function banner(){if(document.getElementById('swUpdateBar'))return;
-var d=document.createElement('div');d.id='swUpdateBar';
-d.style.cssText='position:fixed;left:12px;right:12px;bottom:76px;z-index:99997;background:#4a3421;color:#fff8ec;'
-+'border-radius:10px;padding:12px;font-size:13.5px;display:flex;gap:10px;align-items:center';
-d.innerHTML='<span style="flex:1">有新版本，点此刷新生效（存档不会丢）</span>'
-+'<button style="min-height:40px;border:0;border-radius:8px;background:#6c5ce7;color:#fff;padding:0 14px">刷新</button>';
-d.querySelector('button').onclick=function(){try{window.__flushSave&&window.__flushSave();}catch(e){}
-location.reload();};document.body.appendChild(d);}
-reg.addEventListener('updatefound',function(){var w=reg.installing;if(!w)return;
-w.addEventListener('statechange',function(){
-if(w.state==='installed'&&navigator.serviceWorker.controller)banner();});});
-function chk(){reg.update().catch(function(){});}
-chk();setInterval(chk,1800000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});
-}).catch(function(){});}
 })();
 
 ;
