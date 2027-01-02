@@ -1,7 +1,9 @@
-包号 fix存档三兜底 / 构建号 fix 6of6前置
-改动文件 chunks/boot-03.js 192300→192834B node --check OK
-原始错误串: 云存档上传未成功：操作失败（payload_too_large），请重试
-1体积闸 改前: 压缩后无闸,真实档230169→51216字符仍直传 / 改后: 压缩后>1048576(1MB)禁传提示「存档压缩后仍超过1MB，已存本机，云同步稍后自动重试」
-2失败保本地 改前: 失败提示「云存档上传未成功…本地存档不受影响」 / 改后: 任何失败保留本机不覆盖,提示「已存本机，云同步稍后自动重试」
-3停重试 改前: 防抖10秒无限自动重试 / 改后: uploadFails连续3次acctScheduleUpload直接return,成功清零,重载进游戏再试
-未完成: 服务端真实上传响应未量(无凭据),真实档复测待Jason
+# STATUS 安全收口六项
+1 改前 const CODES/MALI_/明文卡表 grep 0处；改后 0处
+2 改前 redeemCode POST Supabase服务端校验；改后同，本地不判定
+3 改前注释降级本地；改后拒绝进入，新卡失败超时断网reject
+4 改前 .map/README/wrangler 0个文件454；改后 0个454
+5 改前 session无sig；改后 sig=codeHash(u|at|deviceId)，服务端签名需后台密钥未做FAIL
+6 改前 OFFLINE7 7天；改后未动
+断网新卡进不去；改token sig不符需重验，真实档未测
+boot-03 192834→192875 node OK
