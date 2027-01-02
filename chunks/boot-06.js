@@ -3865,6 +3865,7 @@
     $$('[data-second]').forEach(e => e.onclick = () => secondAction(Number(e.dataset.second)));
     $$('[data-transfer]').forEach(e => e.onclick = () => transferAction(e.dataset.transfer));
     $$('[data-region-transfer]').forEach(e => e.onclick = () => regionTransferAction());
+    $$('[data-clean-selfcheck]').forEach(e => e.onclick = () => cleanSelfCheckAction());
     /* 车图：放进容器后统一绘制（优先真照片，否则渲染） */
     $$('.carBox').forEach(box => {
       const m = CAR.modelById(box.dataset.model);
@@ -4880,7 +4881,7 @@
     if (months < 6) missing.push('任职还差 ' + (6 - months) + ' 个月（本岗位任职 ' + months + ' 个月，需 ≥6 个月）');
     if (must > 0) missing.push('本月还有 ' + must + ' 件必办未处理');
     if (clean < 60) missing.push('廉洁还差 ' + (60 - clean) + '（当前 ' + clean + '，需 ≥60）');
-    if (risk !== 0) missing.push('廉政风险当前 ' + risk + '，需降到 0');
+    if (risk > 1) missing.push('廉政风险当前 ' + risk + '，需降到 1 以下（≤1）');
     if (ap < 2) missing.push('行动点还差 ' + (2 - ap) + '（当前 ' + ap + '，需 ≥2）');
     if (lastAbs != null && absMonth() - lastAbs < 6)
       missing.push('距上次调动还差 ' + (6 - (absMonth() - lastAbs)) + ' 个月（调动间隔需 ≥6 个月）');
@@ -4910,8 +4911,10 @@
       '<div class="kv"><span>本岗位任职</span><span>' + st.months + ' 个月</span></div>' +
       '<div class="kv"><span>可申请状态</span><span>' + status + '</span></div>' +
       '<div class="kv"><span>上次调动时间</span><span>' + rtEsc(last) + '</span></div>' + lastResult +
-      '<button class="btn primary wide" style="min-height:46px;margin-top:8px" data-region-transfer="1">申请跨地区调动</button>' +
-      '<p class="sm dim" style="margin:6px 0 0">条件：本岗位任职 ≥6 个月、本月必办待处理 0 件、廉洁 ≥60 且风险 =0、行动点 ≥2；两次调动间隔 ≥6 个月。只能平级调动，县只换县、市只换市。</p></div>';
+      '<p class="sm dim" style="margin:8px 0 0">点申请即扣 2 行动点，暂不申请不退还</p>' +
+      '<button class="btn primary wide" style="min-height:46px;margin-top:6px" data-region-transfer="1">申请跨地区调动</button>' +
+      '<button class="btn wide" style="min-height:44px;margin-top:8px" data-clean-selfcheck="1">廉政自查（说明情况）</button>' +
+      '<p class="sm dim" style="margin:6px 0 0">条件：本岗位任职 ≥6 个月、本月必办待处理 0 件、廉洁 ≥60 且风险 ≤1、行动点 ≥2；两次调动间隔 ≥6 个月。只能平级调动，县只换县、市只换市。廉政自查全层级可用、每月限 1 次、扣 1 行动点，消除最早 1 条 v≤2 的风险记录；自查说明是主动交代，不记为处分。</p></div>';
   }
   function rtCandidates() {
     const st = rtState(), pos = st.pos, prov = pos.province || '';
@@ -4947,6 +4950,48 @@
     pool.forEach(c => { if (picked.length < 3 && picked.indexOf(c) < 0) picked.push(c); });
     return picked.slice(0, 3).sort((a, b) => a.sortKey - b.sortKey);
   }
+
+  function rtRiskDateVal(x) { const m = String((x && x.date) || '').match(/(\d{4})\D+(\d{1,2})/);
+    return m ? (+m[1]) * 12 + (+m[2]) : 0; }
+  function cleanSelfCheckAction() {
+    const p = G.player; p.riskLog = p.riskLog || [];
+    const eligible = p.riskLog.map((x, i) => ({ x, i }))
+      .filter(o => (o.x.v || 0) <= 2 && (o.x.v || 0) > 0)
+      .sort((a, b) => (rtRiskDateVal(a.x) - rtRiskDateVal(b.x)) || (a.i - b.i));
+    const severe = p.riskLog.filter(x => (x.v || 0) >= 3);
+    const missing = [];
+    if (!eligible.length && severe.length)
+      missing.push('该记录涉及立案审查，不能通过自查消除');
+    else if (!eligible.length)
+      missing.push('当前没有可通过自查说明的记录');
+    if (p.lastCleanSelfCheckAbs === absMonth())
+      missing.push('本月已自查过一次，下月再办');
+    if ((p.ap || 0) < 1)
+      missing.push('行动点还差 ' + (1 - (p.ap || 0)) + '（当前 ' + (p.ap || 0) + '，需 ≥1）');
+    if (missing.length) {
+      modal('廉政自查（说明情况）',
+        '<p style="margin:0;line-height:1.8">' + missing.map(rtEsc).join('；') + '。</p>' +
+        '<p class="sm dim" style="margin:8px 0 0">自查说明是主动交代，不记为处分。本次不扣行动点。</p>',
+        [{ n: '知道了', c: 'primary' }]);
+      return;
+    }
+    const beforeRisk = window.RISK ? RISK.get(G) : (G.risk || 0);
+    const beforeCount = p.riskLog.length;
+    const gone = p.riskLog.splice(eligible[0].i, 1)[0];
+    p.ap = Math.round(((p.ap || 0) - 1) * 10) / 10;
+    p.lastCleanSelfCheckAbs = absMonth();
+    const afterRisk = window.RISK ? RISK.get(G) : Math.max(0, beforeRisk - (gone.v || 0));
+    const note = gone.note || gone.kind || '相关事项';
+    addNews('主动说明情况：就 ' + note + ' 事项向组织说明，风险 -' + (gone.v || 0) +
+      '（' + G.year + '年' + G.month + '月）');
+    save(); renderGame();
+    modal('廉政自查（说明情况）',
+      '<p style="margin:0;line-height:1.8">已就' + rtEsc(note) + '事项向组织作出说明，风险 ' +
+      beforeRisk + '→' + afterRisk + '（剩余记录 ' + p.riskLog.length + ' 条）。</p>' +
+      '<p class="sm dim" style="margin:8px 0 0">已扣 1 行动点（剩余 ' + p.ap + '），风险记录 ' +
+      beforeCount + '→' + p.riskLog.length + ' 条。自查说明是主动交代，不记为处分。</p>',
+      [{ n: '知道了', c: 'primary' }]);
+  }
   function regionTransferAction() {
     const st = rtState(), p = st.p;
     if (st.pending) {
@@ -4973,7 +5018,7 @@
     p.ap = Math.round(((p.ap || 0) - 2) * 10) / 10;
     save(); renderGame();
     const body = '<p style="margin:0 0 8px;line-height:1.8">已扣 2 行动点（剩余 ' + p.ap +
-      '）。以下 3 个候选均为本省同层级地区、目标单位为同类系统对口单位，平级调动不升职级。选一个后生成「调动申请中」，下个月推进出结果。</p>' +
+      '）。以下 3 个候选均为本省同层级地区、目标单位为同类系统对口单位，平级调动不升职级。选一个后生成「调动申请中」，下个月推进出结果。空缺情况以接受单位回复为准。点申请即扣 2 行动点，暂不申请不退还。</p>' +
       cands.map((c, i) => '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fffdfa">' +
         '<b>' + (i + 1) + '. ' + rtEsc(c.targetArea) + '</b>' +
         (c.city !== c.targetArea && c.city !== (st.pos.province || '') ? '<span class="sm dim">（' + rtEsc(c.city) + '）</span>' : '') +
