@@ -1,4 +1,22 @@
 
+/* 全站DOM tick: 六高频定时器合并1000ms,快照无变化不碰DOM,滚动中排队 */
+(function(){if(window.__domTick)return;var jobs=[],snaps={},queued=false,scrollT=null;
+window.__isScrolling=false;
+function globalSnap(){var g=window.G||{},p=g.player||{},pos=p.position||{};
+return [location.hash,document.body?document.body.className:'',g.year,g.month,g.ap,p.name,pos.title,pos.org,
+document.querySelectorAll('#modalHost .modal').length,
+document.querySelectorAll('.orgLeader:not([data-compact]),.orgStaff:not([data-compact]),.orgVacCard:not([data-vac-fixed])').length,
+document.getElementById('colMid')?document.getElementById('colMid').childElementCount:0].join('|');}
+function run(){if(window.__isScrolling){queued=true;return;}
+jobs.forEach(function(j){var s;try{s=j.snap?j.snap():globalSnap();}catch(e){s='x'+Date.now();}
+if(snaps[j.name]===s)return;snaps[j.name]=s;try{j.fn();}catch(e){}});}
+window.__registerDomTick=function(name,fn,snap){jobs.push({name:name,fn:fn,snap:snap});};
+window.__queueAfterScroll=function(fn){if(!window.__isScrolling){fn();return;}
+var iv=setInterval(function(){if(!window.__isScrolling){clearInterval(iv);fn();}},220);};
+window.addEventListener('scroll',function(){window.__isScrolling=true;clearTimeout(scrollT);
+scrollT=setTimeout(function(){window.__isScrolling=false;if(queued){queued=false;run();}},200);},{capture:true,passive:true});
+setInterval(run,1000);})();
+
 /* 区划接入适配层：唯一数据源为 DIVISION 模块。
    本层只做三件事：由模块生成旧代码需要的兼容结构、把名称链解析为 code、
    把层级/称谓/站名等显示全部改走模块字段。层级词一律从模块字段派生，不写死。 */
@@ -395,7 +413,7 @@
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', tick);
   else tick();
-  setInterval(tick, 900);
+  window.__registerDomTick('boot02tick',tick);
 })();
 
 /* ============================================================

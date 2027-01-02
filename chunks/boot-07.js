@@ -614,7 +614,7 @@ window.__bootWatch&&__bootWatch.stage(54,'正在下载并解析游戏文件 3.0/
       if (tt) tt.title = tt.textContent;
     });
   }
-  setInterval(enhanceOrg, 500);
+  window.__registerDomTick('enhanceOrg',enhanceOrg);
   enhanceOrg();
 
   /* ---------- 全局返回 / history ---------- */
@@ -675,7 +675,7 @@ window.__bootWatch&&__bootWatch.stage(54,'正在下载并解析游戏文件 3.0/
     }
     return c;
   }
-  setInterval(syncBtn, 400);
+  window.__registerDomTick('syncBtn',syncBtn);
 
   function pushHistory() {
     try { history.pushState({ navDepth: historyDepth + 1 }, ''); historyDepth++; } catch (e) {}
@@ -1294,7 +1294,7 @@ window.__bootWatch&&__bootWatch.stage(54,'正在下载并解析游戏文件 3.0/
       if (duty) duty.remove();
     });
   }
-  setInterval(enhanceVacCards, 600);
+  window.__registerDomTick('enhanceVacCards',enhanceVacCards);
   enhanceVacCards();
 
   /* 进游戏自动清洗 + 任免机关修复一次 */

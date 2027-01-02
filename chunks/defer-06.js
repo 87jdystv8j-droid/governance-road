@@ -3666,7 +3666,7 @@
   }
 
   /* ---------------- 渲染后增强（防循环：只处理新节点） ---------------- */
-  var pending = false;
+  var pending = false, __obs = null, __selfChanging = false;
   function measureBottom() {
     var bb = document.getElementById('bottomBar');
     var tb = document.getElementById('tabBar');
@@ -3679,6 +3679,9 @@
   }
   function enhance() {
     pending = false;
+    if (window.__isScrolling) { schedule(); return; }
+    __selfChanging = true;
+    if (__obs) __obs.disconnect();
     try {
       measureBottom();
       buildTop();
@@ -3687,18 +3690,23 @@
       enhanceComm();
       scrubConcBadge(document);
     } catch (err) { if (window.console) console.error('[visorg]', err); }
+    if (__obs) { __obs.takeRecords(); __obs.observe(document.documentElement, { childList: true, subtree: true }); }
+    __selfChanging = false;
   }
   function schedule() {
     if (pending) return; pending = true;
-    setTimeout(enhance, 30);
+    if (window.__queueAfterScroll) window.__queueAfterScroll(function(){ setTimeout(enhance, 30); });
+    else setTimeout(enhance, 30);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
   else schedule();
-  new MutationObserver(function (muts) {
+  __obs = new MutationObserver(function (muts) {
+    if (__selfChanging) return;
     for (var i = 0; i < muts.length; i++) {
       if (muts[i].addedNodes && muts[i].addedNodes.length) { schedule(); return; }
     }
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  __obs.observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------------- 自检 26 视觉 / 27 组织架构 ---------------- */
   if (window.REG && REG.selfcheck && !REG.__visSelfWrapped) {

@@ -1526,7 +1526,7 @@ window.__bootWatch&&__bootWatch.stage(61,'正在下载并解析游戏文件 3.5/
     } catch (e) {}
   }
   window.__permNoticeCheck = check;
-  setInterval(check, 800);
+  window.__registerDomTick('permCheck',check);
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('#tabBar a[data-maintab="plan"]');
     if (a) document.body.classList.remove('permGlow');
@@ -1552,7 +1552,7 @@ window.__bootWatch&&__bootWatch.stage(61,'正在下载并解析游戏文件 3.5/
     } catch (e) {}
   }
   window.__topSpacerSync = sync;
-  setInterval(sync, 300);
+  window.__registerDomTick('topSpacer',sync,function(){var t=document.querySelector('.top');return t?Math.ceil(t.getBoundingClientRect().height)+'|'+getComputedStyle(t).position:'';});
   window.addEventListener('resize', sync);
   setTimeout(sync, 60);
 })();
@@ -2219,7 +2219,7 @@ window.addEventListener('online',verify);
 
 ;
 /* B56-1231 写首屏摘要/自动继续/SW缓存秒开 */
-(function(){'use strict';if(window.__bootOnce)return;window.__bootOnce={};
+(function(){'use strict';if(window.__B56)return;window.__B56={};
 function summary(){try{var g=window.G;if(g&&g.player&&g.player.name){
 var p=g.player,pos=p.position||{};
 localStorage.setItem('boot_summary_v1',JSON.stringify({name:p.name,title:pos.title||'',
