@@ -2205,7 +2205,7 @@ function banner(msg){var d=document.getElementById('offline7Banner');if(d){d.tex
 function verify(_retry){
   var ctrl=('AbortController' in window)?new AbortController():null;
   var to=ctrl?setTimeout(function(){ctrl.abort()},12000):null;
-  fetch(location.pathname+'?verify='+Date.now(),{method:'HEAD',cache:'no-store',signal:ctrl?ctrl.signal:undefined})
+  fetch('/version.json',{method:'HEAD',signal:ctrl?ctrl.signal:undefined})
    .then(function(r){if(to)clearTimeout(to);
      if(r&&r.status>0){mark(Date.now());var b=document.getElementById('offline7Banner');if(b)b.remove();}
      else throw new Error('bad')})
