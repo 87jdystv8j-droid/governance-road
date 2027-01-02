@@ -2599,14 +2599,14 @@ window.__bootWatch&&__bootWatch.stage(37,'正在下载并解析游戏文件…')
   };
 
   /* ---------------- 账号：云端注册 ---------------- */
-  CLOUD.registerAccount = function (user, pwHash, nick, code, activatedAt, expireAt) {
+  CLOUD.registerAccount = function (user, passHash, nick, code, activatedAt, expireAt) {
     if (!CLOUD.enabled()) return Promise.resolve({ ok: false, offline: true });
     return rest('accounts', {
       method: 'POST',
       prefer: 'return=representation',
       body: [{
         username: user,
-        pw_hash: pwHash,
+        pw_hash: passHash,
         nick: nick || user,
         code: code,
         activated_at: new Date(activatedAt).toISOString(),

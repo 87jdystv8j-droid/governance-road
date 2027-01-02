@@ -126,6 +126,10 @@
     var r = window.FIX ? FIX.rankOf(Object.assign({}, person, { age: RELMAP.ageOf(g, person) || person.age || 40 }))
       : { level: LV_TXT[lv], rankTitle: '' };
     var level = person.personalLevel || person.level || r.level;
+    if (/中共中央总书记|国家主席|中央军委主席/.test(String(person.title || '')) || /^正国级$/.test(String(level || '')))
+      return { level: '正国级', rankTitle: '正国级领导职务', levelNum: 11, missing: [] };
+    if (/^副国级$/.test(String(level || '')))
+      return { level: '副国级', rankTitle: '副国级领导职务', levelNum: 10, missing: [] };
     /* 科长/副科长：个人级别乡科级正/副职（区县内设机构口径），与职级分开 */
     var t = String(person.title || '');
     if (person.scope === 'district' || !person.scope) {
@@ -877,12 +881,12 @@
       var g = window.G;
       if (d.main) d.main = Object.assign({}, d.main,
         { title: RELMAP.normalizePostTitle(d.main.title) });
-      if (g && person) {
+      if (g && person && d.tier !== '中央') {
         var lr = RELMAP.levelRankOf(g, person);
         if (lr.level) d.level = lr.level;
         if (lr.rankTitle) d.rankTitle = lr.rankTitle;
       }
-      return d;
+      return CONC.normalizeCentral ? CONC.normalizeCentral(d) : d;
     };
     CONC.__relWrapped = true;
   }

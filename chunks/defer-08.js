@@ -21,13 +21,13 @@
 
   /* 真机反馈5 构建信息移更多->系统->关于（内部构建才显示，正式版零渲染） */
   function injectBuildInfo() {
-    var internal = (window.BUILD_CONFIG && BUILD_CONFIG.internal) || window.__TEST_INTERNAL__;
+    var internal = (window.BUILD_CONFIG && BUILD_CONFIG.internal) || false;
     if (!internal) return;
     var list = document.querySelector('.sysList');
     if (!list || document.getElementById('fix3gBuildInfo')) return;
-    var bid = window.__TEST_BUILD_ID__ ||
+    var bid = '20261231.1' ||
       (window.BUILD_CONFIG && BUILD_CONFIG.buildId) || '';
-    var exp = (window.BUILD_CONFIG && BUILD_CONFIG.expiresAt) || '';
+    var exp = (window.BUILD_CONFIG && '') || '';
     var row = document.createElement('div');
     row.className = 'sysRow';
     row.id = 'fix3gBuildInfo';
@@ -2954,6 +2954,12 @@
     var t = String((c && c.toTitle) || ''), lv = (c && c.toLevel != null) ? c.toLevel
       : (G() && G().player ? G().player.level : 0);
     var pos = (G() && G().player && G().player.position) || {};
+    if (/国家主席|中央军委主席/.test(t)) return '全国人民代表大会';
+    if (/中共中央总书记/.test(t)) return '中共中央委员会';
+    if (/全国人民代表大会常务委员会委员长|国务院总理/.test(t)) return '全国人民代表大会';
+    if (/全国政协主席|中国人民政治协商会议全国委员会主席/.test(t)) return '中国人民政治协商会议全国委员会';
+    if (/中央纪委书记|中央纪律检查委员会书记|中共中央政治局常委|中共中央政治局委员/.test(t)) return '中共中央委员会';
+    if (lv >= 11) return '全国人民代表大会';
     if (/省委书记/.test(t)) return '中共中央决定';
     if (/省长/.test(t) && !/副省长/.test(t)) return '中共中央决定提名';
     if (/副省长/.test(t)) return '中共中央决定提名';

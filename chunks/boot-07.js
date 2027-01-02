@@ -2352,7 +2352,7 @@ window.__fix2Install && __fix2Install();
       if (!el) { el = document.createElement('div'); el.id = 'f3jBuildBadge';
         document.body.appendChild(el); }
       var txt = '内部构建 ' + (bc.buildId || '') +
-        (bc.expiresAt && window.__fmtBeijing ? ' · 到期 ' + __fmtBeijing(bc.expiresAt).slice(5) : '');
+        ('' && window.__fmtBeijing ? ' · 到期 ' + __fmtBeijing('').slice(5) : '');
       if (el.textContent !== txt) el.textContent = txt;
       if (!el.__vfBound) { el.__vfBound = true;
         el.style.pointerEvents = 'auto'; el.style.cursor = 'pointer';

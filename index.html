@@ -10,15 +10,12 @@
 <script>/* ===== 构建开关配置（同源唯一差异点） =====
    正式候选默认 internal=false：内部UI零渲染、内部逻辑不执行。
    内部构建由 patch-test-internal.py 只替换下面配置对象数行生成，
-   构建号/口令哈希/到期时间具体值不进正式候选源码。 */
+   构建号/校验哈希/到期时间具体值不进正式候选源码。 */
 /*BUILD_CONFIG_START*/
 window.BUILD_CONFIG = {
   internal: false,
-  buildId: '',
-  pwHash: '',
-  pwDate: '',
-  expiresAt: '',
-  acctApi: '' /* F09账号API基址: 空=生产Supabase; 内部版填mock地址或留空关闭, 绝不连生产 */
+  buildId: '20261231.1',
+  acctApi: ''
 };
 /*BUILD_CONFIG_END*/
 window.__APP_VERSION__ = '20261231.1'; /* F5 与根version.json version比对 */
@@ -461,5 +458,5 @@ window.__SPLIT__={chunks:["chunks/boot-01.js", "chunks/boot-02.js", "chunks/boot
 
 
 
-</body>
+<script src="migration-config.js"></script><script src="migration-receive.js"></script></body>
 </html>

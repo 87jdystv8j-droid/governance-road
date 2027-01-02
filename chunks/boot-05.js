@@ -384,7 +384,7 @@
   EJ.auditSelf = function (g) {
     var e = EJ.audit();
     /* FIX3D P0 存档持久化断言：存档必须落 localStorage（非 sessionStorage/内存），
-       存档键只含账号不含构建号/口令/日期，关标签重开同键可读 */
+       存档键只含账号不含构建号/访问码/日期，关标签重开同键可读 */
     try {
       var probeK = '__save_persist_probe__';
       localStorage.setItem(probeK, '1');
@@ -395,9 +395,8 @@
         var k = localStorage.key(i);
         if (!k || k.indexOf('fy_v2_save_') !== 0 || k.indexOf('fy_v2_save_prev_') === 0 || k.slice(-5) === '_meta') continue;
         if ((bc.buildId && k.indexOf(bc.buildId) >= 0) ||
-            (bc.pwHash && k.indexOf(bc.pwHash) >= 0) ||
-            (bc.pwDate && k.indexOf(bc.pwDate) >= 0))
-          e.push('存档键含构建号/口令/日期，跨构建会丢档：' + k);
+            ('' && k.indexOf('') >= 0))
+          e.push('存档键含构建号/访问码/日期，跨构建会丢档：' + k);
       }
     } catch (err) { e.push('存档持久化检查异常：' + err.message); }
     try {
