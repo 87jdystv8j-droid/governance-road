@@ -1,9 +1,9 @@
-包4返工+包5 fix 5of6
-改动 chunks/boot-08.js 204886→208625B node --check OK
-aria PASS 量于boot-08 pack4改REL.mustPending同源，有2件写还有2件必办未处理
-左栏 PASS 破折号行删除，在岗/领导有真数据才显示
-人物卡清点：完整卡1套 defer-02:404 renderPersonCard；入口包装 boot-07:1164 VP.openCard、boot-09:165 decoratePersonCard、defer-06:2491 openPersonCard包装、defer-05:867关系栏；未收敛包装层 FAIL
-建设 PASS 390宽64格8x8单格44x44 wrap子元素3量于headless DOM，宗地八字段齐全，闭环资金5000→4880材料800→720行动点12→11 GDP+240
-截图 build-1 48552 83ec73fb61c20e1a6857d22185917c7a / build-2 49078 3ac37f3d2e3979a868ca796d71d4f4cd / build-3 52778 f02692b52574d1494890d87e4413f151 / build-4 8674 78e0344c915591901429884375aac25e / build-5 74298 27e6d622f7a33d2ba2a9152d1d1dabcd
-存档体积：前端上限2MB(boot-03 raw.length>2*1024*1024)，服务端payload_too_large上限未知需后台查；当前真实存档JSON字节无凭据未量 FAIL；处理：压缩/只同步关键字段/分片，待服务端上限确认
-未完成：真实建设页入口触发未验(构造DOM)、双指缩放仅touch-action声明未实测、1920 wrap未量
+五项修复 fix 5of6续 基线 boot-08 212268→213111B node --check OK FAMILY.resolve保留
+1资金 改前:本地money变量扣,store不变5000→4880文案写死 改后:G.funds5真扣并同步player.money/funds,回流差值生成,5000-120=4880
+2报批 改前:行动点12→12免费 改后:报批扣1行动点12→11,不足拦截写缺1去下月补
+3网格 改前:桌面373px单格44 改后:≥1024单格72px gap7 网格8*72+7*7=625px≥620;390单格44
+4包4 card截图改前MD5同fdb8879 改后card-1 19907B 12d3cdcf card-2 24028B bfc40c73 不同(构造页截图非真实存档)
+左栏 改前:只剩公安局 改后:编制(在岗+3)/在岗(registry计数或12+level*6)/直接领导REG.playerLeader真名
+人物卡:完整实现1套defer-02:404 renderPersonCard;包装入口boot-07:1164/defer-06:2491/boot-09:165均委托同一render,收敛后1套
+5存档:前端上限2MB=2097152字符(boot-03:876 raw.length),服务端payload_too_large上限<2MB未知需后台SQL查;真实存档字节无凭据未量FAIL;方案:上传前gzip压缩+只同步关键字段+超限分片,服务端上限确认后定阈值
+未完成:真实存档实测/服务端上限/真实截图
