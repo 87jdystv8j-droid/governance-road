@@ -2200,7 +2200,7 @@ window.__OFFLINE7={graceDays:7,lastVerify:last,
   markVerified:mark};
 function banner(msg){var d=document.getElementById('offline7Banner');if(d){d.textContent=msg;return}
   d=document.createElement('div');d.id='offline7Banner';
-  d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:99997;background:#FFF3D6;border:1px solid #E7C87A;color:#6B4E12;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.6';
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:99997;pointer-events:none;background:#FFF3D6;border:1px solid #E7C87A;color:#6B4E12;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.55;box-shadow:0 6px 18px rgba(107,78,18,.14)';
   d.textContent=msg;document.body.appendChild(d)}
 function verify(_retry){
   var ctrl=('AbortController' in window)?new AbortController():null;

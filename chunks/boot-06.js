@@ -2185,7 +2185,7 @@
         : '';
       return `<a href="#" data-maintab="${k}" class="${on ? 'on' : ''}"><i>${i}</i>${n}${badge}</a>`;
     }).join('');
-    $$('#tabBar a').forEach(a => a.onclick = ev => { ev.preventDefault(); PAGE = a.dataset.maintab; if (PAGE === 'org') { window.__orgTable = false; window.__vacView = false; } renderGame(); window.scrollTo(0, 0); });
+    $$('#tabBar a').forEach(a => a.onclick = ev => { ev.preventDefault(); const _k = a.dataset.maintab; if (_k === PAGE) { window.scrollTo(0, 0); return; } PAGE = _k; if (PAGE === 'org') { window.__orgTable = false; window.__vacView = false; } $$('#tabBar a').forEach(x => { x.className = x === a ? 'on' : ''; }); requestAnimationFrame(() => { setTimeout(() => { renderGame(); window.scrollTo(0, 0); }, 0); }); });
 
     if (PAGE === 'home') {
       $('#colLeft').innerHTML = cardProfile();
