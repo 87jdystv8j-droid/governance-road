@@ -971,6 +971,7 @@
         acctSetSyncBase(user, cloudAt, cloudRaw);
         return { ok: true, action: 'downloaded-newer-cloud' };
       }
+      try{var _ld=JSON.parse(localRaw),_cd=JSON.parse(cloudRaw);if((_ld.year*12+_ld.month)>(_cd.year*12+_cd.month)){return acctUploadNow(true).then(function(u){return{ok:!!(u&&u.ok),action:'local-game-date-newer',resp:u}});}}catch(e){}
       /* 两边都有且内容不同、无可信基线 -> 二选一，不静默覆盖 */
       return acctConflictDialog(user, localRaw, localAt, cloudRaw, cloudAt)
         .then(function (choice) {

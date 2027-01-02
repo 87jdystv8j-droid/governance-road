@@ -3073,7 +3073,6 @@
         (window.__apptQueue = window.__apptQueue || []).push(c); return;
       }
       window.__apptBusy = true;
-      document.querySelectorAll('.personCardModal').forEach(function (m) { m.remove(); });
       try { c.organ = appointOrgan(c); } catch (e) {}
       var r = orig(c);
       try {
@@ -3157,8 +3156,7 @@
         wrap.dataset.autoCloseMs = _dur;
         /* 动画期间人物卡被程序打开则立即收起，绝不叠层 */
         _guard = setInterval(function () {
-          document.querySelectorAll('.personCardModal').forEach(function (m) { m.remove(); });
-        }, 200);
+            }, 200);
         wrap.querySelector('#meetClose').addEventListener('click', close);
         wrap.querySelector('#meetRead').addEventListener('click', close);
         wrap.querySelector('#meetScene').addEventListener('click', function () { wrap.classList.add('skip'); });

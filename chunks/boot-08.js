@@ -1395,16 +1395,6 @@ window.__bootWatch&&__bootWatch.stage(61,'正在下载并解析游戏文件 3.5/
     wrap.addEventListener('touchcancel', function () { sx = null; swiped = false; }, { passive: true });
     show(0);
   }
-  var _open = window.openPersonCard;
-  if (_open && !_open.__tabsWrapped) {
-    var wrapped = function (p, extra) {
-      var r = _open(p, extra);
-      enhance(); /* 同步替换内容, 中间帧单层 */
-      return r;
-    };
-    wrapped.__tabsWrapped = true;
-    window.openPersonCard = wrapped;
-  }
   window.__cardTabsEnhance = enhance;
   /* FIX.openPerson直调origOpenCard绕过包装: 观察弹窗出现同步增强页签 */
   if (window.MutationObserver) {
@@ -2555,8 +2545,6 @@ if(origRender){window.renderGame=function(){var r=origRender.apply(this,argument
 var origSocial=window.renderSocialCenter;
 if(origSocial){window.renderSocialCenter=function(g){return g.month===2?springCard(g):famCard(g)}}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#btnNextWeekBar');if(!b||!window.G)return;var miss0=famItems(G);if(!miss0.length)return;if(G.month!==2){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(window.modal)modal('还差 '+miss0.length+' 项','<p>还差 '+miss0.length+' 项：'+miss0.map(function(m){return m+' → 点这里'}).join('、')+'</p>',miss0.map(function(m){return{n:m+' → 点这里',fn:function(){var k2={'送礼':'gift','投资商偷偷给钱':'investor','亲属请托':'petition'}[m];var c=document.getElementById('familyMonthCard');if(c){try{c.scrollIntoView({block:'center'})}catch(e){}}var ttl={'gift':'送礼','investor':'投资商偷偷给钱','petition':'亲属请托'}[k2]||m;var bd={'gift':'老同事托人送来茶叶和购物卡，附言感谢关照。','investor':'投资商在停车场塞来信封，称项目落地后还有表示。','petition':'表弟孩子上学想托关系进重点班，堂妹请托介绍工程。'}[k2]||'';var sp={'回家过年':'home','给父母拜年':'parents','走访亲属':'relatives','处理亲属请托':'petitions'}[m];setTimeout(function(){if(k2&&window.__FAMILY&&window.modal){window.modal(ttl,'<p>'+bd+'</p>',[{n:'收下（风险+1）',fn:function(){window.__FAMILY.resolve(k2,'收')}},{n:'当场退回',fn:function(){window.__FAMILY.resolve(k2,'退')}},{n:'上报纪检',c:'primary',fn:function(){window.__FAMILY.resolve(k2,'上报')}}]);return}if(sp){var t2=document.querySelector('[data-spring="'+sp+'"]');if(t2){try{t2.click()}catch(e){};return}if(window.toast2)toast2('请在本页上方「春节走亲」卡里点对应事项');return}if(window.toast2)toast2('请在本页「家庭与人际往来」卡里点「去处理」')},320)}}}).concat([{n:'知道了',c:'primary'}]));return}var d=springDone(G);if(d.count>=4)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var miss=[];if(!d.home)miss.push('回家过年');if(!d.parents)miss.push('给父母拜年');if(!d.relatives)miss.push('走访亲属');if(!d.petitions)miss.push('处理亲属请托');if(window.modal)modal('还差 '+(4-d.count)+' 项','<p>春节必做 '+d.count+'/4，未完成：'+miss.map(function(m){return m+' → 点这里'}).join('、')+'</p>',miss.map(function(m){return{n:m+' → 点这里',fn:function(){var k2={'送礼':'gift','投资商偷偷给钱':'investor','亲属请托':'petition'}[m];var c=document.getElementById('familyMonthCard');if(c){try{c.scrollIntoView({block:'center'})}catch(e){}}var ttl={'gift':'送礼','investor':'投资商偷偷给钱','petition':'亲属请托'}[k2]||m;var bd={'gift':'老同事托人送来茶叶和购物卡，附言感谢关照。','investor':'投资商在停车场塞来信封，称项目落地后还有表示。','petition':'表弟孩子上学想托关系进重点班，堂妹请托介绍工程。'}[k2]||'';var sp={'回家过年':'home','给父母拜年':'parents','走访亲属':'relatives','处理亲属请托':'petitions'}[m];setTimeout(function(){if(k2&&window.__FAMILY&&window.modal){window.modal(ttl,'<p>'+bd+'</p>',[{n:'收下（风险+1）',fn:function(){window.__FAMILY.resolve(k2,'收')}},{n:'当场退回',fn:function(){window.__FAMILY.resolve(k2,'退')}},{n:'上报纪检',c:'primary',fn:function(){window.__FAMILY.resolve(k2,'上报')}}]);return}if(sp){var t2=document.querySelector('[data-spring="'+sp+'"]');if(t2){try{t2.click()}catch(e){};return}if(window.toast2)toast2('请在本页上方「春节走亲」卡里点对应事项');return}if(window.toast2)toast2('请在本页「家庭与人际往来」卡里点「去处理」')},320)}}}).concat([{n:'知道了',c:'primary'}]));toast2('春节必做 '+d.count+'/4，做完才能推进')},true);
-var origOpenPerson=window.openPersonCard;
-if(origOpenPerson){window.openPersonCard=function(p,extra){var r=origOpenPerson.apply(this,arguments);try{var rec=window.G&&G.jwRecords&&p&&G.jwRecords[p.name];if(rec){var host=document.querySelector('#modalHost .bd');if(host){var div=document.createElement('div');div.style.cssText='font-size:13.5px;padding:10px;border:1px solid #e6dcc8;border-radius:8px;margin:8px';div.textContent='履历处分记录：'+rec;host.appendChild(div)}}}catch(e){}return r}}
 if(window.__registerDomTick){__registerDomTick('spring',decorateSpring,function(){return window.G?G.month+':'+(G.month===2?springDone(G).count:0):''});__registerDomTick('family',famGate,function(){return window.G?G.year+'-'+G.month+':'+famItems(G).join(',')+':'+(!!document.getElementById('familyGateBar')):''})}
 })();
 
