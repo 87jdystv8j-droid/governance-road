@@ -1,0 +1,7 @@
+name = "governance-road"
+compatibility_date = "2027-01-02"
+workers_dev = true
+
+[assets]
+directory = "./"
+not_found_handling = "none"

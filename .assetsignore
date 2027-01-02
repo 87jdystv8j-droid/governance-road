@@ -1,0 +1,13 @@
+test/
+_handoff/
+.git/
+.github/
+evidence/
+**/evidence/
+*.md
+wrangler.toml
+.assetsignore
+.gitignore
+.nojekyll
+README*
+LICENSE*
