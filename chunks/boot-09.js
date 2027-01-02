@@ -162,32 +162,12 @@ window.addEventListener('click',function(e){
  var el=e.target.closest&&e.target.closest('#orgListWrap .orgLeader,#orgListWrap .orgStaff');
  if(el){try{window.__OF37_LAST=entryInfo(el,personLookup())}catch(err){}}
 },true);
-function decoratePersonCard(){
- var modal=document.querySelector('#modalHost .modal');
- if(!modal||modal.querySelector('#pcFamily37'))return;
- if(!/档案/.test(modal.textContent)||!/关系/.test(modal.textContent))return;
- var last=window.__OF37_LAST;
- if(!last||!last.person||modal.textContent.indexOf(last.name)<0){
-  var map=personLookup(),found=null;
-  Object.keys(map).forEach(function(n){if(!found&&modal.textContent.indexOf(n)>=0)found={name:n,person:map[n]}});
-  if(!found)return;last=found;
- }
- var m='任职信息待核对';
- try{m=window.ROM&&ROM.maritalOf?ROM.maritalOf(G,last.person):m}catch(e){}
- var label=m==='单身'?'未婚':m;
- var div=document.createElement('div');div.id='pcFamily37';
- div.style.cssText='border-top:1px dotted #e6dcc8;padding:10px 2px;font-size:13.5px';
- div.innerHTML='<b>感情与家庭</b><div style="margin-top:4px">感情状态：'+esc(label)+'</div>'
-  +'<div class="sm dim" style="font-size:11px;color:#8a827b">婚否不在组织架构列表与政府网站公开，只在人物卡显示。</div>';
- var host=modal.querySelector('.modalBody,.pcBody')||modal;
- host.appendChild(div);
-}
 function decorate37(){
  if(!window.G||!G.player)return;
  buildBar();threeLines();
  if(document.getElementById('orgFilter37'))applyFilter();
  scrub37(document.getElementById('colMid'));
- scrub37(document.getElementById('colRight'));scrub37(document.getElementById('bottomBar'));scrub37(document.querySelector('.takebar'));decoratePersonCard();
+ scrub37(document.getElementById('colRight'));scrub37(document.getElementById('bottomBar'));scrub37(document.querySelector('.takebar'));
 }
 window.__OF37_APPLY=function(){applyFilter(true)};
 var origRender37=window.renderGame;
@@ -353,15 +333,6 @@ function row(p){
   +'<b>工作圈子</b> · 来源 '+source+'<span style="color:#8a827b">（'+DESC[source]+'）</span> · '+esc(famText)
   +'<div style="color:#8a827b;font-size:11px;margin-top:2px">只记来源与熟悉度，不搞山头站队；请托、请推荐留线索增风险，敏感岗位任职回避。</div>'+bar+'</div>';
 }
-function wrap(){
- if(!window.renderPersonCard||window.renderPersonCard.__circleWrapped)return false;
- var orig=window.renderPersonCard;
- var wrapped=function(p,extra){var h=orig(p,extra);try{var r=row(p);var i=h.indexOf('display:grid;grid-template-columns:1fr 1fr');if(i>0){var j=h.lastIndexOf('<div',i);return h.slice(0,j)+r+h.slice(j)}return r+h}catch(e){return h}};
- wrapped.__circleWrapped=true;
- window.renderPersonCard=wrapped;
- return true;
-}
-if(!wrap()){var n=0,t=setInterval(function(){if(wrap()||++n>40)clearInterval(t)},300)}
 window.__CIRCLE_CARD={row:row};
 })();
 

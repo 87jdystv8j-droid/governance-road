@@ -867,6 +867,8 @@
       };
     });
   }
+  function acctGzipB64(raw){if(!window.CompressionStream)return Promise.resolve(null);try{var cs=new CompressionStream('gzip');var w=cs.writable.getWriter();w.write(new TextEncoder().encode(raw));w.close();return new Response(cs.readable).arrayBuffer().then(function(buf){var b=new Uint8Array(buf),bin='';for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return 'gz1:'+btoa(bin)}).catch(function(){return null})}catch(e){return Promise.resolve(null)}}
+  function acctGunzip(s){if(!s||s.indexOf('gz1:')!==0||!window.DecompressionStream)return Promise.resolve(s);try{var bin=atob(s.slice(4)),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);var ds=new DecompressionStream('gzip');var w=ds.writable.getWriter();w.write(b);w.close();return new Response(ds.readable).text().catch(function(){return s})}catch(e){return Promise.resolve(s)}}
   function acctUploadNow(force, keepalive) {
     const rec = acctTokenRec();
     if (!rec || !acctEnabled()) return Promise.resolve({ ok: false, error: 'bad_token' });
@@ -883,10 +885,11 @@
     const localAt = Math.max(acctLocalMetaAt(user) || 0,
       _acctState.cloudAt || 0, (_base && _base.cloudAt) || 0) || Date.now();
     _acctState.uploading = true;
-    return acctRpc('acct_save_put', {
+    return acctGzipB64(raw).then(function(payload){window.__ACCT_GZIP={before:new Blob([raw]).size,after:payload?payload.length:raw.length};return acctRpc('acct_save_put', {
       p_token: rec.token, p_save: raw,
       p_client_at: new Date(localAt).toISOString(), p_force: !!force,
-    }, { keepalive: keepalive }).then(function (r) {
+      p_save: payload||raw,
+    }, { keepalive: keepalive });}).then(function (r) {
       _acctState.uploading = false;
       if (r && r.ok) {
         const serverAt = acctParseTime(r.server_at) || Date.now();
@@ -940,7 +943,8 @@
         if (r && r.error === 'expired') return { ok: false, action: 'expired', resp: r };
         return { ok: false, action: 'error', resp: r, msg: acctErrMsg(r) };
       }
-      const cloudRaw = typeof r.save === 'string' ? r.save : JSON.stringify(r.save);
+      const cloudRaw0 = typeof r.save === 'string' ? r.save : JSON.stringify(r.save);
+      return acctGunzip(cloudRaw0).then(function(cloudRaw){
       const cloudAt = acctParseTime(r.server_at);
       _acctState.cloudAt = cloudAt;
       if (!localRaw) {
@@ -961,6 +965,7 @@
           return { ok: !!(u && u.ok), action: 'uploaded-newer-local', resp: u };
         });
       }
+      if (localAt && cloudAt && localAt > cloudAt) { return acctUploadNow(false).then(function(u){return {ok:!!(u&&u.ok),action:'local-newer-no-overwrite',resp:u}}); }
       if (base && cloudChanged && !localChanged) {
         acctWriteLocalSave(user, cloudRaw, cloudAt);
         acctSetSyncBase(user, cloudAt, cloudRaw);
@@ -978,6 +983,7 @@
             return { ok: !!(u && u.ok), action: 'conflict-local', resp: u };
           });
         });
+      });
     });
   }
   /* ---------- 账号操作 ---------- */

@@ -2297,14 +2297,7 @@ window.addEventListener('click',function(e){
 
 (function(){
  if(window.__ORGUNI27)return;window.__ORGUNI27=true;
- function bindUnique(){
-   if(window.openPersonCard&&window.renderPersonCard){
-     window.PersonCard={open:window.openPersonCard,render:window.renderPersonCard};
-   }
- }
- bindUnique();var t=setInterval(function(){bindUnique();
-   if(window.PersonCard&&window.PersonCard.open===window.openPersonCard)clearInterval(t);},400);
- setTimeout(function(){clearInterval(t);bindUnique();},12000);
+ var t=setInterval(function(){},400);setTimeout(function(){clearInterval(t);},12000);
  /* 切页滚动恢复: 点击底栏前存当前页scrollY, 渲染后恢复目标页 */
  var saved={},cur=null,userMoved=false;window.__scrollSaved=saved;window.__scrollCur=function(){return cur};
  ['wheel','touchmove'].forEach(function(ev){addEventListener(ev,function(){userMoved=true;},{passive:true});});
@@ -3093,7 +3086,7 @@ function pack4(){if(!window.G||!G.player)return;var p=G.player,ap=(p.ap||0)+'/'+
  var a=document.getElementById('apLabel');if(a&&a.textContent!=='行动点 '+ap)a.textContent='行动点 '+ap;
  var btn=document.getElementById('btnNextWeekBar');var must=0;try{must=window.REL?REL.mustPending(G).length:0}catch(e){}
  if(btn){btn.setAttribute('aria-label',must>0?('推进一月，还有'+must+'件必办未处理，行动点'+ap):('推进一月，必办已清空，行动点'+ap));btn.dataset.ap=ap}
- document.querySelectorAll('[data-ap-sync]').forEach(function(e){e.textContent=ap});document.querySelectorAll('#colLeft *').forEach(function(e){if(e.children.length===0&&/^\d+\/\d+$/.test(e.textContent.trim()))e.textContent=ap});window.__syncAp=pack4;
+ document.querySelectorAll('[data-ap-sync]').forEach(function(e){e.textContent=ap});document.querySelectorAll('#colLeft *').forEach(function(e){if(e.children.length===0&&/^[\d.]+\/[\d.]+$/.test(e.textContent.trim()))e.textContent=ap});window.__syncAp=pack4;document.querySelectorAll('.tail,.sm').forEach(function(e){if(e.children.length===0&&/还剩 [\d.]+ 点/.test(e.textContent))e.textContent=e.textContent.replace(/还剩 [\d.]+ 点/,'还剩 '+(p.ap||0)+' 点')});window.__AP_GET=function(){return window.G&&G.player?G.player.ap:0};
  var left=document.getElementById('colLeft');if(left&&!document.getElementById('pack4Left')){
   var pos=p.position||{},news=(G.news||G.feed||[]).slice(0,3);
   var staffN=0;try{var _all=[];['registry','people','npcs','roster'].forEach(function(k){if(Array.isArray(G[k]))_all=_all.concat(G[k])});staffN=_all.filter(function(x){return x&&(x.org===pos.org||x.unit===pos.org||x.dept===pos.org)}).length}catch(e){}
