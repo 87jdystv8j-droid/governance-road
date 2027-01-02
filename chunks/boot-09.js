@@ -107,12 +107,7 @@ function threeLines(){
   var bd=el.querySelector('.bd');if(!bd)return;
   el.querySelectorAll('.marTag').forEach(function(m){m.remove()});
   var conc=bd.querySelector('.concLine'),sub=bd.querySelector('.sub'),tt=bd.querySelector('.tt'),l1=bd.querySelector('.orgL1,.orgLine1');
-  if(conc&&sub&&!sub.dataset.concMerged){
-   var c=conc.textContent.replace(/^兼任：/,'').replace(/；兼任：/g,'；').trim();
-   if(c)sub.textContent='兼 · '+c+' · '+sub.textContent;
-   sub.dataset.concMerged='1';
-  }
-  if(conc)conc.remove();
+  /* fix1of6 兼任独立成行,不合并进sub */
   if(!tt){
    tt=document.createElement('span');tt.className='tt';
    tt.textContent=el.classList.contains('orgVacCard')?'空缺岗位':'任职信息待核对';
@@ -131,7 +126,7 @@ function threeLines(){
     if(m){var lv=document.createElement('span');lv.className='orgLv37';lv.textContent=m[1];l1.appendChild(lv)}
    }
   }
-  el.setAttribute('data-cardlines','3');
+  el.setAttribute('data-cardlines',conc?'4':'3');
  });
 }
 function scrub37(root){

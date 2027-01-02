@@ -2813,12 +2813,12 @@
           c.style.setProperty('min-height', '40px', 'important');
           c.style.setProperty('height', 'auto', 'important');
           c.style.setProperty('gap', '8px', 'important');
-          c.style.setProperty('margin-bottom', '6px', 'important');
+          c.style.setProperty('margin-bottom', '0', 'important');
           c.style.setProperty('align-items', 'center', 'important');
-          var nm = c.querySelector('.nm'); if (nm) nm.style.setProperty('font-size', '20px', 'important'); nm.style.setProperty('line-height', '1.5', 'important');
-          c.querySelectorAll('.tt').forEach(function (x) { x.style.setProperty('font-size', '13.5px', 'important'); x.style.setProperty('line-height', '20.25px', 'important'); });
-          c.querySelectorAll('.concLine').forEach(function (x) { x.style.setProperty('font-size', '13.5px', 'important'); x.style.setProperty('line-height', '20.25px', 'important'); });
-          c.querySelectorAll('.sub').forEach(function (x) { x.style.setProperty('font-size', '13.5px', 'important'); x.style.setProperty('line-height', '20.25px', 'important'); });
+          var nm = c.querySelector('.nm'); if (nm) nm.style.setProperty('font-size', '15px', 'important'); nm.style.setProperty('line-height', '1.45', 'important');
+          c.querySelectorAll('.tt').forEach(function (x) { x.style.setProperty('font-size', '14px', 'important'); x.style.setProperty('line-height', '1.45', 'important'); });
+          c.querySelectorAll('.concLine').forEach(function (x) { x.style.setProperty('font-size', '13.5px', 'important'); x.style.setProperty('line-height', '1.45', 'important'); });
+          c.querySelectorAll('.sub').forEach(function (x) { x.style.setProperty('font-size', '13.5px', 'important'); x.style.setProperty('line-height', '1.45', 'important'); });
           c.querySelectorAll('.av img, .av > span').forEach(function (x) {
             x.style.setProperty('width', '40px', 'important');
             x.style.setProperty('height', '40px', 'important');

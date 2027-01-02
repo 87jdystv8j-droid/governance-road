@@ -3033,32 +3033,32 @@ window.__fix2Install && __fix2Install();
           (card.querySelector('.nm') || {}).textContent.indexOf('（你）') >= 0;
         if (isMe) card.classList.add('isPlayerCard');
         st.setProperty('padding', '6px 10px', 'important'); /* ORGUNI */
-        st.setProperty('margin-bottom', '6px', 'important');
+        st.setProperty('margin-bottom', '0', 'important');
         st.setProperty('background', isMe ? '#F1EDFF' : 'rgba(255,252,250,.94)', 'important');
         st.setProperty('border', isMe ? '1.5px solid #6D5BD6' : '1px solid rgba(216,203,226,.9)', 'important');
         st.setProperty('border-radius', '10px', 'important');
         st.setProperty('box-shadow', isMe ? '0 0 0 2px rgba(109,91,214,.16)' : '0 1px 2px rgba(0,0,0,.04)', 'important');
-        st.setProperty('font-size', '13.5px', 'important'); st.setProperty('line-height', '20.25px', 'important');
+        st.setProperty('font-size', '13.5px', 'important'); st.setProperty('line-height', '1.45', 'important');
         var nm = card.querySelector('.nm');
         if (nm) {
-          nm.style.setProperty('font-size', '20px', 'important');
+          nm.style.setProperty('font-size', '15px', 'important');
           nm.style.setProperty('font-weight', '400', 'important');
           nm.style.setProperty('letter-spacing', '.02em', 'important');
-          nm.style.setProperty('line-height', '1.5', 'important');
+          nm.style.setProperty('line-height', '1.45', 'important');
         }
         var tt = card.querySelector('.tt');
         if (tt) {
-          tt.style.setProperty('font-size', '13.5px', 'important');
-          tt.style.setProperty('line-height', '20.25px', 'important');
+          tt.style.setProperty('font-size', '14px', 'important');
+          tt.style.setProperty('line-height', '1.45', 'important');
         }
         card.querySelectorAll('.concLine').forEach(function (c) {
-          c.style.setProperty('font-size', '13.5px', 'important');
-          c.style.setProperty('line-height', '20.25px', 'important');
+          c.style.setProperty('font-size', '13px', 'important');
+          c.style.setProperty('line-height', '1.45', 'important');
         });
         var sub = card.querySelector('.sub');
         if (sub) {
-          sub.style.setProperty('font-size', '13.5px', 'important');
-          sub.style.setProperty('line-height', '20.25px', 'important');
+          sub.style.setProperty('font-size', '13px', 'important');
+          sub.style.setProperty('line-height', '1.45', 'important');
           sub.style.setProperty('color', '#6F6479', 'important');
         }
       });

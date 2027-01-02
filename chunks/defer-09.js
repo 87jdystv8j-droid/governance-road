@@ -1128,14 +1128,15 @@ function centralHtml(g){
       :'<span class="orgLeadTag">↑'+esc(ld.title)+'</span>')
       :'<span class="orgLeadTag">本级最高</span>';
     var se=sexEdu(r);
-    var sub=[r.levelName,r.age+'岁',se.sex,se.edu,r.org].filter(Boolean).map(esc).join(' · ');
+    var sub=[r.org,r.age+'岁',se.sex,se.edu].filter(Boolean).map(esc).join(' · ');
     var payload=encodeURIComponent(JSON.stringify({name:r.name,title:r.title,org:r.org,levelName:r.levelName,age:r.age,sex:se.sex,edu:se.edu,personId:r.personId,isPlayer:!!r.isPlayer,conc:conc?'兼任：'+r.concurrentTitles.join('、'):'',leader:ld?('直接领导：'+(ld.name||ld.title)):'直接领导：无（本级最高）',birth:r.birth||''}));
     return '<button type="button" class="orgLeader'+(r.isPlayer?' isPlayerCard':'')+'" data-centralperson="'+payload+'" data-cardlines="4">'+
       (window.AV?AV.box(r.name,{size:36,height:36,sex:se.sex,age:r.age,personId:r.personId,me:!!r.isPlayer}):'')+
       '<span class="bd"><span class="orgL1"><span class="nm">'+esc(r.name)+
-      (r.isPlayer?'<span class="youBadge">你</span>':'')+'</span>'+tag+'</span>'+
-      '<span class="tt">'+esc(r.title)+'</span>'+conc+
-      '<span class="sub">'+sub+'</span></span></button>';
+      (r.isPlayer?'<span class="youBadge">你</span>':'')+'</span>'+tag+
+      (r.levelName?'<span class="orgLvTag">'+esc(r.levelName)+'</span>':'')+'</span>'+
+      '<span class="tt">'+esc(r.title)+'</span>'+
+      '<span class="sub">'+sub+'</span>'+conc+'</span></button>';
   }
   function seatBox(label,seats){
     if(!seats.length)return '';

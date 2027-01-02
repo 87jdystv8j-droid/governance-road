@@ -3213,7 +3213,7 @@
         (s.level ? ' · ' + esc(s.level) : '') + '</span></span></button>';
     }
     /* ORGUNI 四行: 姓名(+直接领导标签)/主职/兼任(无则不占行)/级别·年龄·性别·学历·单位 */
-    var sub = [s.level, (s.age || '') + '岁', s.sex, s.edu, s.org].filter(Boolean).map(esc).join(' · ');
+    var sub = [s.org, (s.age || '') + '岁', s.sex, s.edu].filter(Boolean).map(esc).join(' · ');
     var allConc = dc.conc;
     var dispTitle = (s.centralStatus ? s.centralStatus + '、' : '') + dc.main;
     var leadTag = '';
@@ -3240,10 +3240,12 @@
       encodeURIComponent(s.name) + '" data-title="' + encodeURIComponent(s.title) +
       '" data-personid2="' + encodeURIComponent(s.personId || '') + '" data-cardlines="4">' +
       '<span class="av">' + (window.AV ? AV.box(s.name, { size: 40, height: 40, sex: s.sex, age: s.age, personId: s.personId, me: !!s.isPlayer }) : '') + '</span>' +
-      '<span class="bd"><span class="orgL1"><span class="nm">' + esc(s.name) + (s.isPlayer ? '<span class="youBadge">你</span>' : '') + '</span>' + leadTag + '</span>' +
+      '<span class="bd"><span class="orgL1"><span class="nm">' + esc(s.name) + (s.isPlayer ? '<span class="youBadge">你</span>' : '') + '</span>' + leadTag +
+      (s.level ? '<span class="orgLvTag">' + esc(s.level) + '</span>' : '') + '</span>' +
       '<span class="tt">' + esc(dispTitle) + '</span>' +
+      '<span class="sub">' + sub + '</span>' +
       (allConc.length ? '<span class="concLine">兼任：' + allConc.map(esc).join('；兼任：') + '</span>' : '') +
-      '<span class="sub">' + sub + '</span></span></button>';
+      '</span></button>';
   }
   function playerStaffCard(g, d, head) {
     var _pos = g && g.player && g.player.position;
@@ -3605,12 +3607,12 @@
       var _unread2 = VAC.unreadCount ? VAC.unreadCount(g) : 0;
       return '<div class="card">' + head + '<div id="orgListWrap">' + VAC.page(g) + '</div></div>';
     }
-    var colsHtml = x.cols.map(function (col) {
+    var colsParts = x.cols.map(function (col) {
       var isMine = col.key === mineCol || col.seats.some(function (s) { return s.isPlayer; })
         || col.depts.some(function (d) { return d.mine || (d.head && d.head.isPlayer); });
       var collapsed = fold[col.key] != null ? !!fold[col.key] : !isMine && x.cols.length > 1 && col.key !== 'party';
       /* 党委系统默认展开（班子点名），本人所在系统默认展开，其余折叠 */
-      if (fold[col.key] == null && (col.key === 'party' || isMine)) collapsed = false;
+      if (fold[col.key] == null && (col.key === 'party' || col.key === 'gov' || isMine)) collapsed = false;
       var seats = col.seats.slice();
       /* 席位口径：以本列编制席位为准，空缺数读 VAC 岗位表 */
       var vacN = col.seats.filter(function (s) { return !!isVacSeat(g, x.scope, s); }).length;
@@ -3618,22 +3620,26 @@
         ? '共 ' + col.seats.length + ' 席，现任 ' + (col.seats.length - vacN) + ' 人' +
           (vacN ? '，空缺 ' + vacN + ' 席' : '') + ''
         : '共 ' + col.seats.length + ' 人' + (vacN ? '，空缺 ' + vacN + ' 席' : '');
-      var body = '';
+      var body = '', deptBody = '';
       if (!collapsed) {
         body = '<div class="orgSeatBox"><div class="orgSeatBoxHd"><b>' + esc(col.seatLabel || (col.title + '领导班子')) +
           '</b><span>' + esc(seatInfo) + '</span></div>' +
-          seats.map(function (s) { return leaderCard(g, x.scope, s, { quota: col.seats.length, filled: col.seats.length - vacN, vac: vacN }); }).join('') + '</div>' +
-          '<div class="orgDeptHd"><b>下设机构</b><span>共 ' + col.depts.length + ' 个机构 · 点机构展开内设机构</span>' +
+          seats.map(function (s) { return leaderCard(g, x.scope, s, { quota: col.seats.length, filled: col.seats.length - vacN, vac: vacN }); }).join('') + '</div>';
+        deptBody = '<div class="orgDeptHd"><b>下设机构</b><span>共 ' + col.depts.length + ' 个机构 · 点机构展开内设机构</span>' +
           '<button class="btn sm" data-orgall="' + col.key + '">全部展开/收起</button></div>' +
           col.depts.map(function (d) { return deptRow(g, x.scope, col, d); }).join('');
       }
-      return '<section class="orgGroup" data-orggroup="' + col.key + '">' +
+      return { seat: '<section class="orgGroup" data-orggroup="' + col.key + '">' +
         '<div class="orgGroupHd" data-orgfold="' + col.key + '" role="button" aria-expanded="' + (!collapsed) + '">' +
         '<span class="sys">' + esc(col.sys) + '</span><b>' + esc(col.title) + '</b>' +
         '<span class="cnt">下设 ' + col.depts.length + ' 个机构 · 点开看全班人马</span>' +
         (isMine ? '<span class="orgTag mine">你在这条线上</span>' : '') +
-        '<span class="fold">' + (collapsed ? '展开' : '折叠') + '</span></div>' + body + '</section>';
-    }).join('');
+        '<span class="fold">' + (collapsed ? '展开' : '折叠') + '</span></div>' + body + '</section>',
+        dept: deptBody ? '<section class="orgGroup orgDeptGroup" data-orggroup="' + col.key + '-depts">' + deptBody + '</section>' : '' };
+    });
+    /* fix1of6 各系统班子在前,下设机构在后,一屏先看人 */
+    var colsHtml = colsParts.map(function (c) { return c.seat; }).join('') +
+      colsParts.map(function (c) { return c.dept; }).join('');
 
     return '<div class="card">' + head + '<div id="orgListWrap">' + colsHtml + '</div></div>';
   }
