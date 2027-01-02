@@ -280,7 +280,7 @@
   function persistActivation(u, all, code, now) {
     const okUsers = wr(LS_USERS, all);
     const okBind = A.bindCode(code, u);
-    const okSession = wr(LS_SESSION, { u: u, at: now });
+    const okSession = wr(LS_SESSION, { u: u, at: now, sig: codeHash(u+'|'+now+'|'+deviceId()) });
     const sess = rd(LS_SESSION, null);
     const back = A.users()[u];
     return okUsers && okBind && okSession && !!deviceId() &&
@@ -290,7 +290,7 @@
     '立即截图联系群主处理（说明激活时间与浏览器）。';
 
   /* ---------- 注册 ---------- */
-    /* 注册（异步：优先云端验证激活码，云端不可用时降级本地）
+    /* 注册（异步：优先云端验证激活码，云端不可用时拒绝进入）
      返回 Promise<{ ok, msg, cloud }> */
   A.register = function (u, p, nick, code) {
     const e1 = A.checkUser(u); if (e1) return Promise.resolve({ ok: false, msg: e1 });
