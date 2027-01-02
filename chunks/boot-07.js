@@ -2501,10 +2501,10 @@ window.__fix2Install && __fix2Install();
       document.querySelectorAll('button[disabled]').forEach(function (b) {
         var nx = b.nextElementSibling;
         if (nx && nx.classList && nx.classList.contains('f3jDisReason')) return;
-        if (b.hasAttribute('data-f02rate') || b.getAttribute('aria-pressed') === 'true') return; /* B31 当前比例格不标条件未满足 */
+        if (b.hasAttribute('data-f02rate') || b.getAttribute('aria-pressed') === 'true') return; /* B31 当前比例格不标还差项见横条 */
         var t = b.textContent.trim();
         if (/无|不足|未|需|暂|已满|到期|锁定|条件|下个版本|开放/.test(t) && t.length > 6) return;
-        var reason = b.getAttribute('data-disreason') || '条件未满足';
+        var reason = b.getAttribute('data-disreason') || '还差项见上方横条，去对应页面补齐，进度见横条';
         if (b.getAttribute('data-sysact') === 'export' && reason.indexOf('内部构建不提供存档导出') === 0) { b.title = reason; b.setAttribute('aria-label', t + '，' + reason); return; } 
         if (!b.getAttribute('data-disreason') && /议题/.test(t)) reason = '本月无会议议题';
         else if (!b.getAttribute('data-disreason') && /推进|下一月/.test(t)) reason = '先完成本月必办';

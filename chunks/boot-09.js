@@ -132,7 +132,7 @@ function threeLines(){
 function scrub37(root){
  if(!root)return;
  var probe=root.textContent||'';
- if(!/未知地区|待补|NaN|undefined|· —|— ·|职务 科员 ·|条件未满足|\.\d{4,}|(^|\s)—(?=\s|$)/.test(probe))return;
+ if(!/未知地区|待补|NaN|undefined|· —|— ·|职务 科员 ·|还差项见横条|\.\d{4,}|(^|\s)—(?=\s|$)/.test(probe))return;
  var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
   var p=n.parentNode;if(!p||/SCRIPT|STYLE|TEXTAREA/.test(p.tagName))return NodeFilter.FILTER_REJECT;
   return NodeFilter.FILTER_ACCEPT}});
@@ -145,7 +145,7 @@ function scrub37(root){
   t=t.replace(/(\d+\.\d{4,})/g,function(m){return (Math.round(parseFloat(m)*10)/10).toFixed(1)});
   t=t.replace(/\s·\s—(?=\s|$|）|\)|，|。)/g,' · 任职信息待核对');
   t=t.replace(/—\s·\s/g,'任职信息待核对 · ');
-  if(/^\s*—\s*$/.test(t))t='任职信息待核对';t=t.replace(/(^|\s)—(?=\s|$)/g,'$1任职信息待核对');t=t.replace(/（条件未满足）/g,'（还差项见上方横条）').replace(/^条件未满足$/,'还差项见上方横条');
+  if(/^\s*—\s*$/.test(t))t='任职信息待核对';t=t.replace(/(^|\s)—(?=\s|$)/g,'$1任职信息待核对');t=t.replace(/（还差项见横条）/g,'（还差项见上方横条）').replace(/^还差项见横条$/,'还差项见上方横条');
   t=t.replace(/(职务\s*科员)\s*·(?=\s|$)/g,'$1');t=t.replace(/\s·\s*独立\s*—/g,' 任职信息待核对');t=t.replace(/(^|\s)独立\s*—(?=\s|$)/g,'$1任职信息待核对');
   t=t.replace(/\s·\s*$/,'').replace(/\s·\s*(?=[）\)，。；])/g,'');
   if(t!==o)n.nodeValue=t;

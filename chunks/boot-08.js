@@ -2482,14 +2482,14 @@ document.addEventListener('click',function(e){
 });
 function springState(g){
  var key=g.year+'-2';g.spring=g.spring||{};
- if(!g.spring[key]){g.spring[key]={home:false,parents:false,relatives:[],petitions:[{id:1,text:'表弟请托帮忙调动工作',done:false},{id:2,text:'堂妹请托介绍工程项目',done:false}],gift:0,log:[]}}
+ if(!g.spring[key]){g.spring[key]={home:false,parents:false,relatives:[],petitions:[{id:1,text:'表弟请托帮忙调动工作，想进县直单位',done:false},{id:2,text:'堂妹请托介绍工程项目，想承接乡镇道路维修',done:false}],gift:0,log:[]}}
  return g.spring[key];
 }
 function springDone(g){var s=springState(g);var rel=s.relatives.length>=3;var pet=s.petitions.every(function(x){return x.done});return{home:s.home,parents:s.parents,relatives:rel,petitions:pet,count:(s.home?1:0)+(s.parents?1:0)+(rel?1:0)+(pet?1:0)}}
 window.__SPRING={state:springState,done:springDone};
 function springCard(g){
  var s=springState(g),d=springDone(g);var p=g.player;
- var rows=[['home','回家过年','回老家耗2行动点，路费同城0.05万/跨市0.2万/跨省0.5万；或单位留守值班耗1点，家庭关系-15、父母好感-20',d.home],['parents','给父母拜年','耗1行动点，家庭关系+10、父母好感+15，未婚催婚、已婚问孩子，并叮嘱廉洁',d.parents],['relatives','走访亲属','每户0.5行动点，已走 '+s.relatives.length+'/4 户，走满3户（70%）完成，每户亲属好感+8并有具体对话',d.relatives],['petitions','处理亲属请托','待处理 '+s.petitions.filter(function(x){return !x.done}).length+' 条，每条三选一：答应帮忙线索+1、明确拒绝亲属好感-12、推给制度亲属好感-4；敏感岗位任职回避拦截',d.petitions]];
+ var rows=[['home','回家过年','腊月廿九回老家，初二姐姐家办酒、初三陪父亲去县医院复查血压；耗2行动点，路费同城0.05万/跨市0.2万/跨省0.5万',d.home],['parents','给父母拜年','初一上午给父母拜年，带年货陪母亲包饺子，商量父亲复查和老屋修缮；耗1行动点，家庭关系+10、父母好感+15，并叮嘱廉洁',d.parents],['relatives','走访亲属','姐姐家办酒、弟弟家孩子小升初择校、表弟新房乔迁、堂妹陪老人复查；每户0.5行动点，已走 '+s.relatives.length+'/4 户，走满3户完成',d.relatives],['petitions','处理亲属请托','待处理 '+s.petitions.filter(function(x){return !x.done}).length+' 条，每条三选一：答应帮忙线索+1、明确拒绝亲属好感-12、推给制度亲属好感-4；敏感岗位任职回避拦截',d.petitions]];
  return '<div class="card" id="springCard">'+((p.ap||0)<2?'<div style="padding:8px;background:#fff3f3">行动点 '+(p.ap||0)+'/12，前3项需耗点，可先用下方「应付式过年」完成</div>':'')+'<div class="ch"><span class="ic">春</span><h3>春节走亲</h3><span class="tail">必做 '+d.count+'/4</span></div>'
  +rows.map(function(r){return '<div style="display:flex;align-items:center;gap:8px;min-height:52px;border-bottom:1px dotted #e6dcc8;font-size:13.5px"><span>'+(r[3]?'●':'○')+'</span><span style="flex:1"><b>'+r[1]+'</b><br><span class="sm dim">'+r[2]+'</span></span>'+(r[3]?'<span>已完成</span>':'<button type="button" data-spring="'+r[0]+'">去做</button>')+'</div>'}).join('')
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" data-spring="easy">应付式过年</button><button type="button" data-spring="nohome">今年不回家</button></div>'
@@ -2512,6 +2512,36 @@ document.addEventListener('click',function(e){
  try{var _apE=document.getElementById('apLabel');if(_apE)_apE.textContent='行动点 '+((G.player.ap)||0)+'/'+(G.player.apMax||12)}catch(e){}
  rerender();
 });
+
+function famState(g){var k=g.year+'-'+g.month;g.familyMonth=g.familyMonth||{};if(!g.familyMonth[k])g.familyMonth[k]={gift:false,investor:false,petition:false,log:[]};return g.familyMonth[k]}
+function famItems(g){if(g.month===2){var d=springDone(g),a=[];if(!d.home)a.push('回家过年');if(!d.parents)a.push('给父母拜年');if(!d.relatives)a.push('走访亲属');if(!d.petitions)a.push('处理亲属请托');return a}var f=famState(g),b=[];if(!f.gift)b.push('送礼');if(!f.investor)b.push('投资商偷偷给钱');if(!f.petition)b.push('亲属请托');return b}
+function famCard(g){var f=famState(g);var rows=[['gift','送礼','老同事托人送来茶叶和购物卡，附言感谢关照',f.gift],['investor','投资商偷偷给钱','投资商在停车场塞来信封，称项目落地后还有表示',f.investor],['petition','亲属请托','表弟孩子上学想托关系进重点班，堂妹请托介绍工程',f.petition]];
+ return '<div class="card" id="familyMonthCard"><div class="ch"><span class="ic">家</span><h3>家庭与人际往来 <span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+famItems(g).length+'</span></h3><span class="tail">'+g.month+'月待处理 '+famItems(g).length+'/3</span></div>'
+ +rows.map(function(r){return '<div style="display:flex;gap:8px;min-height:52px;align-items:center;border-bottom:1px dotted #e6dcc8"><span>'+(r[3]?'●':'○')+'</span><span style="flex:1"><b>'+r[1]+'</b><br><span class="sm dim">'+r[2]+'</span></span>'+(r[3]?'<span>已处理</span>':'<button type="button" data-fam="'+r[0]+'">去处理</button>')+'</div>'}).join('')
+ +(f.log.length?'<div class="sm dim">'+f.log.map(esc).join('<br>')+'</div>':'')+'</div>'}
+function famResolve(kind,choice){var f=famState(G),p=G.player;f[kind]=true;var name={gift:'送礼',investor:'投资商偷偷给钱',petition:'亲属请托'}[kind];
+ if(choice==='收'){p.riskClues=(p.riskClues||0)+1;f.log.push(name+'：收下，风险线索+1，已记入履历');p.history=p.history||[];p.history.push(G.year+'年'+G.month+'月 '+name+'收下，风险线索+1')}
+ else if(choice==='退')f.log.push(name+'：当场退回，未留线索');
+ else f.log.push(name+'：已上报纪检并登记，组织留痕');
+ rerender()}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-fam]');if(!b||!window.G)return;var k=b.getAttribute('data-fam');
+ if(k==='petition'){if(window.modal)modal('亲属请托','<p>表弟孩子上学想托关系进重点班。</p>',[{n:'答应帮忙',fn:function(){famResolve(k,'收')}},{n:'明确拒绝',fn:function(){famResolve(k,'退')}},{n:'推给制度',c:'primary',fn:function(){famResolve(k,'上报')}}]);return}
+ if(window.modal)modal(k==='gift'?'送礼':'投资商偷偷给钱','<p>'+(k==='gift'?'老同事送来茶叶和购物卡。':'投资商塞来信封，称项目落地后还有表示。')+'</p>',[{n:'收',fn:function(){famResolve(k,'收')}},{n:'退',fn:function(){famResolve(k,'退')}},{n:'上报',c:'primary',fn:function(){famResolve(k,'上报')}}])});
+window.__FAMILY={items:famItems,card:famCard,state:famState,springCard:springCard,resolve:famResolve,gate:function(){famGate()},
+ avoid:function(name,unit){var txt='任职回避：回避对象 '+name+'，所在单位 '+unit+'，依据《党政领导干部任职回避暂行规定》第四条，配偶及直系亲属不得在本人管辖单位或分管领域任职，该岗位不可任职。';if(window.modal)modal('任职回避', '<p>'+esc(txt)+'</p>',[{n:'知道了',c:'primary'}]);return txt}};
+function famGate(){if(!window.G||!G.player)return;var miss=famItems(G);var old=document.getElementById('familyGateBar');
+ if(!miss.length){if(old)old.remove();return}
+ var bar=old||document.createElement('div');bar.id='familyGateBar';
+ bar.style.cssText='margin:8px;padding:10px 12px;border:1px solid #e0a8a8;border-radius:10px;background:#fff3f3;font-size:13.5px';
+ var h='<span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span> 还差 '+miss.length+' 项：'+miss.map(function(m){return '<button type="button" data-famjump="'+m+'">'+m+' → 点这里</button>'}).join(' ');
+ if(bar.innerHTML!==h)bar.innerHTML=h;
+ if(!old){var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild)}
+ document.querySelectorAll('button,a').forEach(function(x){if(/更多|人生/.test(x.textContent)&&!x.querySelector('.famBadge'))x.insertAdjacentHTML('beforeend',' <span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span>')});
+ var host2=document.getElementById('colMid');
+ if(host2&&G.month!==2&&!document.getElementById('familyMonthCard')){var w=document.createElement('div');w.id='familyWrapMain';w.innerHTML=famCard(G);host2.insertBefore(w,bar.nextSibling)}
+ else if(host2&&G.month!==2){var w2=document.getElementById('familyWrapMain');if(w2&&w2.innerHTML!==famCard(G))w2.innerHTML=famCard(G)}
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-famjump]');if(b){var c=document.getElementById('springCard')||document.getElementById('familyMonthCard');if(c)c.scrollIntoView({behavior:'smooth'})}});
 function decorateSpring(){
  if(!window.G||!G.player)return;
  var btn=document.getElementById('btnNextWeekBar');
@@ -2528,10 +2558,10 @@ function decorateSpring(){
  var hint=document.getElementById('springHint');if(hint)hint.remove();
 }
 var origRender=window.renderGame;
-if(origRender){window.renderGame=function(){var r=origRender.apply(this,arguments);try{decorateSpring()}catch(e){}return r}}
+if(origRender){window.renderGame=function(){var r=origRender.apply(this,arguments);try{decorateSpring();famGate()}catch(e){}return r}}
 var origSocial=window.renderSocialCenter;
-if(origSocial){window.renderSocialCenter=function(g){if(g.month===2)return springCard(g);return origSocial(g)}}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#btnNextWeekBar');if(!b||!window.G||G.month!==2)return;var d=springDone(G);if(d.count>=4)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var miss=[];if(!d.home)miss.push('回家过年');if(!d.parents)miss.push('给父母拜年');if(!d.relatives)miss.push('走访亲属');if(!d.petitions)miss.push('处理亲属请托');if(window.modal)modal('还差 '+(4-d.count)+' 项','<p>春节必做 '+d.count+'/4，未完成：'+miss.join('、')+'</p>',[{n:'知道了',c:'primary'}]);toast2('春节必做 '+d.count+'/4，做完才能推进')},true);
+if(origSocial){window.renderSocialCenter=function(g){return g.month===2?springCard(g):famCard(g)}}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#btnNextWeekBar');if(!b||!window.G)return;var miss0=famItems(G);if(!miss0.length)return;if(G.month!==2){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(window.modal)modal('还差 '+miss0.length+' 项','<p>还差 '+miss0.length+' 项：'+miss0.map(function(m){return m+' → 点这里'}).join('、')+'</p>',miss0.map(function(m){return{n:m+' → 点这里',fn:function(){var c=document.getElementById('familyMonthCard');if(c)c.scrollIntoView()}}}).concat([{n:'知道了',c:'primary'}]));return}var d=springDone(G);if(d.count>=4)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var miss=[];if(!d.home)miss.push('回家过年');if(!d.parents)miss.push('给父母拜年');if(!d.relatives)miss.push('走访亲属');if(!d.petitions)miss.push('处理亲属请托');if(window.modal)modal('还差 '+(4-d.count)+' 项','<p>春节必做 '+d.count+'/4，未完成：'+miss.map(function(m){return m+' → 点这里'}).join('、')+'</p>',miss.map(function(m){return{n:m+' → 点这里',fn:function(){var c=document.getElementById('springCard');if(c)c.scrollIntoView()}}}).concat([{n:'知道了',c:'primary'}]));toast2('春节必做 '+d.count+'/4，做完才能推进')},true);
 var origOpenPerson=window.openPersonCard;
 if(origOpenPerson){window.openPersonCard=function(p,extra){var r=origOpenPerson.apply(this,arguments);try{var rec=window.G&&G.jwRecords&&p&&G.jwRecords[p.name];if(rec){var host=document.querySelector('#modalHost .bd');if(host){var div=document.createElement('div');div.style.cssText='font-size:13.5px;padding:10px;border:1px solid #e6dcc8;border-radius:8px;margin:8px';div.textContent='履历处分记录：'+rec;host.appendChild(div)}}}catch(e){}return r}}
 if(window.__registerDomTick)__registerDomTick('spring',decorateSpring,function(){return window.G?G.month+':'+(G.month===2?springDone(G).count:0):''});

@@ -1616,7 +1616,7 @@
       '<button class="btn primary" id="planConfirm" style="min-height:44px;flex:none" data-disreason="' +
       (canConfirm ? '' : (!scope.canBuild && scope.perm === 'none' ? '无建设权限'
         : !(plan.tool || plan.op || plan.preview) ? '先选操作并点地块'
-        : String((plan._v && plan._v.reason) || '条件未满足').replace(/"/g, ''))) + '" ' +
+        : String((plan._v && plan._v.reason) || '还差项见上方横条，去对应页面补齐，进度见横条').replace(/"/g, ''))) + '" ' +
       (canConfirm ? '' : 'disabled') + '>确认办理</button>' + /* B63MOBILE */
       '<button class="btn" id="planCancel" style="min-height:44px;flex:none">取消</button>';
     el.querySelectorAll('[data-b59act]').forEach(b => { b.onclick = () => window.B59 && B59.act(g, b.getAttribute('data-b59act')); });
