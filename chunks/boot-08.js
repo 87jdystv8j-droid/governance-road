@@ -2513,7 +2513,7 @@ document.addEventListener('click',function(e){
  rerender();
 });
 
-function famState(g){var k=g.year+'-'+g.month;g.familyMonth=g.familyMonth||{};if(!g.familyMonth[k])g.familyMonth[k]={gift:false,investor:false,petition:false,log:[]};return g.familyMonth[k]}
+function famState(g){var k=g.year+'-'+g.month;if(!g.familyMonth||typeof g.familyMonth!=='object'||Array.isArray(g.familyMonth))g.familyMonth={};var f=g.familyMonth[k];if(!f||typeof f!=='object'||!Array.isArray(f.log))f=g.familyMonth[k]={gift:!!(f&&f.gift),investor:!!(f&&f.investor),petition:!!(f&&f.petition),log:(f&&Array.isArray(f.log))?f.log:[]};return f}
 function famItems(g){if(g.month===2){var d=springDone(g),a=[];if(!d.home)a.push('回家过年');if(!d.parents)a.push('给父母拜年');if(!d.relatives)a.push('走访亲属');if(!d.petitions)a.push('处理亲属请托');return a}var f=famState(g),b=[];if(!f.gift)b.push('送礼');if(!f.investor)b.push('投资商偷偷给钱');if(!f.petition)b.push('亲属请托');return b}
 function famCard(g){var f=famState(g);var rows=[['gift','送礼','老同事托人送来茶叶和购物卡，附言感谢关照',f.gift],['investor','投资商偷偷给钱','投资商在停车场塞来信封，称项目落地后还有表示',f.investor],['petition','亲属请托','表弟孩子上学想托关系进重点班，堂妹请托介绍工程',f.petition]];
  return '<div class="card" id="familyMonthCard"><div class="ch"><span class="ic">家</span><h3>家庭与人际往来 <span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+famItems(g).length+'</span></h3><span class="tail">'+g.month+'月待处理 '+famItems(g).length+'/3</span></div>'
@@ -2535,10 +2535,10 @@ function famGate(){if(!window.G||!G.player)return;var miss=famItems(G);var old=d
  bar.style.cssText='margin:8px;padding:10px 12px;border:1px solid #e0a8a8;border-radius:10px;background:#fff3f3;font-size:13.5px';
  var h='<span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span> 还差 '+miss.length+' 项：'+miss.map(function(m){return '<button type="button" data-famjump="'+m+'">'+m+' → 点这里</button>'}).join(' ');
  if(bar.innerHTML!==h)bar.innerHTML=h;
- if(!old){var host=document.getElementById('colMid')||document.body;host.insertBefore(bar,host.firstChild)}
+ var host=document.getElementById('colMid');if(host&&host.parentNode){if(bar.parentNode!==host.parentNode||bar.nextSibling!==host)host.parentNode.insertBefore(bar,host)}else if(!old)document.body.appendChild(bar)
  document.querySelectorAll('button,a').forEach(function(x){if(/更多|人生/.test(x.textContent)&&!x.querySelector('.famBadge'))x.insertAdjacentHTML('beforeend',' <span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span>')});
  var host2=document.getElementById('colMid');
- if(host2&&G.month!==2&&!document.getElementById('familyMonthCard')){var w=document.createElement('div');w.id='familyWrapMain';w.innerHTML=famCard(G);host2.insertBefore(w,bar.nextSibling)}
+ if(host2&&G.month!==2&&!document.getElementById('familyMonthCard')){var w=document.createElement('div');w.id='familyWrapMain';w.innerHTML=famCard(G);host2.parentNode.insertBefore(w,host2)}
  else if(host2&&G.month!==2){var w2=document.getElementById('familyWrapMain');if(w2&&w2.innerHTML!==famCard(G))w2.innerHTML=famCard(G)}
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-famjump]');if(b){var c=document.getElementById('springCard')||document.getElementById('familyMonthCard');if(c)c.scrollIntoView({behavior:'smooth'})}});
@@ -2564,7 +2564,7 @@ if(origSocial){window.renderSocialCenter=function(g){return g.month===2?springCa
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#btnNextWeekBar');if(!b||!window.G)return;var miss0=famItems(G);if(!miss0.length)return;if(G.month!==2){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(window.modal)modal('还差 '+miss0.length+' 项','<p>还差 '+miss0.length+' 项：'+miss0.map(function(m){return m+' → 点这里'}).join('、')+'</p>',miss0.map(function(m){return{n:m+' → 点这里',fn:function(){var c=document.getElementById('familyMonthCard');if(c)c.scrollIntoView()}}}).concat([{n:'知道了',c:'primary'}]));return}var d=springDone(G);if(d.count>=4)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var miss=[];if(!d.home)miss.push('回家过年');if(!d.parents)miss.push('给父母拜年');if(!d.relatives)miss.push('走访亲属');if(!d.petitions)miss.push('处理亲属请托');if(window.modal)modal('还差 '+(4-d.count)+' 项','<p>春节必做 '+d.count+'/4，未完成：'+miss.map(function(m){return m+' → 点这里'}).join('、')+'</p>',miss.map(function(m){return{n:m+' → 点这里',fn:function(){var c=document.getElementById('springCard');if(c)c.scrollIntoView()}}}).concat([{n:'知道了',c:'primary'}]));toast2('春节必做 '+d.count+'/4，做完才能推进')},true);
 var origOpenPerson=window.openPersonCard;
 if(origOpenPerson){window.openPersonCard=function(p,extra){var r=origOpenPerson.apply(this,arguments);try{var rec=window.G&&G.jwRecords&&p&&G.jwRecords[p.name];if(rec){var host=document.querySelector('#modalHost .bd');if(host){var div=document.createElement('div');div.style.cssText='font-size:13.5px;padding:10px;border:1px solid #e6dcc8;border-radius:8px;margin:8px';div.textContent='履历处分记录：'+rec;host.appendChild(div)}}}catch(e){}return r}}
-if(window.__registerDomTick)__registerDomTick('spring',decorateSpring,function(){return window.G?G.month+':'+(G.month===2?springDone(G).count:0):''});
+if(window.__registerDomTick){__registerDomTick('spring',decorateSpring,function(){return window.G?G.month+':'+(G.month===2?springDone(G).count:0):''});__registerDomTick('family',famGate,function(){return window.G?G.year+'-'+G.month+':'+famItems(G).join(',')+':'+(!!document.getElementById('familyGateBar')):''})}
 })();
 
 ;
@@ -3087,3 +3087,24 @@ try{new MutationObserver(function(){try{electionLock()}catch(e){}}).observe(docu
 })();
 
 ;
+
+;(function(){'use strict';if(window.__PACK4__)return;window.__PACK4__=true;
+function pack4(){if(!window.G||!G.player)return;var p=G.player,ap=(p.ap||0)+'/'+(p.apMax||12);
+ var a=document.getElementById('apLabel');if(a&&a.textContent!=='行动点 '+ap)a.textContent='行动点 '+ap;
+ var btn=document.getElementById('btnNextWeekBar');var must=0;try{must=(G.tasks||[]).filter(function(t){return t.must&&!t.done}).length}catch(e){}
+ if(btn){btn.setAttribute('aria-label',must>0?('推进一月，还有'+must+'件必办未处理，行动点'+ap):('推进一月，必办已清空，行动点'+ap));btn.dataset.ap=ap}
+ document.querySelectorAll('[data-ap-sync]').forEach(function(e){e.textContent=ap});
+ var left=document.getElementById('colLeft');if(left&&!document.getElementById('pack4Left')){
+  var pos=p.position||{},news=(G.news||G.feed||[]).slice(0,3);
+  var d=document.createElement('div');d.id='pack4Left';
+  d.innerHTML='<div class="card"><div class="ch"><h3>个人档案摘要</h3></div><p>'+p.name+' · '+(p.age||'')+'岁 · '+(p.hometown||p.hometownProv||'')+' · '+(p.education||p.edu||'')+'<br>'+(pos.org||'')+(pos.title||'')+'</p></div>'
+  +'<div class="card"><div class="ch"><h3>本单位概览</h3></div><p>'+(pos.org||'本单位')+'<br>编制 '+(pos.bianzhi||'—')+' · 在岗 '+(pos.staff||'—')+'<br>直接领导：'+((p.superior&&p.superior.name)||pos.superiorName||'—')+'</p></div>'
+  +'<div class="card"><div class="ch"><h3>近期事件</h3></div>'+(news.length?news.map(function(n){return '<p>'+(n.t||n.text||n)+'</p>'}).join(''):'<p>暂无近期事件</p>')+'</div>';
+  left.appendChild(d);left.style.height='auto';left.style.minHeight='0'}
+ var empty=document.getElementById('orgFilter37Empty'),cnt=document.getElementById('orgFilter37Count');
+ if(empty&&cnt&&/已列 [1-9]/.test(cnt.textContent))empty.style.display='none';
+}
+window.__PACK4_TICK=pack4;
+if(window.__registerDomTick)__registerDomTick('pack4',pack4,function(){return window.G?G.player.ap+':'+G.month+':'+(!!document.getElementById('pack4Left')):''});
+setInterval(pack4,1000);
+})();
