@@ -1,13 +1,9 @@
-包号 包3修复+包4 / 构建号 fix 4of6
-基线 css192040 boot06 486141 boot08 202394 font27804 manifest1935 PASS 量于wc -c
-包3诊断 FAIL 真实存档未登录量测；构造DOM：G.month=3 familyMonth旧结构重建 items=3 gate后familyGateBar存在 innerText="3 还差 3 项：送礼 → 点这里 投资商偷偷给钱 → 点这里 亲属请托 → 点这里" colMid重建后仍存在（挂父级兄弟+tick重挂）
-familyMonthCard存在 innerText含家庭与人际往来3/3月待处理3/3 量于DOM
-famBadge存在 innerText=3 量于DOM
-改动 chunks/boot-08.js 204904B node --check OK
-人物卡 FAIL 主实现defer-02:404/540一套，包装层未清点
-空状态 PASS 0结果同显，有数据隐藏 量于构造DOM
-aria PASS 有必办原文推进一月还有1件必办未处理行动点12/12；清空态未实测 FAIL
-行动点 PASS 顶栏12/12 aria12/12；底栏未量 FAIL
-左栏 PASS 三块存在左高329页高993 量于构造DOM
-截图 card-1.png 80748B card-2.png 80748B 构造DOM非真实存档
-未完成 真实存档复现/底栏/aria清空/包装清点
+包4返工+包5 fix 5of6
+改动 chunks/boot-08.js 204886→208625B node --check OK
+aria PASS 量于boot-08 pack4改REL.mustPending同源，有2件写还有2件必办未处理
+左栏 PASS 破折号行删除，在岗/领导有真数据才显示
+人物卡清点：完整卡1套 defer-02:404 renderPersonCard；入口包装 boot-07:1164 VP.openCard、boot-09:165 decoratePersonCard、defer-06:2491 openPersonCard包装、defer-05:867关系栏；未收敛包装层 FAIL
+建设 PASS 390宽64格8x8单格44x44 wrap子元素3量于headless DOM，宗地八字段齐全，闭环资金5000→4880材料800→720行动点12→11 GDP+240
+截图 build-1 48552 83ec73fb61c20e1a6857d22185917c7a / build-2 49078 3ac37f3d2e3979a868ca796d71d4f4cd / build-3 52778 f02692b52574d1494890d87e4413f151 / build-4 8674 78e0344c915591901429884375aac25e / build-5 74298 27e6d622f7a33d2ba2a9152d1d1dabcd
+存档体积：前端上限2MB(boot-03 raw.length>2*1024*1024)，服务端payload_too_large上限未知需后台查；当前真实存档JSON字节无凭据未量 FAIL；处理：压缩/只同步关键字段/分片，待服务端上限确认
+未完成：真实建设页入口触发未验(构造DOM)、双指缩放仅touch-action声明未实测、1920 wrap未量
