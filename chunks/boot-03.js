@@ -720,8 +720,10 @@
   }
   const LS_OFFLINE_ENVELOPE='fy_offline_envelope_v1';
   function acctHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
-  function acctEnvelopeWrite(user,expireAt,serverSig){const rec=acctTokenRec();if(!rec||!serverSig)return;const env={user:user,expireAt:expireAt||0,verifiedAt:Date.now(),device:deviceId(),tokenHash:acctHash(rec.token),serverSig:String(serverSig)};try{localStorage.setItem(LS_OFFLINE_ENVELOPE,JSON.stringify(env))}catch(e){}}
-  function acctEnvelopeValid(rec){try{const env=JSON.parse(localStorage.getItem(LS_OFFLINE_ENVELOPE)||'null');if(!env||!rec)return false;return !!env.serverSig&&!env.sig&&env.user===rec.user&&env.device===deviceId()&&env.tokenHash===acctHash(rec.token)&&env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000}catch(e){return false}}
+  function acctEnvelopeWrite(user,expireAt,serverSig,serverAt){const rec=acctTokenRec();if(!rec)return;const env={v:2,user:user,expireAt:expireAt||0,verifiedAt:serverAt||Date.now(),device:deviceId(),tokenHash:acctHash(rec.token)};if(serverSig)env.serverSig=String(serverSig);try{localStorage.setItem(LS_OFFLINE_ENVELOPE,JSON.stringify(env))}catch(e){}}
+  function acctEnvelopeState(rec){try{const raw=localStorage.getItem(LS_OFFLINE_ENVELOPE);if(!raw)return 'none';const env=JSON.parse(raw);if(!env||!rec)return 'invalid';const ok=!env.sig&&env.user===rec.user&&env.device===deviceId()&&env.tokenHash===acctHash(rec.token)&&env.expireAt>Date.now()&&Date.now()-env.verifiedAt<=7*86400000;return ok?'valid':'invalid'}catch(e){return 'invalid'}}
+  function acctEnvelopeValid(rec){return acctEnvelopeState(rec)==='valid'}
+  function acctOfflineLegacyAllow(rec){if(acctEnvelopeState(rec)!=='none')return false;try{const k='fy_offline_prompt_at';const last=+localStorage.getItem(k)||0;if(Date.now()-last>7*86400000){localStorage.setItem(k,String(Date.now()));const d=document.createElement('div');d.id='fyOfflinePrompt';d.textContent='请联网完成一次验证';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#7a2e2e;color:#fff;text-align:center;padding:8px;font-size:14px';(document.body||document.documentElement).appendChild(d)}}catch(e){}return true}
   /* 服务器 expire_at/permanent -> 本地镜像，旧 boot/设置/到期逻辑共用 */
   function acctMirror(user, resp) {
     resp = resp || {};
@@ -745,7 +747,7 @@
     _acctState.permanent = permanent;
     const cloudAt = acctParseTime(resp.save_updated_at || resp.server_at);
     if (cloudAt) _acctState.cloudAt = cloudAt;
-    acctEnvelopeWrite(user, all[user].expireAt, resp.offline_sig||resp.offlineSig||resp.server_sig);
+    acctEnvelopeWrite(user, all[user].expireAt, resp.offline_sig||resp.offlineSig||resp.server_sig, acctParseTime(resp.server_at||resp.verified_at));
     return all[user];
   }
   function acctIsExpired(user) {
@@ -1080,12 +1082,12 @@
           window.__TOKEN_GATE=true;
           return acctSyncAfterLogin().then(function () { return true; }, function () { return true; });
         }
-        if (r && r.error === 'network' && acctEnvelopeValid(rec)) { window.__TOKEN_GATE=true; return true; }
+        if (r && r.error === 'network' && (acctEnvelopeValid(rec)||acctOfflineLegacyAllow(rec))) { window.__TOKEN_GATE=true; return true; }
         acctClearToken();
         try { localStorage.removeItem(LS_SESSION); } catch (e) {}
         window.__TOKEN_GATE=false; return false;
       }).catch(function () {
-        if (acctEnvelopeValid(rec)) { window.__TOKEN_GATE=true; return true; }
+        if (acctEnvelopeValid(rec)||acctOfflineLegacyAllow(rec)) { window.__TOKEN_GATE=true; return true; }
         window.__TOKEN_GATE=false; return false;
       });
   }
