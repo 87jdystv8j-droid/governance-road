@@ -885,7 +885,7 @@
     const localAt = Math.max(acctLocalMetaAt(user) || 0,
       _acctState.cloudAt || 0, (_base && _base.cloudAt) || 0) || Date.now();
     _acctState.uploading = true;
-    return acctGzipB64(raw).then(function(payload){window.__ACCT_GZIP={before:new Blob([raw]).size,after:payload?payload.length:raw.length};return acctRpc('acct_save_put', {
+    return acctGzipB64(raw).then(function(payload){window.__ACCT_GZIP={before:new Blob([raw]).size,after:payload?payload.length:raw.length};if((payload||raw).length>1048576){_acctState.uploading=false;_acctState.lastError='存档压缩后仍超过1MB，已存本机，云同步稍后自动重试';if(typeof window.toast==='function')window.toast(_acctState.lastError);return{ok:false,error:'payload_too_large',msg:_acctState.lastError}}return acctRpc('acct_save_put', {
       p_token: rec.token, p_save: raw,
       p_client_at: new Date(localAt).toISOString(), p_force: !!force,
       p_save: payload||raw,
@@ -894,23 +894,25 @@
       if (r && r.ok) {
         const serverAt = acctParseTime(r.server_at) || Date.now();
         acctSetSyncBase(user, serverAt, raw);
-        _acctState.lastError = '';
+        _acctState.lastError = ''; _acctState.uploadFails = 0;
         return { ok: true, server_at: r.server_at, cloudAt: serverAt };
       }
-      _acctState.lastError = acctErrMsg(r);
+      _acctState.uploadFails = (_acctState.uploadFails || 0) + 1;
+      _acctState.lastError = '已存本机，云同步稍后自动重试（' + acctErrMsg(r) + '）';
       return r || { ok: false, error: 'network' };
     });
   }
   /* 存档写入后防抖 10 秒自动上传；切后台时立即 flush（keepalive） */
   function acctScheduleUpload() {
     if (!acctEnabled() || !acctToken()) return;
+    if ((_acctState.uploadFails || 0) >= 3) return; /* 连续失败3次停自动重试，下次进游戏(重载)再试 */
     if (_acctUploadTimer) clearTimeout(_acctUploadTimer);
     _acctUploadTimer = setTimeout(function () {
       _acctUploadTimer = null;
       acctUploadNow(false).then(function (r) {
         if (r && !r.ok && r.error === 'conflict') acctSyncAfterLogin();
         else if (r && !r.ok && window.toast && r.error !== 'no_save')
-          if (typeof window.toast === 'function') window.toast('云存档上传未成功：' + acctErrMsg(r) + '（本地存档不受影响）');
+          if (typeof window.toast === 'function') window.toast('已存本机，云同步稍后自动重试');
       });
     }, 10000);
     window.__ACCT_UPLOAD_SCHEDULED_AT__ = Date.now();
