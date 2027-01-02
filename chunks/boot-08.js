@@ -2202,19 +2202,23 @@ function banner(msg){var d=document.getElementById('offline7Banner');if(d){d.tex
   d=document.createElement('div');d.id='offline7Banner';
   d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:99997;background:#FFF3D6;border:1px solid #E7C87A;color:#6B4E12;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.6';
   d.textContent=msg;document.body.appendChild(d)}
-function verify(){
+function verify(_retry){
   var ctrl=('AbortController' in window)?new AbortController():null;
-  var to=ctrl?setTimeout(function(){ctrl.abort()},6000):null;
+  var to=ctrl?setTimeout(function(){ctrl.abort()},12000):null;
   fetch(location.pathname+'?verify='+Date.now(),{method:'HEAD',cache:'no-store',signal:ctrl?ctrl.signal:undefined})
-   .then(function(r){if(to)clearTimeout(to);if(r.ok){mark(Date.now());
-     var b=document.getElementById('offline7Banner');if(b)b.remove();}else throw new Error('bad')})
-   .catch(function(){if(to)clearTimeout(to);var st=window.__OFFLINE7.status();
-     if(st.state==='grace'&&st.daysLeft<=7&&last())banner('当前离线，离线可玩还剩 '+st.daysLeft+' 天，联网打开一次自动校验。存档未受影响。');
-     else if(st.state==='expired')banner('离线已超过7天，请联网打开一次完成校验后继续。存档未受影响，不要清除浏览器数据。');});
+   .then(function(r){if(to)clearTimeout(to);
+     if(r&&r.status>0){mark(Date.now());var b=document.getElementById('offline7Banner');if(b)b.remove();}
+     else throw new Error('bad')})
+   .catch(function(){if(to)clearTimeout(to);
+     if(!_retry){setTimeout(function(){verify(true)},2000);return;}
+     var st=window.__OFFLINE7.status();
+     if(st.state==='expired')banner('离线已超过7天，请联网打开一次完成校验后继续。存档未受影响，不要清除浏览器数据。');
+     else if(st.state==='grace'&&st.daysLeft<=3&&last()&&navigator.onLine===false){try{if(sessionStorage.getItem('offline_once_v1'))return;}catch(e){}try{sessionStorage.setItem('offline_once_v1','1')}catch(e){}banner('当前离线，离线可玩还剩 '+st.daysLeft+' 天，联网打开一次自动校验。存档未受影响。');}
+   });
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(verify,2500)});
-else setTimeout(verify,2500);
-window.addEventListener('online',verify);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){verify(false)},2500)});
+else setTimeout(function(){verify(false)},2500);
+window.addEventListener('online',function(){verify(false)});
 })();
 
 ;
@@ -2247,10 +2251,10 @@ setInterval(clamp,1000);clamp();})();
 ;
 /* B63S2 政务看板切换+建设项目库+地块卡动作 */
 (function(){if(window.__B63S2__)return;window.__B63S2__=true;
-window.__govTab=window.__govTab||'board';
+window.__govTab=window.__govTab||(function(){try{var v=localStorage.getItem('fy_govtab_v1');return (v==='board'||v==='approve')?v:'approve'}catch(e){return 'approve'}})();
 document.addEventListener('click',function(e){
  var t=e.target.closest&&e.target.closest('[data-govtab]');
- if(t){window.__govTab=t.getAttribute('data-govtab');if(window.__render)__render();return;}
+ if(t){window.__govTab=t.getAttribute('data-govtab');try{localStorage.setItem('fy_govtab_v1',window.__govTab)}catch(e){}if(window.__render)__render();return;}
  var b=e.target.closest&&e.target.closest('[data-b63parcel]');
  if(b){var k=b.getAttribute('data-b63parcel');
   if(k==='close'){if(window.__planState)__planState.sel=null;if(window.__render)__render();}
