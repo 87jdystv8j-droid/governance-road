@@ -2535,10 +2535,10 @@ function famGate(){if(!window.G||!G.player)return;var miss=famItems(G);var old=d
  bar.style.cssText='margin:8px;padding:10px 12px;border:1px solid #e0a8a8;border-radius:10px;background:#fff3f3;font-size:13.5px';
  var h='<span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span> 还差 '+miss.length+' 项：'+miss.map(function(m){return '<button type="button" data-famjump="'+m+'">'+m+' → 点这里</button>'}).join(' ');
  if(bar.innerHTML!==h)bar.innerHTML=h;
- var host=document.getElementById('colMid');if(host&&host.parentNode){if(bar.parentNode!==host.parentNode||bar.nextSibling!==host)host.parentNode.insertBefore(bar,host)}else if(!old)document.body.appendChild(bar)
- document.querySelectorAll('button,a').forEach(function(x){if(/更多|人生/.test(x.textContent)&&!x.querySelector('.famBadge'))x.insertAdjacentHTML('beforeend',' <span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span>')});
+ var host=document.getElementById('colMid');if(host){if(bar.parentNode!==host||bar.nextSibling!==host.firstChild)host.insertBefore(bar,host.firstChild)}else if(!old)document.body.appendChild(bar)
+ document.querySelectorAll('button,a').forEach(function(x){if(/人际往来/.test(x.textContent)&&!x.querySelector('.famBadge'))x.insertAdjacentHTML('beforeend',' <span class="famBadge" style="background:#c0392b;color:#fff;border-radius:50%;padding:0 6px">'+miss.length+'</span>')});
  var host2=document.getElementById('colMid');
- if(host2&&G.month!==2&&!document.getElementById('familyMonthCard')){var w=document.createElement('div');w.id='familyWrapMain';w.innerHTML=famCard(G);host2.parentNode.insertBefore(w,host2)}
+ if(host2&&G.month!==2&&!document.getElementById('familyMonthCard')){var w=document.createElement('div');w.id='familyWrapMain';w.innerHTML=famCard(G);host2.insertBefore(w,host2.firstChild)}
  else if(host2&&G.month!==2){var w2=document.getElementById('familyWrapMain');if(w2&&w2.innerHTML!==famCard(G))w2.innerHTML=famCard(G)}
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-famjump]');if(b){var c=document.getElementById('springCard')||document.getElementById('familyMonthCard');if(c)c.scrollIntoView({behavior:'smooth'})}});
@@ -3091,14 +3091,17 @@ try{new MutationObserver(function(){try{electionLock()}catch(e){}}).observe(docu
 ;(function(){'use strict';if(window.__PACK4__)return;window.__PACK4__=true;
 function pack4(){if(!window.G||!G.player)return;var p=G.player,ap=(p.ap||0)+'/'+(p.apMax||12);
  var a=document.getElementById('apLabel');if(a&&a.textContent!=='行动点 '+ap)a.textContent='行动点 '+ap;
- var btn=document.getElementById('btnNextWeekBar');var must=0;try{must=(G.tasks||[]).filter(function(t){return t.must&&!t.done}).length}catch(e){}
+ var btn=document.getElementById('btnNextWeekBar');var must=0;try{must=window.REL?REL.mustPending(G).length:0}catch(e){}
  if(btn){btn.setAttribute('aria-label',must>0?('推进一月，还有'+must+'件必办未处理，行动点'+ap):('推进一月，必办已清空，行动点'+ap));btn.dataset.ap=ap}
  document.querySelectorAll('[data-ap-sync]').forEach(function(e){e.textContent=ap});
  var left=document.getElementById('colLeft');if(left&&!document.getElementById('pack4Left')){
   var pos=p.position||{},news=(G.news||G.feed||[]).slice(0,3);
+  var staffN=0;try{staffN=(G.registry||G.people||[]).filter(function(x){return x&&x.org===pos.org}).length}catch(e){}
+  var sup=(p.superior&&p.superior.name)||pos.superiorName||'';
+  var unitHtml='<div class="card"><div class="ch"><h3>本单位概览</h3></div><p>'+(pos.org||'本单位')+(staffN?'<br>在岗 '+staffN+' 人':'')+(sup?'<br>直接领导：'+sup:'')+'</p></div>';
   var d=document.createElement('div');d.id='pack4Left';
   d.innerHTML='<div class="card"><div class="ch"><h3>个人档案摘要</h3></div><p>'+p.name+' · '+(p.age||'')+'岁 · '+(p.hometown||p.hometownProv||'')+' · '+(p.education||p.edu||'')+'<br>'+(pos.org||'')+(pos.title||'')+'</p></div>'
-  +'<div class="card"><div class="ch"><h3>本单位概览</h3></div><p>'+(pos.org||'本单位')+'<br>编制 '+(pos.bianzhi||'—')+' · 在岗 '+(pos.staff||'—')+'<br>直接领导：'+((p.superior&&p.superior.name)||pos.superiorName||'—')+'</p></div>'
+  +unitHtml
   +'<div class="card"><div class="ch"><h3>近期事件</h3></div>'+(news.length?news.map(function(n){return '<p>'+(n.t||n.text||n)+'</p>'}).join(''):'<p>暂无近期事件</p>')+'</div>';
   left.appendChild(d);left.style.height='auto';left.style.minHeight='0'}
  var empty=document.getElementById('orgFilter37Empty'),cnt=document.getElementById('orgFilter37Count');
@@ -3108,3 +3111,24 @@ window.__PACK4_TICK=pack4;
 if(window.__registerDomTick)__registerDomTick('pack4',pack4,function(){return window.G?G.player.ap+':'+G.month+':'+(!!document.getElementById('pack4Left')):''});
 setInterval(pack4,1000);
 })();
+
+;(function(){'use strict';if(window.__PACK5__)return;window.__PACK5__=true;
+var USES=['居住','商业','工业','公共服务','绿地','交通'],PROJ={居住:'保障房',商业:'商业街',工业:'标准厂房',公共服务:'社区卫生站',绿地:'口袋公园',交通:'公交场站'};
+function parcels(){var G=window.G;if(!G)return[];if(!G.parcels5){G.parcels5=[];for(var i=0;i<64;i++)G.parcels5.push({id:'ZD-'+String(i+1).padStart(3,'0'),area:8+(i%9)*3,use:USES[i%6],owner:i%3?'国有建设用地':'集体经营性建设用地',status:i%4?'空闲':'待拆迁',cost:120+(i%7)*45,approve:'未报批',built:false})}return G.parcels5}
+function render(){var mid=document.getElementById('colMid');if(!mid||!window.G)return;
+ var isBuild=/建设/.test(mid.innerText||'')&&document.querySelector('[data-govtab],.buildProjCard,#b63Map');
+ if(!isBuild)return; if(document.getElementById('pack5Build'))return;
+ var ps=parcels(),sel=window.__P5SEL||0,money=(G.player.money||G.player.funds||5000),mat=(G.materials5==null?800:G.materials5);
+ var d=document.createElement('div');d.id='pack5Build';d.innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap"><div id="p5Grid" style="display:grid;grid-template-columns:repeat(8,44px);gap:3px;touch-action:pinch-zoom">'+ps.map(function(x,i){return '<button data-p5="'+i+'" style="width:44px;height:44px;padding:0;background:'+(x.built?'#7fb069':i===sel?'#6D5BD6':'#e8e2d4')+';border:1px solid #999;font-size:10px">'+x.id.slice(3)+'</button>'}).join('')+'</div><div id="p5Side" style="flex:1;min-width:220px"></div></div>';
+ mid.insertBefore(d,mid.firstChild);
+ function side(step){var x=ps[sel];document.getElementById('p5Side').innerHTML='<h3>需求—供给</h3><p>本地缺：'+x.use+'配套 · 能建：'+PROJ[x.use]+' · 建成产出：年产值 '+(x.cost*2)+' 万元、就业 '+(x.area*12)+' 人</p><div class="card"><p>宗地编号：'+x.id+'<br>面积：'+x.area+' 亩<br>用途：'+x.use+'<br>权属：'+x.owner+'<br>现状：'+x.status+'<br>可建项目：'+PROJ[x.use]+'<br>造价：'+x.cost+' 万元<br>审批状态：'+x.approve+'</p><p>资金 '+money+' 万元 · 材料 '+mat+' 吨 · 行动点 '+(G.player.ap||0)+'</p>'+(step?'<p>'+step+'</p>':'')+'<button id="p5Go" style="min-height:44px">'+(x.built?'已建成':x.approve==='已批准'?'开工建设':'选址并报批')+'</button></div>';
+  document.getElementById('p5Go').onclick=function(){if(x.built)return;
+   if(x.approve!=='已批准'){x.approve='已批准';side('审批通过：立项、用地预审完成');return}
+   var before={m:money,t:mat,ap:G.player.ap||0};money-=x.cost;mat-=x.area*10;G.player.ap=Math.max(0,(G.player.ap||0)-1);G.materials5=mat;if(G.player.money!=null)G.player.money=money;if(G.player.funds!=null)G.player.funds=money;x.built=true;x.status='已建成';G.gdp=(G.gdp||0)+x.cost*2;
+   window.__P5FLOW={before:before,after:{m:money,t:mat,ap:G.player.ap},gdp:G.gdp};
+   var old=document.getElementById('pack5Build');if(old)old.remove();render();var sd=document.getElementById('p5Side');if(sd)sd.insertAdjacentHTML('beforeend','<p>建成回流：GDP +'+(x.cost*2)+' 万元，资金 '+before.m+'→'+money+'，材料 '+before.t+'→'+mat+'，行动点 '+before.ap+'→'+G.player.ap+'</p>');};}
+ d.querySelectorAll('[data-p5]').forEach(function(b){b.onclick=function(){sel=+b.dataset.p5;window.__P5SEL=sel;var old=document.getElementById('pack5Build');old.remove();render()}});
+ side('');}
+window.__PACK5_RENDER=render;
+if(window.__registerDomTick)__registerDomTick('pack5',render,function(){return window.G?G.month+':'+(!!document.getElementById('pack5Build')):''});
+setInterval(render,1000);})();
