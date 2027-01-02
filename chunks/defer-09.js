@@ -820,11 +820,11 @@ function registry(seed,year){
   var usedName={},usedBirth={},seedOff=hsh(seed)%SUR.length;
   return heads.map(function(h,i){
     
-    var sex=(hsh(seed+'|sex|'+h.post[0])%5===0)?'女':'男';
+    var sex=(hsh(seed+'|sex|'+h.post[0])%5===0)?'女':'男'; if(/主席$/.test(h.post[0])&&h.post[0]==='全国妇联主席')sex='女';
     var giv=sex==='女'?GIV_F:GIV_M, name='',k=0;
     while(!name){var cand=SUR[(seedOff+(i+k)*7)%SUR.length]+giv[((i+k)*11)%giv.length];
       if(!usedName[cand])name=cand;k++}
-    usedName[name]=1;
+    if(GIV_M.indexOf(name.slice(1))>=0)sex='男'; if(GIV_F.indexOf(name.slice(1))>=0)sex='女'; usedName[name]=1;
     var bi=i;while(usedBirth[births[bi%births.length]])bi++;
     var b=births[bi%births.length];usedBirth[b]=1;
     var by=Math.floor((b-1)/12),bm=((b-1)%12)+1;
@@ -1094,7 +1094,7 @@ function centralHtml(g){
       if(avoidSur&&avoidSur[sur])continue;
       var cand=sur+giv[((idx*11)+5)%giv.length];
       if(!usedName[cand])nm=cand;}
-    usedName[nm]=1;if(avoidSur)avoidSur[nm.charAt(0)]=1;
+    if(CENTRAL.GIV_M.indexOf(nm.slice(1))>=0)sex='男'; if(CENTRAL.GIV_F.indexOf(nm.slice(1))>=0)sex='女'; usedName[nm]=1;if(avoidSur)avoidSur[nm.charAt(0)]=1;
     var h=0;for(var k=0;k<nm.length;k++)h=(h*31+nm.charCodeAt(k))>>>0;
     return {title:title,org:org,level:level,levelName:levelName,personId:'central|'+title+'|'+i,
       name:nm,sex:sex,age:58+(h%10),birth:'',concurrentTitles:[],isPlayer:false};
